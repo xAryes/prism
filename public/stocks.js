@@ -6,7 +6,7 @@ import { BAYER, cells, flute, rgb, shades, still } from './light.js';
 
 const CELL = 3,
   KINDS = [
-    ['Indices & ETFs', 'Indices'],
+    ['Indices & ETFs', 'Indices & ETFs', 'Indices'],
     ['Tech', 'Tech'],
     ['Semiconductors', 'Chips'],
     ['Crypto stocks', 'Crypto'],
