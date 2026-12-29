@@ -80,7 +80,8 @@ try {
 
 export async function runStudies(rows, getCandles) {
   const earn = [],
-    wk = [];
+    wk = [],
+    prio = S.at ? 2 : 1; // with nothing to show yet, it does not wait behind all that is read in the background after a start
   const big = rows
     .filter((r) => r.ticker && r.perps?.length)
     .sort((a, b) => b.perps.reduce((x, p) => x + (p.oi || 0), 0) - a.perps.reduce((x, p) => x + (p.oi || 0), 0))
@@ -94,7 +95,7 @@ export async function runStudies(rows, getCandles) {
         (a, b) => a.k.startsWith('pacifica:') - b.k.startsWith('pacifica:') || (b.oi || 0) - (a.oi || 0),
       )) {
         const [venue, ...rest] = p.k.split(':');
-        const c = (await getCandles(venue, rest.join(':'), '1h', 1000, { prio: 2 }).catch(() => null))?.candles || [];
+        const c = (await getCandles(venue, rest.join(':'), '1h', 1000, { prio }).catch(() => null))?.candles || [];
         if (c.length > 200) {
           cs = c;
           break;
