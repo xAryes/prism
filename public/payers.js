@@ -72,24 +72,37 @@ export function seatPay(l, W, H, { u = 1, cell = CELL, most = 66, edge = 20 * u 
     far = (k) => Math.max(0.3, ...v.map((x) => (k * x) / max)),
     up = far(1),
     dn = far(-1),
-    per = (H - 2 * edge) / (up + dn),
-    y0 = Math.round((edge + up * per) / cell) * cell,
     logo = Math.min(26 * u, sw - 6),
     name = 24 * u, // the name under a logo, and the air round it
+    high = 46 * u, // the words of a side, two lines
+    first = v.findIndex((x) => x < 0), // the first asset where shorts pay
+    // each side is tall enough for the names of the other and its own words beyond them, when the picture is
+    free = H - 2 * edge,
+    need = logo + name + high - edge,
+    above =
+      first > 0 && free > 2.2 * need
+        ? Math.min(free - need, Math.max(need, (free * up) / (up + dn)))
+        : (free * up) / (up + dn),
+    per = Math.min(above / up, (free - above) / dn),
+    y0 = Math.round((edge + above) / cell) * cell,
     bars = l.map((r, i) => {
       const len = (v[i] / max) * per;
       return { r, v: v[i], x: (i + 0.5) * sw, len, down: v[i] < 0, says: tag(v[i]), y: y0 - len };
     });
   // the words of a side stand clear of its bars, of their figures and of the names of the other side
-  const high = 46 * u,
-    fig = 24 * u,
+  const fig = 24 * u,
+    wide = 176 * u, // "Shorts pay longs"
+    edgeOf = first < 0 ? n * sw : first * sw, // where the names pass from under the line to over it
     top = Math.max(0, Math.min(edge, y0 - name - logo - high)),
     foot = Math.min(H - high, Math.max(H - edge - high, y0 + name + logo)),
     a = bars.findIndex((b) => b.y - fig > top + high),
     z = bars.findLastIndex((b) => b.y + fig < foot),
+    // in a low picture they may meet a name of the other side: then they are left out, the colours say it already
+    over = first >= 0 && a * sw + 8 * u + wide > edgeOf && top + high > y0 - name - logo + 1,
+    under = (z + 1) * sw - 8 * u - wide < edgeOf && foot < y0 + name + logo - 1,
     side = {
-      up: a < 0 ? null : { x: a * sw + 8 * u, y: top },
-      dn: z < 0 ? null : { x: (z + 1) * sw - 8 * u, y: foot },
+      up: a < 0 || over ? null : { x: a * sw + 8 * u, y: top },
+      dn: z < 0 || under ? null : { x: (z + 1) * sw - 8 * u, y: foot },
     };
   return { bars, side, y0, sw, logo, w: Math.round((sw * 0.62) / cell), W: n * sw };
 }

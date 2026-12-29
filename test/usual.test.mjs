@@ -6,7 +6,7 @@ import { usualOf, daysOf, wholeMonth, dayVols, readOf, whenOf, sameSide } from '
 import { nextRound } from '../server/stockstudies.mjs';
 import { headline, band, wordX, readCell } from '../public/insight.js';
 import { middle } from '../public/format.js';
-import { payHead } from '../public/payers.js';
+import { payHead, seatPay } from '../public/payers.js';
 import { nought } from '../public/stocks.js';
 
 const H = 3600,
@@ -142,6 +142,43 @@ test('the image of the Funding page says first what its longest bar says', () =>
   assert.deepEqual(payHead(l, said), ['KORU shorts pay $514 a day on $10,000', 'overall, longs pay about as usual']);
   assert.equal(payHead(l.slice(0, 2), said)[0], 'GPRO longs pay $115 a day on $10,000');
   assert.deepEqual(payHead(l.slice(1, 2), said), [said, null]);
+});
+test('the words of a side of the Funding picture never cover a name of the other side', () => {
+  // from the longs that pay the most to the shorts that do, as on 29 December and turned the other way round
+  const day = [114, 13, 3, 2.9, 2.6, 2.4, 1.7, 0.08, -1, -2.6, -3.5, -30, -41],
+    sets = [
+      day,
+      day.map((v) => -v).reverse(),
+      day.slice(0, 8),
+      day.slice(8),
+      [114, -1],
+      [1, -114],
+      [5, 4, 3, -3, -4, -5],
+    ];
+  let said = 0;
+  for (const s of sets)
+    for (const W of [360, 460, 820, 1100])
+      for (const H of [130, 170, 210, 245, 320, 480]) {
+        const S = seatPay(
+            s.map((v) => ({ fund: v / 24e4 })),
+            W,
+            H,
+            {},
+          ),
+          where = `${s} in ${W} × ${H}`;
+        for (const [k, p] of Object.entries(S.side)) {
+          if (!p) continue;
+          said++;
+          const [l, r] = k === 'up' ? [p.x, p.x + 161] : [p.x - 161, p.x];
+          for (const b of S.bars) {
+            if (b.down === (k === 'dn')) continue;
+            const y = b.down ? S.y0 - S.logo - 24 : S.y0;
+            assert.ok(b.x + 20 < l || b.x - 20 > r || y + S.logo + 24 <= p.y + 1 || y >= p.y + 45, `${k}: ${where}`);
+          }
+        }
+        for (const b of S.bars) assert.ok(b.y > 0 && b.y < H, `a bar leaves the picture: ${where}`);
+      }
+  assert.ok(said > 100);
 });
 test('a figure written as zero is on neither side', () => {
   assert.deepEqual(['$0.00', '0.0%', '−0.00%', '$0.29', '−0.05%', '$514'].map(nought), [
