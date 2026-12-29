@@ -1554,8 +1554,8 @@ div.sm-c:hover {
   color: var(--fg);
   font-weight: 600;
 }
-.wh-x span.nw {
-  visibility: visible !important;
+.wh-x span.gone {
+  visibility: hidden;
 }
 #whAxisW span {
   font: 400 12.5px/14px var(--sans);

@@ -110,6 +110,16 @@ export function createWhen(o) {
               .map((h) => here(h))
               .join(', ')
               .replace(/, ([^,]*)$/, ' and $1')}`;
+    // days that print the same figure are as busy as each other: they are named together, the five of the week and the two of its end by their own name
+    const days = (d) => {
+        const l = [1, 2, 3, 4, 5, 6, 0].filter((x) => times(g.week[x]) === times(g.week[d]));
+        return (
+          { 12345: 'Weekdays', 60: 'Saturday and Sunday' }[l.join('')] ||
+          (l.length > 3 ? DAYS[d] : list(l.map((x) => DAYS[x])))
+        );
+      },
+      list = (l) => l.join(', ').replace(/, ([^,]*)$/, ' and $1'),
+      many = /s$| and /.test(days(bw));
     const phase = (p, open, at) => [
         open ? 'Open' : 'Closed',
         at ? `${open ? 'closes' : 'opens'} in ${o.dur(at - now)}` : p || '',
@@ -131,7 +141,7 @@ export function createWhen(o) {
       fx = phase('', fxOn, fxOn ? fri : sun > now ? sun : sun + 7 * 864e5);
     putIn(
       $('#whSum'),
-      `<div class="sm-h"><h1>${esc(who[0])} ${who[1]} most ${busiest}, ${times(g.hours[b])} an average hour.</h1><p>An average hour moves ${size(g.hour)}. ${DAYS[bw]} is the busiest day (${times(g.week[bw])}), ${DAYS[lw]} the calmest (${times(g.week[lw])}). Times are yours, ${zone()}.</p></div>` +
+      `<div class="sm-h"><h1>${esc(who[0])} ${who[1]} most ${busiest}, ${times(g.hours[b])} an average hour.</h1><p>An average hour moves ${size(g.hour)}. ${days(bw)} ${many ? 'are the busiest days' : 'is the busiest day'} (${times(g.week[bw])}), ${days(lw)} the calmest (${times(g.week[lw])}). Times are in ${zone()}${zone() === 'UTC' ? '' : ', yours'}.</p></div>` +
         figure(
           'This hour',
           times(x),
@@ -175,16 +185,17 @@ export function createWhen(o) {
       hi = Math.max(1.2, ...cols.map((c) => c.v || 0)),
       room = T - HEAD,
       w = W / cols.length,
+      bar = Math.max(2, Math.round(w) - 2), // one width for all: only the space between them gives way
       k = still() ? 1 : 1 - (1 - st.grow) ** 3;
     cols.forEach((c, i) => {
-      const x0 = Math.round(i * w) + 1,
-        x1 = Math.max(x0 + 2, Math.round((i + 1) * w) - 1),
+      const x0 = Math.round((i + 0.5) * w - bar / 2),
+        x1 = x0 + bar,
         len = Math.max(1.5, ((c.v || 0) / hi) * room * k),
         pal = shades(rgb(o.ink(c.on ? '--fg' : c.ink)), lit),
         dim = hot < 0 || hot === i ? 1 : 0.45,
         ribs = x1 - x0 > 12 ? 3 : 1,
         rib = (x1 - x0) / ribs;
-      for (let x = x0; x < x1 && x < W; x++) {
+      for (let x = Math.max(0, x0); x < x1 && x < W; x++) {
         const u = ((x - x0 + 0.5) / rib) % 1,
           g = flute(u, rib) * dim * (still() ? 1 : 0.95 + 0.05 * Math.sin(t / 700 + x * 0.06)),
           fall = 4 + len * 0.5;
@@ -253,11 +264,13 @@ export function createWhen(o) {
         )
         .join('') + one(H),
     );
+    const N = H.findIndex((c) => c.on); // an hour whose name would touch "now" gives way
     putIn(
       $('#whAxis'),
-      H.map(
-        (c, i) =>
-          `<span class="${c.on ? (wide ? 'on nw' : 'on') : ''}${i % 6 ? (i % 3 ? ' s' : ' m') : ''}">${c.on && wide ? 'now' : here(c.h)}</span>`,
+      H.map((c, i) =>
+        c.on
+          ? '<span class="on at">now</span>'
+          : `<span class="${Math.abs(i - N) * step < 30 ? 'gone' : i % 6 ? (i % 3 ? 's' : 'm') : ''}">${here(c.h)}</span>`,
       ).join(''),
     );
     const runs = [];
