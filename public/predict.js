@@ -54,6 +54,17 @@ const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   ],
   few = (id) => (innerWidth < 761 ? (id === 'coins' ? 6 : 3) : id === 'coins' ? 99 : 6);
 
+/** the row of yesterday's line for a bar of `len` cells, counted from the foot; null when it is too near the bar's end to be told apart */
+export const since = (len, old) => {
+  const was = Math.max(1, Math.round(old));
+  return Math.abs(was - Math.max(1, Math.round(len))) >= NEAR ? was : null;
+};
+/** where the figure of a bar stands, in cells from the foot: on the bar, or on yesterday's line when there are not `room` cells for it under that line */
+export const stand = (len, old, room) => {
+  const was = since(len, old),
+    over = was == null ? 0 : was - Math.max(1, Math.round(len));
+  return over > 0 && over < room ? was : Math.max(1, len);
+};
 /** a bar of light in P (w × h cells), standing on the last row: x its middle, n cells wide, len tall, nothing above its end. old: where it stood
  *  yesterday, a short line across it, or over it when it fell. C: its five shades · M: the shade of that line · k: how bright · lum(column) */
 export function rib(P, w, h, { x, n, len, old = len, C, M, k = 1, lum }) {
@@ -61,7 +72,7 @@ export function rib(P, w, h, { x, n, len, old = len, C, M, k = 1, lum }) {
     nf = Math.max(1, Math.round(n / 7)),
     one = n / nf,
     long = Math.max(1, Math.round(len)),
-    was = Math.max(1, Math.round(old)),
+    was = since(len, old),
     fall = 2.5 + long * 0.45;
   for (let i = 0; i < n; i++) {
     const c = x0 + i;
@@ -77,7 +88,7 @@ export function rib(P, w, h, { x, n, len, old = len, C, M, k = 1, lum }) {
       if (q) P[y * w + c] = C[Math.min(4, q)];
     }
   }
-  if (Math.abs(was - long) >= NEAR) line(P, w, h, x0 - 1, x0 + n, h - was, M, was > 4 && long - was > 3);
+  if (was != null) line(P, w, h, x0 - 1, x0 + n, h - was, M, was > 4 && long - was > 3);
 }
 /** the short line of yesterday, from column a to column b on row y; inside a bar tall enough, a dark row on each side sets it apart */
 function line(P, w, h, a, b, y, M, inside) {
@@ -638,10 +649,7 @@ export function createPredictions(el, o) {
           (0.94 + 0.06 * Math.sin(t / 640 + x * 0.05)) *
           (1 + r.flare * 0.9 + (calm ? 0 : 0.28 * Math.exp(-(((x / w - glint) / 0.05) ** 2)))),
       });
-      // the figure stands on its bar; over the line of yesterday when there is no room under it
-      const lost = r.old - r.len,
-        top = (Math.max(1, r.len + up, lost >= NEAR - 0.5 && lost < 7 ? r.old : 0) + 0.8) * CELL,
-        y = -Math.min(top, (h - 5) * CELL);
+      const y = -Math.min((stand(r.len + up, r.old, 7) + 0.8) * CELL, (h - 5) * CELL);
       if (r.y == null || Math.abs(r.y - y) > 0.4) {
         r.y = y;
         r.o.style.transform = `translate(-50%, ${y.toFixed(1)}px)`;

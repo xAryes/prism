@@ -1,7 +1,7 @@
 // What sits inside a share image, painted at the exact size of its card: a table, who pays the funding, the map as tiles, what people bet on.
 // Names in Instrument Sans, figures in Geist Mono, always on black.
 import { apart, seatPay } from './payers.js';
-import { rib, seats } from './predict.js';
+import { rib, seats, stand } from './predict.js';
 import { BAYER, flute, rgb, shades } from './light.js';
 import { kinds, lightBars, nought, seatStocks } from './stocks.js';
 import { lanes, lightHour, scaleTape } from './tape.js';
@@ -229,9 +229,7 @@ export function oddsCard(cards, tall, { logo, price, change, tone }) {
       ),
       fp = least([price(k.p)], slot * 1.25 - 5 * u, 15 * u); // one size for the levels, small enough to keep them apart
     k.ribs.forEach((r, j) => {
-      // the figure stands on its bar; over the line of yesterday when there is no room under it
-      const lost = ((r.was ?? 0) - r.odds) * tallest,
-        b = foot - Math.max(1, (lost >= 2.5 && lost * cell < 22 * u ? r.was : r.odds) * tallest) * cell - 6 * u;
+      const b = foot - stand(r.odds * tallest, (r.was ?? r.odds) * tallest, (22 * u) / cell) * cell - 6 * u;
       g.font = MONO(16 * u);
       g.fillStyle = INK;
       g.fillText(pc(r.odds), x + xs[j], b);
