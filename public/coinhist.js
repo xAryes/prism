@@ -65,7 +65,7 @@ export function createHist(o) {
     const b = st.base,
       d = st.d || {},
       c = o.coin(b),
-      all = (x) => (x.share == null || x.share > 0.995 ? '' : `, ${Math.round(x.share * 100)}% of it`),
+      all = (x) => (x.share == null || x.share > 0.995 ? '' : `, ${Math.round(x.share * 100)}% of what is open`),
       // those of Solana come as one line, and are counted one by one
       dexs = (x) => x.venues.reduce((s, v) => s + (v === 'solana' ? o.sol(b) || 1 : 1), 0),
       many = (x) => (dexs(x) > 1 ? `on ${dexs(x)} DEXs` : `on ${x.on}`),
