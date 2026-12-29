@@ -8236,9 +8236,9 @@ function renderWeeks() {
     nth = new Date(today).getUTCDay(),
     monday = new Date(today - (nth - 1) * 864e5).toISOString().slice(0, 10),
     due = nth > 0 && nth < 6 && ![...by.keys()].some((x) => x >= monday);
+  // every weekend the score counts
   const rows = [...by]
     .sort((a, b) => b[0].localeCompare(a[0]))
-    .slice(0, due ? 4 : 5)
     .map(([mon, l]) => {
       const n = l.length,
         ok = l.filter((w) => !how(w)).length;
