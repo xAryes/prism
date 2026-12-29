@@ -8142,7 +8142,7 @@ function renderStudies() {
     return;
   }
   $('#stuEarnSub').textContent =
-    `After a report the share waits for the next open while its perp goes on. ${sm.earnings} reports on record${sm.medianCalled != null ? `: ${(sm.medianCalled * 100).toFixed(0)}% of the opening gap was typically in the perp already` : ''}.`;
+    `How much of the gap at the open after a report was in the perp by 09:00 in New York, half an hour before. ${sm.earnings} reports on record${sm.medianCalled != null ? `, typically ${(sm.medianCalled * 100).toFixed(0)}%` : ''}.`;
   $('#stuEarnBody').innerHTML =
     d.earnings
       .filter(hit)
