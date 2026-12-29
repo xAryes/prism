@@ -586,7 +586,7 @@ table.grid {
 .fbar {
   position: relative;
   display: inline-block;
-  width: 60px;
+  width: 61px; /* 30 of what was bought, the line, 30 of what was sold */
   height: 6px;
   background: var(--bg3);
 }
@@ -596,17 +596,17 @@ table.grid {
   bottom: 0;
 }
 .fbar i.b {
-  right: 50%;
+  right: calc(50% + 0.5px);
   background: var(--up);
 }
 .fbar i.s {
-  left: 50%;
+  left: calc(50% + 0.5px);
   background: var(--dn);
 }
 .fbar::after {
   content: '';
   position: absolute;
-  left: 50%;
+  left: calc(50% - 0.5px);
   top: -2px;
   bottom: -2px;
   width: 1px;
@@ -1655,7 +1655,7 @@ tr.xrow > td {
     width: 40px;
   }
   .fbar {
-    width: 44px;
+    width: 45px;
   }
   .ibar {
     width: 26px;
