@@ -5016,11 +5016,14 @@ async function shareLeaders() {
     '/signals',
   );
 }
+/** the weekend calls that count: under 0.1% the share opened where it had closed, there was nothing to call (as in stockstudies.mjs) */
+const callsOf = (d) => d.weekends.filter((w) => Math.abs(w.was) >= 0.001).length;
 async function shareWeekends() {
   const d = STU.d;
   if (!d?.weekends?.length) return;
   const sm = d.summary,
     last = d.weekends[0].mon,
+    n = callsOf(d),
     wk = d.weekends.filter((w) => w.mon === last).slice(0, 18);
   await loadLogos(wk.map((w) => w.base));
   // headline card: the record, then last weekend's calls
@@ -5050,12 +5053,12 @@ async function shareWeekends() {
     () =>
       shareFrame(
         t(),
-        `${Math.round(sm.rightWay * 100)}% of weekends,`,
-        `${sm.weekends} weekends · typical miss ${(sm.medianMiss * 100).toFixed(2)}% · Friday 16:00 to Monday 09:00 New York · below: last weekend, ${dayName(last)}`,
+        `${Math.round(sm.rightWay * 100)}% of the time,`,
+        `${n} calls · typical miss ${(sm.medianMiss * 100).toFixed(2)}% · Friday 16:00 to Monday 09:00 New York · below: last weekend, ${dayName(last)}`,
         { hero: true, heroSub: 'the perp called the open', heroCol: '#8f8f96' },
       ),
     'weekends',
-    `Stock perps trade all weekend. ${Math.round(sm.rightWay * 100)}% of the time they called Monday's open the right way (${sm.weekends} weekends).`,
+    `Stock perps trade all weekend. ${Math.round(sm.rightWay * 100)}% of the time they called Monday's open the right way (${n} calls).`,
   );
 }
 // ------------------------------------------------------------------ the daily card: the market today in one image
@@ -8146,7 +8149,7 @@ function renderStudies() {
       .join('') ||
     `<tr class="empty"><td colspan="7">${none || "No report yet inside the perps' price history."}</td></tr>`;
   $('#stuWkSub').textContent =
-    `The perp from Friday’s close to an hour before the next open, against where the share opened. ${sm.weekends} calls${sm.rightWay != null ? `, ${(sm.rightWay * 100).toFixed(0)}% in the right direction` : ''}.`;
+    `The perp from Friday’s close to half an hour before the next open, against where the share opened.${sm.rightWay != null ? ` ${(sm.rightWay * 100).toFixed(0)}% of ${callsOf(d)} calls in the right direction.` : ''}`;
   $('#stuWkBody').innerHTML =
     d.weekends
       .filter(hit)
