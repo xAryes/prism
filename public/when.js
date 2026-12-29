@@ -241,8 +241,9 @@ export function createWhen(o) {
           near = H.filter((n, j) => n.v && Math.abs(j - i) * step < 16 + step / 2);
         return ((Math.max(c.v, ...near.map((n) => n.v)) - c.v) / hi(H)) * (box.clientHeight - over);
       };
-    // now, then the three largest, each only where it does not cover another
-    for (const c of [H.find((x) => x.on), ...[...H].sort((a, b) => b.v - a.v).slice(0, 3)]) {
+    // the busiest hour, which the sentence above names, then now, then the two that follow, each only where it does not cover another
+    const [first, ...rest] = [...H].sort((a, b) => b.v - a.v);
+    for (const c of [first, H.find((x) => x.on), ...rest.slice(0, 2)]) {
       if (!c || put.some((p) => p.c === c)) continue;
       const p = {
         c,
