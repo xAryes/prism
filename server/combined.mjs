@@ -8,7 +8,7 @@ import { pool, sleep, sinceOpening } from './util.mjs';
 import { fundingOf, hasFunding, takerOf, hasTaker } from './exchanges/history.mjs';
 import { keptHours } from './exchanges/index.mjs';
 import { REC, late, lateOi, solanaHours, rets, sd, corrBeta, rsiNowThen, median } from './analytics.mjs';
-import { usualOf, daysOf, readOf, whenOf, dayVols, wholeMonth, rank, quant } from './usual.mjs';
+import { usualOf, daysOf, readOf, whenOf, dayVols, wholeMonth, rank, quant, sameSide } from './usual.mjs';
 import { whaleOf, whales } from './whales.mjs';
 import { oiAt, oiHours, takers, takerNet, fillFunding, funded, onlyFunded } from './record.mjs';
 import { middle } from '../public/format.js';
@@ -362,7 +362,7 @@ export function assetStats() {
       oiCh24: held,
       ...R,
       u: U,
-      fr: Q,
+      fr: sameSide(Q, w ? s / w : null),
       wh: whaleOf(base),
     };
   });

@@ -2,7 +2,7 @@
 import './offline.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { usualOf, daysOf, wholeMonth, dayVols, readOf, whenOf } from '../server/usual.mjs';
+import { usualOf, daysOf, wholeMonth, dayVols, readOf, whenOf, sameSide } from '../server/usual.mjs';
 import { nextRound } from '../server/stockstudies.mjs';
 import { headline, band, wordX, readCell } from '../public/insight.js';
 import { middle } from '../public/format.js';
@@ -85,6 +85,13 @@ test('the words about funding are about the side the figure shows', () => {
   assert.match(page(true, -3e-6), /\+0.0002%<small>.*longs pay as usual/);
   assert.match(page(false, -3e-6), /−0.0003%<small>.*−2.6% a year/);
   assert.doesNotMatch(page(false, -3e-6), /ongs pay/);
+});
+test('a rate is not said to be high when the DEXs whose hours are kept pay the other way', () => {
+  const q = { p: 0.91, now: 5.8e-5, mid: 6e-6 };
+  assert.equal(sameSide(q, 4e-5), q);
+  assert.equal(sameSide(q, -8e-5), null);
+  assert.equal(sameSide({ ...q, now: -2e-5 }, -8e-5).p, 0.91);
+  assert.equal(sameSide(null, -8e-5), null);
 });
 test('one small asset that pays a hundred times more does not turn the rate of the whole market', () => {
   const l = [

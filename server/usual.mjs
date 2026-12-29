@@ -17,6 +17,9 @@ export const rank = (l, v) => {
   for (const x of l) n += x < v ? 1 : x === v ? 0.5 : 0;
   return n / l.length;
 };
+/** A funding rate against its last three weeks, or null. The hours kept are those of some of its DEXs: when these pay one way and the asset as a whole the other,
+ * "high" would be about the side that does not pay. */
+export const sameSide = (q, fund) => (q && q.now > 0 === fund > 0 ? q : null);
 export const quant = (l, q) => {
   const s = l.filter(Number.isFinite).sort((a, b) => a - b);
   if (!s.length) return null;
