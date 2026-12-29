@@ -312,9 +312,11 @@ export function createMap(o) {
   };
 
   // ---------- the sentence and five figures ----------
-  function band(gl, shown, tot, k, size) {
+  function band(gl, shown, tot, k, size, all) {
     const R = readMap(gl, shown, tot, k, size),
       { V, main, one, money } = R,
+      area = gl[0]?.exact ? 'a tile’s area is its share of it' : 'small tiles are drawn larger than their share',
+      part = all > tot * 1.0005 ? tot / all : 0, // one kind of asset is chosen: its share of everything
       c = (v) => (k === 'rate1h' ? '' : cls(v)),
       pay = k === 'rate1h',
       net = k === 'net',
@@ -342,12 +344,8 @@ export function createMap(o) {
         figure(
           size === 'oi' ? 'Open interest' : 'Volume, 24h',
           tot ? usd(tot) : '--',
-          !shown.length
-            ? '&nbsp;'
-            : gl[0]?.exact
-              ? 'a tile’s area is its share of it'
-              : 'small tiles are drawn larger than their share',
-          `${shown.length} assets`,
+          !shown.length ? '&nbsp;' : part ? `${pct(part, part < 0.01 ? 1 : 0).replace('+', '')} of all ${money}` : area,
+          `${shown.length} assets${part ? `, ${area}` : ''}`,
         ) +
         (k === 'usual'
           ? figure(
@@ -507,7 +505,7 @@ export function createMap(o) {
       st.at = Date.now();
       lay(m.gl, W, H, p.color);
     }
-    band(kinds.gl, kinds.shown, kinds.tot, p.color, p.size);
+    band(kinds.gl, kinds.shown, kinds.tot, p.color, p.size, kinds.all);
     const now = new Map(m.shown.map((r) => [r.k, r]));
     for (const t of st.T) {
       if (!t.r) continue;

@@ -3444,7 +3444,7 @@ function mapGroups(most, by = mapPrefs.group) {
       exact: mapPrefs.scale !== 'soft',
     }))
     .sort((a, b) => b.v - a.v);
-  return { shown, gl, tot: gl.reduce((a, g) => a + g.real, 0) };
+  return { shown, gl, tot: gl.reduce((a, g) => a + g.real, 0), all: items.reduce((a, r) => a + r.v, 0) };
 }
 const usualDay = (b) => COINS.m.get(b)?.u?.day || null,
   MPG = { draw: null };
