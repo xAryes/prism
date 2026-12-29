@@ -52,6 +52,9 @@ so the marks say "est.".
 
 **A stock perp against its share.** While the share trades, both prices are of the minute the share last traded. Once its market is shut, the perp of now stands against the last price, with its hour.
 
+**A weekend call.** Where the perp stands at 20:00 in New York the evening before the open, against its price at the last close: from that hour shares trade again overnight, and the perp has them to
+follow. It is right when the share then opens on the same side. An open less than 0.1% away from the last close counts for nothing. Read half an hour before the bell the score would be higher, but by then it calls nothing.
+
 **“50% to touch”, on Predictions.** The two prices that each have one chance in two of being touched by the date, read between the levels people bet on.
 
 ## The fifteen DEXs
