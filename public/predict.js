@@ -1143,7 +1143,7 @@ export function createPredictions(el, o) {
       : '';
     put(
       o.band,
-      `<div class="sm-h">${a ? `<h1>${esc(st.title)}</h1><p>That is ${far(a)[1].slice(1)} above its price now and ${far(a)[0].slice(1)} below. Odds from Polymarket, ${hm(st.at || Date.now())} UTC.</p>` : `<h1>What people bet, next to the price</h1><p>Odds from Polymarket, ${hm(st.at || Date.now())} UTC.</p>`}</div>${out.join('')}`,
+      `<div class="sm-h">${a ? `<h1>${esc(st.title)}.</h1><p>That is ${far(a)[1].slice(1)} above its price now and ${far(a)[0].slice(1)} below. Odds from Polymarket, ${hm(st.at || Date.now())} UTC.</p>` : `<h1>What people bet, next to the price</h1><p>Odds from Polymarket, ${hm(st.at || Date.now())} UTC.</p>`}</div>${out.join('')}`,
     );
   }
   o.band?.addEventListener('click', (e) => {
