@@ -197,7 +197,7 @@ export function headline(s) {
   if (q && paying(q) === 'zero') out.push('Funding is close to zero.');
   else if (q)
     out.push(
-      `${q.now >= 0 ? 'Longs' : 'Shorts'} pay ${apr(Math.abs(q.now)).replace('+', '')} a year, ${turned(q) ? (load(q) === 'usual' ? 'as they often did lately' : `when ${q.now >= 0 ? 'shorts' : 'longs'} usually do`) : { 'very high': 'the most in three weeks', high: 'more than usual', usual: 'as usual', low: 'less than usual', 'very low': 'the least in three weeks' }[load(q)]}.`,
+      `Across all assets, ${q.now >= 0 ? 'longs' : 'shorts'} pay ${apr(Math.abs(q.now)).replace('+', '')} a year, ${turned(q) ? (load(q) === 'usual' ? 'as they often did lately' : `when ${q.now >= 0 ? 'shorts' : 'longs'} usually do`) : { 'very high': 'the most in three weeks', high: 'more than usual', usual: 'as usual', low: 'less than usual', 'very low': 'the least in three weeks' }[load(q)]}.`,
     );
   if (w) {
     const l = w.long / (w.long + w.short);
