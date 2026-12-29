@@ -1,0 +1,15 @@
+# docker compose up -d   then http://localhost:3800. Every setting: docs/hosting.md
+services:
+  prism:
+    build: .
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:3800:3800' # this machine only; behind a proxy, leave it so and let the proxy talk to it
+    volumes:
+      - prism:/data # what it writes down as it goes: keep it
+    # environment:
+    #   TRUST_PROXY: '1'           behind a proxy that gives the visitor's address
+    #   ADMIN_TOKEN: something long   to read /api/clicks?token=…
+    #   PRISM_TELEGRAM_TOKEN: …    the bot of the alerts
+volumes:
+  prism:

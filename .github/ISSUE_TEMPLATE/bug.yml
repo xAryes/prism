@@ -1,0 +1,25 @@
+name: Something does not work
+description: A page, a button, the start, an alert
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What you did, and what happened
+    validations:
+      required: true
+  - type: input
+    id: with
+    attributes:
+      label: Your browser, its width, and your system
+      placeholder: Safari 26, 1440 wide, macOS
+  - type: input
+    id: node
+    attributes:
+      label: The version of Prism and of Node
+      description: 'npx github:xAryes/prism --version, node --version'
+  - type: textarea
+    id: log
+    attributes:
+      label: What the terminal says
+      render: text

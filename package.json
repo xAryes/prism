@@ -1,0 +1,58 @@
+{
+  "name": "prism",
+  "version": "1.0.0",
+  "description": "The best perp DEXs on one screen: prices, books, trades, funding, open interest, liquidations and large positions, each figure against what is usual.",
+  "license": "MIT",
+  "author": "xAryes (https://github.com/xAryes)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xAryes/prism.git"
+  },
+  "bugs": "https://github.com/xAryes/prism/issues",
+  "keywords": [
+    "perps",
+    "perpetual-futures",
+    "dex",
+    "hyperliquid",
+    "funding-rate",
+    "open-interest",
+    "liquidations",
+    "orderbook",
+    "trading-terminal",
+    "defi"
+  ],
+  "private": true,
+  "type": "module",
+  "bin": {
+    "prism": "bin/prism.mjs"
+  },
+  "files": [
+    "bin",
+    "server",
+    "public",
+    "referrals.json",
+    "NOTICE.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "dev": "node --watch server/index.mjs",
+    "test": "node --test --test-force-exit \"test/*.test.mjs\"",
+    "check": "prettier --check .",
+    "format": "prettier --write ."
+  },
+  "peerDependencies": {
+    "@anthropic-ai/sdk": ">=1.14"
+  },
+  "peerDependenciesMeta": {
+    "@anthropic-ai/sdk": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.2",
+    "prettier": "3.10.3"
+  }
+}

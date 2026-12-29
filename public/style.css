@@ -1,0 +1,3095 @@
+/* The base: tables, panels, charts, menus, phones. Two more files follow it: display.css sets the look (type, colour, header, start screen)
+   and pages.css lays out each page. Dark is the house theme, light the other one. */
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('/fonts/GeistMono-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root,
+[data-theme='dark'] {
+  --bg: #000;
+  --bg2: #0b0b0b;
+  --bg3: #141414;
+  --hover: #0b0b0b;
+  --sel: #141414;
+  --line: #1b1b1b;
+  --line2: #2a2a2a;
+  --fg: #d8d8d8;
+  --fg2: #a9a9a9;
+  --muted: #767676;
+  --dim: #4b4b4b;
+  --up: #42e05e;
+  --dn: #ff5f5f;
+  --yellow: #f2e84b;
+  --warn: #f2b84b;
+  --borrow: #f2b84b;
+  --accent: #42e05e;
+  --label: #2a2a2a;
+  --up-soft: rgba(66, 224, 94, 0.16);
+  --dn-soft: rgba(255, 95, 95, 0.16);
+  --top: #dedede;
+  --top-fg: #111;
+  --raised: #141414;
+  --surface: #000;
+  color-scheme: dark;
+}
+[data-theme='light'] {
+  --bg: #fff;
+  --bg2: #f6f6f6;
+  --bg3: #ececec;
+  --hover: #f6f6f6;
+  --sel: #ececec;
+  --line: #ececec;
+  --line2: #d4d4d4;
+  --fg: #111;
+  --fg2: #444;
+  --muted: #7a7a7a;
+  --dim: #b3b3b3;
+  --label: #444;
+  --up: #12a33a;
+  --dn: #e0262c;
+  --warn: #b7791f;
+  --borrow: #b7791f;
+  --accent: #12a33a;
+  --up-soft: rgba(18, 163, 58, 0.14);
+  --dn-soft: rgba(224, 38, 44, 0.12);
+  --top: #111;
+  --top-fg: #eee;
+  --raised: #ececec;
+  --surface: #fff;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+}
+body {
+  font:
+    12px/1.35 'Geist Mono',
+    ui-monospace,
+    'SF Mono',
+    Menlo,
+    monospace;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+kbd {
+  font: inherit;
+}
+.skip {
+  position: absolute;
+  left: -9999px;
+}
+.skip:focus {
+  left: 8px;
+  top: 8px;
+  z-index: 99;
+  background: var(--yellow);
+  color: var(--ink);
+  padding: 4px 8px;
+}
+:focus-visible {
+  outline: 1px solid var(--yellow);
+  outline-offset: 1px;
+}
+.grow {
+  flex: 1;
+}
+.r {
+  text-align: right;
+}
+.up {
+  color: var(--up);
+}
+.dn {
+  color: var(--dn);
+}
+.sub {
+  color: var(--muted);
+}
+.nil {
+  color: var(--dim);
+}
+.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex: none;
+  vertical-align: 1px;
+  margin-right: 6px;
+}
+.lbl {
+  text-transform: uppercase;
+  color: var(--fg2);
+  letter-spacing: 0.04em;
+}
+.lbl.between {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.lbl.between .sub {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* ---------- top bar ---------- */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 24px;
+  padding: 0 8px;
+  background: var(--top);
+  color: var(--top-fg);
+  text-transform: uppercase;
+  flex: none;
+}
+.brand {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.nav {
+  display: flex;
+  gap: 2px;
+}
+.nav button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  padding: 2px 6px;
+  cursor: pointer;
+  text-transform: uppercase;
+  color: var(--top-fg);
+}
+.nav kbd {
+  display: inline-grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  background: #111;
+  color: #eee;
+  font-size: 10px;
+}
+[data-theme='light'] .nav kbd {
+  background: #eee;
+  color: #111;
+}
+.nav button.on {
+  background: #111;
+  color: var(--yellow);
+}
+.nav button.on kbd {
+  background: var(--yellow);
+  color: #111;
+}
+[data-theme='light'] .nav button.on {
+  background: var(--yellow);
+  color: #111;
+}
+.nav button:hover:not(.on) {
+  background: rgba(127, 127, 127, 0.15);
+}
+
+.paused {
+  background: var(--dn);
+  color: #000;
+  padding: 0 6px;
+}
+.paused[hidden] {
+  display: none;
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+.view[hidden] {
+  display: none;
+}
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.page.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  min-height: 0;
+  height: 100%;
+}
+.head {
+  padding: 16px 8px 10px;
+  border-bottom: 1px solid var(--line2);
+}
+.head h1 {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin: 0 0 4px;
+}
+.head p {
+  margin: 0;
+  color: var(--muted);
+  max-width: 900px;
+}
+
+/* ---------- hero: KPIs + taker flow ---------- */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(120px, 1fr)) minmax(320px, 2.3fr);
+  border-bottom: 1px solid var(--line2);
+  flex: none;
+}
+
+.card {
+  padding: 20px 8px 14px;
+  min-width: 0;
+  background: none;
+}
+.cards .card + .card {
+  border-left: 0;
+}
+.card.wide {
+  border-left: 1px solid var(--line2) !important;
+  padding: 6px 8px 4px;
+  display: flex;
+  flex-direction: column;
+}
+
+.card.flush {
+  padding: 0;
+}
+.fig {
+  font-size: 19px;
+  font-weight: 600;
+  margin: 8px 0 4px;
+  white-space: nowrap;
+  color: var(--fg);
+}
+.card .sub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#tpsCanvas,
+#slotCanvas {
+  width: 100%;
+  height: 220px;
+  display: block;
+  margin-top: 8px;
+}
+
+.mv {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mv:hover b:first-of-type {
+  text-decoration: underline;
+}
+.mv .v {
+  color: var(--muted);
+}
+.mv b {
+  font-weight: 500;
+}
+.mv .logo,
+.mv .mono {
+  width: 14px;
+  height: 14px;
+  font-size: 6px;
+}
+
+/* ---------- filters ---------- */
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line2);
+  flex-wrap: wrap;
+  flex: none;
+}
+.seg,
+.chips {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.seg button,
+.chips button,
+.pillbtn {
+  background: none;
+  border: 1px solid var(--line2);
+  color: var(--fg2);
+  padding: 1px 7px;
+  cursor: pointer;
+  text-transform: uppercase;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.seg button:hover,
+.chips button:hover,
+.pillbtn:hover {
+  color: var(--fg);
+  border-color: var(--dim);
+}
+.seg button.on,
+.chips button.on,
+.pillbtn.on {
+  border-color: var(--up);
+  color: var(--up);
+}
+.seg button .sub,
+.chips button .n {
+  color: var(--dim);
+  margin-left: 5px;
+}
+.seg button .dot {
+  width: 6px;
+  height: 6px;
+}
+.pillbtn.accent {
+  border-color: var(--yellow);
+  color: var(--yellow);
+}
+.pillbtn[hidden] {
+  display: none;
+}
+.field {
+  background: var(--bg);
+  border: 1px solid var(--line2);
+  padding: 2px 6px;
+  width: 180px;
+  color: var(--fg);
+}
+.field::placeholder {
+  color: var(--muted);
+}
+.field.full {
+  width: 100%;
+}
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* ---------- tables ---------- */
+.tablecard {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+table.grid {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.grid th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--bg);
+  color: var(--fg2);
+  font-weight: 400;
+  text-transform: uppercase;
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line2);
+  white-space: nowrap;
+  letter-spacing: 0.03em;
+}
+.grid th.r {
+  text-align: right;
+}
+.grid th[data-sort] {
+  cursor: pointer;
+}
+.grid th[data-sort]:hover {
+  color: var(--fg);
+}
+.grid th.sorted::before {
+  content: '';
+  display: inline-block;
+  margin: 0 5px 2px 0;
+  vertical-align: middle;
+  border: 3.5px solid transparent;
+  border-top: 4.5px solid currentColor;
+  border-bottom: 0;
+}
+.grid th.sorted.asc::before {
+  border-top: 0;
+  border-bottom: 4.5px solid currentColor;
+}
+.grid td {
+  padding: 0 8px;
+  height: 22px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.grid > thead > tr > th:first-child,
+.grid > tbody > tr > td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--bg);
+}
+.grid > thead > tr > th:first-child {
+  z-index: 4;
+}
+.grid tbody tr.mrow {
+  cursor: pointer;
+}
+.grid tbody tr.mrow:hover td {
+  background: var(--bg2);
+}
+.grid tbody tr.open td {
+  background: var(--bg3);
+}
+.mk {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.logo {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.mono {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 6px;
+  font-weight: 700;
+  color: #fff;
+}
+.mk .t {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.mk b {
+  font-weight: 400;
+  color: var(--fg);
+}
+.mk .n2 {
+  color: var(--muted);
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  text-transform: uppercase;
+}
+.mk .n2 .dot {
+  width: 6px;
+  height: 6px;
+}
+.tag {
+  color: var(--dim);
+  font-size: 11px;
+  margin-left: 4px;
+}
+.price {
+  color: var(--fg);
+}
+.cw {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.cw svg {
+  width: 54px;
+  height: 14px;
+  overflow: visible;
+  flex: none;
+}
+.cw .p {
+  min-width: 52px;
+  text-align: right;
+}
+.dep {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ibar {
+  display: inline-flex;
+  width: 34px;
+  height: 4px;
+  background: var(--dn);
+  position: relative;
+}
+.ibar i {
+  display: block;
+  height: 100%;
+  background: var(--up);
+}
+.flow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.fbar {
+  position: relative;
+  display: inline-block;
+  width: 60px;
+  height: 6px;
+  background: var(--bg3);
+}
+.fbar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.fbar i.b {
+  right: 50%;
+  background: var(--up);
+}
+.fbar i.s {
+  left: 50%;
+  background: var(--dn);
+}
+.fbar::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--dim);
+}
+.flow .n {
+  min-width: 58px;
+  text-align: right;
+}
+.borrow {
+  color: var(--borrow);
+}
+.tick-up {
+  animation: tu 0.7s;
+}
+.tick-dn {
+  animation: td 0.7s;
+}
+@keyframes tu {
+  from {
+    background: var(--up-soft);
+  }
+  to {
+    background: transparent;
+  }
+}
+@keyframes td {
+  from {
+    background: var(--dn-soft);
+  }
+  to {
+    background: transparent;
+  }
+}
+tr.empty td {
+  color: var(--muted);
+  padding: 40px 8px;
+  text-align: center;
+  height: auto;
+}
+
+/* ---------- expanded market, under its row ---------- */
+tr.xrow > td {
+  padding: 0 !important;
+  height: auto;
+  background: var(--bg2) !important;
+  border-bottom: 1px solid var(--line2);
+  position: static !important;
+}
+.xp {
+  position: sticky;
+  left: 0;
+  width: calc(100vw - 16px);
+}
+.xp-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.xp-head .logo,
+.xp-head .mono {
+  width: 16px;
+  height: 16px;
+  font-size: 7px;
+}
+.xp-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.xp-title b {
+  font-weight: 700;
+}
+.xp-px {
+  font-weight: 600;
+  font-size: 14px;
+}
+.xp-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px 270px;
+  height: 340px;
+}
+.xp-body > .card {
+  padding: 0;
+  border-right: 1px solid var(--line);
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.xp-body > .card:last-child {
+  border-right: 0;
+}
+.xp-chart {
+  position: relative;
+}
+.xp-legend {
+  position: absolute;
+  left: 8px;
+  top: 4px;
+  z-index: 3;
+  pointer-events: none;
+  color: var(--fg2);
+  font-size: 11px;
+}
+.figs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  margin-top: 6px;
+}
+.fg .k {
+  color: var(--muted);
+  font-size: 11px;
+}
+.fg .v {
+  color: var(--fg);
+  white-space: nowrap;
+}
+.xp-cross {
+  border-top: 1px solid var(--line2);
+  padding: 0;
+}
+
+/* book & trades */
+.sect-h {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 4px 8px;
+  text-transform: uppercase;
+  color: var(--fg2);
+  border-bottom: 1px solid var(--line);
+  letter-spacing: 0.03em;
+  flex: none;
+}
+.sect-h .lbl {
+  color: var(--fg2);
+}
+.sect-h .sub {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.book,
+.trades {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  font-size: 11px;
+}
+.lvl,
+.tr {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  padding: 0 8px;
+  height: 16px;
+  align-items: center;
+  position: relative;
+}
+.lvl span,
+.tr span {
+  position: relative;
+  z-index: 1;
+  text-align: right;
+}
+.lvl span:first-child,
+.tr span:first-child {
+  text-align: left;
+}
+.lvl i {
+  position: absolute;
+  right: 0;
+  top: 1px;
+  bottom: 1px;
+}
+.lvl.ask i {
+  background: var(--dn-soft);
+}
+.lvl.bid i {
+  background: var(--up-soft);
+}
+.book .mid {
+  padding: 2px 8px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  color: var(--fg2);
+  display: flex;
+  justify-content: space-between;
+}
+.tr {
+  grid-template-columns: 64px 1fr 1fr;
+}
+.tr.big span:last-child {
+  color: var(--fg);
+  font-weight: 600;
+}
+.tr.liq span:nth-child(2)::after {
+  content: ' LIQ';
+  color: var(--warn);
+  font-size: 9px;
+}
+.depth {
+  width: 100%;
+  height: 56px;
+  display: block;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.note {
+  color: var(--muted);
+  padding: 10px 8px;
+}
+.xv {
+  width: 100%;
+  border-collapse: collapse;
+}
+.xv th,
+.xv td {
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+  font-weight: 400;
+}
+.xv th {
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.xv th:first-child,
+.xv td:first-child {
+  text-align: left;
+}
+.xv tr.me td {
+  color: var(--fg);
+}
+.xv tbody tr:not(.me) td {
+  color: var(--muted);
+}
+.xv tbody tr {
+  cursor: pointer;
+}
+.xv tbody tr:hover td {
+  background: var(--bg3);
+}
+
+/* ---------- tape page ---------- */
+.col {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.side {
+  border-left: 1px solid var(--line2);
+  overflow: auto;
+}
+.side .card {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.side .figs {
+  grid-template-columns: 1fr 1fr;
+}
+
+.tape td.side-buy {
+  color: var(--up);
+}
+.tape td.side-sell {
+  color: var(--dn);
+}
+.tape tr.fresh.big td {
+  animation: fresh 0.8s;
+}
+@keyframes fresh {
+  from {
+    background: var(--bg3);
+  }
+}
+
+/* ---------- chart page ---------- */
+.tv {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr) 280px;
+  height: 100%;
+}
+.wl {
+  border-right: 1px solid var(--line2);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-top: 6px;
+}
+.wl .field {
+  margin: 0 8px 6px;
+  width: calc(100% - 16px);
+}
+.wl-body {
+  overflow: auto;
+  flex: 1;
+  border-top: 1px solid var(--line2);
+}
+.wl-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  height: 22px;
+  padding: 0 8px;
+  align-items: center;
+  cursor: pointer;
+  border-bottom: 1px solid var(--line);
+}
+.wl-row:hover {
+  background: var(--bg2);
+}
+.wl-row.on {
+  background: var(--bg3);
+  box-shadow: inset 2px 0 0 var(--yellow);
+}
+.wl-row .mk {
+  min-width: 0;
+  overflow: hidden;
+}
+.wl-row .mk .n2 {
+  font-size: 10px;
+  white-space: nowrap;
+}
+.wl-row .px {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.wl-row .px b {
+  font-weight: 400;
+}
+.wl-row .px span {
+  min-width: 48px;
+  text-align: right;
+}
+.tv-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+.tv-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line2);
+  flex-wrap: wrap;
+}
+.tv-sym b {
+  font-weight: 700;
+  font-size: 13px;
+}
+.tv-sym {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  text-transform: none;
+}
+.tv-sym .mk {
+  display: inline-flex;
+  min-width: 0;
+}
+.tv-sym .mk .t {
+  min-width: 0;
+}
+.tv-sym .mk .n2 {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (min-width: 1500px) {
+  .tv-sym .mk .n2 {
+    max-width: 260px;
+  }
+}
+.tv-market .dd-menu {
+  width: min(380px, calc(100vw - 16px));
+  padding: 6px;
+}
+.tv-market form {
+  margin-bottom: 6px;
+}
+.tv-kinds {
+  display: flex;
+  gap: 3px;
+  overflow-x: auto;
+  padding-bottom: 5px;
+  scrollbar-width: none;
+}
+.tv-kinds button {
+  flex: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: none;
+  color: var(--muted);
+  padding: 2px 5px;
+  font: inherit;
+  cursor: pointer;
+}
+.tv-kinds button:hover,
+.tv-kinds button.on {
+  color: var(--fg);
+  border-bottom-color: var(--yellow);
+}
+.tv-kinds button:focus-visible,
+.tv-pick:focus-visible,
+#tvMarketBtn:focus-visible,
+#tvAlertBtn:focus-visible {
+  outline: 1px solid var(--yellow);
+  outline-offset: 1px;
+}
+.tv-market-list {
+  max-height: min(410px, 60vh);
+  overflow: auto;
+  border-top: 1px solid var(--line2);
+}
+.tv-pick {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--fg2);
+  padding: 5px 4px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tv-pick:hover,
+.tv-pick.on {
+  background: var(--bg3);
+  color: var(--fg);
+}
+.tv-pick:active {
+  transform: scale(0.98);
+}
+.tv-pick .mk {
+  min-width: 0;
+  overflow: hidden;
+}
+.tv-pick .n2 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-pick .pick-px {
+  text-align: right;
+  white-space: nowrap;
+}
+.tv-pick .pick-px b {
+  display: block;
+  font-weight: 500;
+  color: var(--fg);
+}
+.tv-pick-empty {
+  padding: 12px 6px;
+  color: var(--muted);
+}
+.chart-context {
+  position: fixed;
+  z-index: 100;
+  width: min(310px, calc(100vw - 16px));
+  padding: 5px;
+  background: var(--bg2);
+  border: 1px solid var(--fg2);
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.34);
+}
+.chart-context[hidden] {
+  display: none;
+}
+.chart-context-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 6px 7px;
+  border-bottom: 1px solid var(--line2);
+}
+.chart-context-head b {
+  color: var(--yellow);
+  font-weight: 500;
+}
+.chart-context > button {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--fg2);
+  padding: 7px 6px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.chart-context > button:hover,
+.chart-context > button:focus-visible {
+  background: var(--bg3);
+  color: var(--fg);
+  outline: none;
+}
+.tv-legend {
+  position: absolute;
+  top: 38px;
+  left: 10px;
+  max-width: calc(100% - 80px);
+  z-index: 3;
+  pointer-events: none;
+  color: var(--fg2);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.tv-legend b {
+  color: var(--fg);
+  font-weight: 500;
+}
+.tv-chart {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+.tv-foot {
+  padding: 3px 8px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font: 400 12px var(--sans);
+  letter-spacing: -0.005em;
+  display: flex;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+}
+.tv-foot b {
+  color: var(--fg);
+  font: 400 12px var(--mono);
+  letter-spacing: 0;
+}
+.tv-side {
+  border-left: 1px solid var(--line2);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+/* the book takes what it needs, up to a little over half of the column; the trades start right under it and take the rest */
+.tv-side section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.tvs-book {
+  flex: none;
+}
+.tvs-tr {
+  flex: 1 1 0;
+}
+.tv-side .book {
+  flex: none;
+}
+.tv-side .trades {
+  flex: 1 1 0;
+}
+.dd {
+  position: relative;
+}
+.dd-menu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  margin-top: 3px;
+  background: var(--bg2);
+  border: 1px solid var(--line2);
+  padding: 4px 0;
+  min-width: 200px;
+}
+.dd.open .dd-menu {
+  display: block;
+}
+.dd-menu label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 10px;
+  cursor: pointer;
+  color: var(--fg2);
+}
+.dd-menu label:hover {
+  background: var(--bg3);
+  color: var(--fg);
+}
+.dd-menu i {
+  width: 10px;
+  height: 2px;
+  display: inline-block;
+}
+
+/* ---------- speed page ---------- */
+.ebar {
+  height: 3px;
+  background: var(--bg3);
+  margin-top: 8px;
+}
+.ebar i {
+  display: block;
+  height: 100%;
+  background: var(--fg2);
+}
+#venueTable td {
+  height: auto;
+  padding: 5px 8px;
+  vertical-align: top;
+}
+
+/* ---------- footer ---------- */
+.loadline {
+  padding: 3px 8px;
+  color: var(--fg2);
+  border-top: 1px solid var(--line2);
+  min-height: 21px;
+  flex: none;
+}
+.footbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  background: var(--yellow);
+  color: #111;
+  flex: none;
+}
+.footbar a {
+  margin-right: 12px;
+}
+.footbar a:hover {
+  text-decoration: underline;
+}
+.fl,
+.fr {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+}
+.fr b {
+  font-weight: 500;
+}
+
+/* ---------- search palette, tooltips ---------- */
+.palette {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  justify-content: center;
+  padding-top: 12vh;
+}
+.palette[hidden] {
+  display: none;
+}
+.pal-box {
+  width: 640px;
+  max-height: 62vh;
+  background: var(--bg2);
+  border: 1px solid var(--line2);
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+}
+.pal-box .field {
+  font-size: 14px;
+  padding: 6px 8px;
+}
+.pal-list {
+  overflow: auto;
+  margin-top: 6px;
+}
+.pal-row {
+  display: grid;
+  grid-template-columns: 1fr 100px 70px 100px;
+  gap: 8px;
+  padding: 3px 6px;
+  cursor: pointer;
+  align-items: center;
+}
+.pal-row span:not(:first-child) {
+  text-align: right;
+}
+.pal-row.on,
+.pal-row:hover {
+  background: var(--bg3);
+  box-shadow: inset 2px 0 0 var(--yellow);
+}
+.pal-foot {
+  padding: 6px 4px 0;
+  border-top: 1px solid var(--line);
+  margin-top: 6px;
+}
+.tipcard {
+  position: fixed;
+  z-index: 60;
+  max-width: 320px;
+  background: var(--bg3);
+  border: 1px solid var(--line2);
+  color: var(--fg);
+  padding: 4px 6px;
+  font-size: 11px;
+  pointer-events: none;
+  white-space: pre-line;
+}
+
+@media (max-width: 1400px) {
+  .cards {
+    grid-template-columns: repeat(5, minmax(100px, 1fr)) minmax(260px, 1.6fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tick-up,
+  .tick-dn,
+  .tape tr.fresh td {
+    animation: none;
+  }
+}
+#view-markets .page,
+#view-assets .page,
+#view-carry .page {
+  height: 100%;
+}
+
+/* ---------- insights ---------- */
+.vs {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) 520px;
+  gap: 12px;
+  align-items: center;
+}
+
+.warn {
+  color: var(--warn);
+}
+
+/* ---------- figures drawn with text ---------- */
+.txt {
+  white-space: pre;
+  letter-spacing: 0;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* ---------- a line of a hover card ---------- */
+
+.hm {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 0;
+  cursor: default;
+}
+.hm[data-k] {
+  cursor: pointer;
+}
+.hm[data-k]:hover span {
+  color: var(--fg);
+}
+.hm .k {
+  font-size: 11px;
+}
+
+/* ---------- the header of a page ---------- */
+
+.fp-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.fp-title {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--fg);
+}
+
+/* ---------- bars of a panel ---------- */
+.fbar {
+  overflow: hidden;
+}
+
+/* ---------- an opened row ---------- */
+.grid tbody tr.mrow.open td {
+  background: var(--yellow) !important;
+  color: var(--ink) !important;
+}
+.grid tbody tr.mrow.open td * {
+  color: var(--ink) !important;
+}
+.grid tbody tr.mrow.open svg * {
+  stroke: var(--ink) !important;
+}
+.grid tbody tr.mrow.open svg circle {
+  fill: var(--ink) !important;
+}
+.grid tbody tr.mrow.open .fbar,
+.grid tbody tr.mrow.open .ibar {
+  background: color-mix(in srgb, var(--ink) 25%, transparent);
+}
+.grid tbody tr.mrow.open .fbar i.b,
+.grid tbody tr.mrow.open .ibar i {
+  background: var(--ink);
+}
+.grid tbody tr.mrow.open .fbar i.s {
+  background: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+.grid tbody tr.mrow.open .logo,
+.grid tbody tr.mrow.open .mono {
+  outline: 1px solid color-mix(in srgb, var(--ink) 40%, transparent);
+}
+tr.xrow > td {
+  border-bottom: 1px solid var(--yellow) !important;
+}
+.xp-head {
+  border-left: 3px solid var(--yellow);
+  background: var(--bg);
+}
+.xp-head .xp-title b {
+  color: var(--fg);
+}
+
+/* ================= speed ================= */
+.fp-head.pad {
+  padding: 10px 8px 6px;
+}
+#venueTable td {
+  height: 30px;
+  padding: 0 8px;
+  vertical-align: middle;
+}
+.chip2 {
+  display: inline-block;
+  font-size: 11px;
+  text-transform: uppercase;
+  padding: 0 5px;
+  margin-right: 4px;
+  border: 1px solid var(--line2);
+  color: var(--dim);
+}
+.chip2.on {
+  border-color: var(--fg2);
+  color: var(--fg);
+}
+.led {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: var(--dim);
+}
+.led.live {
+  background: var(--up);
+}
+.led.stale {
+  background: var(--warn);
+}
+.lagbar {
+  position: relative;
+  display: inline-block;
+  width: 120px;
+  height: 6px;
+  background: var(--bg3);
+  vertical-align: middle;
+  margin-right: 8px;
+}
+.lagbar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--fg2);
+}
+.lagbar i.p95 {
+  background: var(--dim);
+}
+.lagt {
+  font-size: 12px;
+}
+#venueTable svg {
+  width: 120px;
+  height: 14px;
+  vertical-align: middle;
+}
+
+#tpsCanvas,
+#slotCanvas {
+  height: 200px;
+}
+
+.fp-head {
+  white-space: nowrap;
+}
+.fp-head .fp-title {
+  flex: none;
+}
+.fp-head .sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+/* ================= patterns ================= */
+
+.grid.heat th.c,
+.grid.heat td.c {
+  text-align: center;
+  padding: 0 2px;
+  min-width: 46px;
+  font-size: 11px;
+}
+.grid.heat td.c {
+  color: var(--fg);
+  border-left: 1px solid var(--bg);
+}
+.grid.heat thead th {
+  position: static;
+}
+
+/* ================= shortcuts panel ================= */
+.keys {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 10vh;
+}
+.keys[hidden] {
+  display: none;
+}
+.keys-box {
+  width: min(980px, 94vw);
+  background: var(--bg);
+  border: 1px solid var(--line2);
+  box-shadow: inset 0 2px 0 var(--yellow);
+}
+.keys-h {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line2);
+}
+.keys-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.keys-grid > div {
+  padding: 10px 12px 14px;
+  border-right: 1px solid var(--line);
+}
+.keys-grid > div:last-child {
+  border-right: 0;
+}
+.kg {
+  text-transform: uppercase;
+  color: var(--yellow);
+  letter-spacing: 0.04em;
+  margin: 10px 0 6px;
+}
+.kg:first-child {
+  margin-top: 0;
+}
+.kr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  color: var(--fg2);
+}
+.kr kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 0 5px;
+  text-align: center;
+  border: 1px solid var(--line2);
+  background: var(--bg2);
+  color: var(--fg);
+  font-size: 11px;
+}
+.kr span {
+  margin-left: 4px;
+}
+
+/* ================= captions and notes never cut ================= */
+.card .sub {
+  white-space: normal;
+  overflow: visible;
+}
+
+.note {
+  white-space: normal;
+}
+
+/* ================= pool venues: no book, so the panel says so plainly ================= */
+.book .note,
+.trades .note {
+  padding: 18px 10px;
+  text-align: center;
+}
+.depth.empty {
+  display: none;
+}
+
+/* ================= fit 1440 and smaller ================= */
+@media (max-width: 1700px) {
+  .mk .fname {
+    display: none;
+  }
+}
+@media (max-width: 1560px) {
+  .grid td,
+  .grid th {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .cw svg {
+    width: 40px;
+  }
+  .fbar {
+    width: 44px;
+  }
+  .ibar {
+    width: 26px;
+  }
+  .cards {
+    grid-template-columns: repeat(5, minmax(110px, 1fr)) minmax(300px, 1.7fr);
+  }
+  .card {
+    padding-left: 7px;
+    padding-right: 7px;
+  }
+  .fig {
+    font-size: 17px;
+  }
+  .grid.heat th.c,
+  .grid.heat td.c {
+    min-width: 38px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 1380px) {
+  .grid td,
+  .grid th {
+    font-size: 12px;
+  }
+  .cw svg {
+    display: none;
+  }
+  .nav button {
+    padding: 2px 4px;
+  }
+}
+/* chart toolbar stays on one line so the legend below it never overlaps */
+.tv-bar {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.tv-bar > * {
+  flex: none;
+}
+
+@media (max-width: 1560px) {
+  .tv-bar .pillbtn {
+    padding: 0 7px;
+  }
+  .tv-bar {
+    gap: 7px;
+  }
+}
+
+/* ================= patterns, tighter ================= */
+
+.wk {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 50px;
+  padding: 2px 4px;
+  font-size: 11px;
+}
+.wk b {
+  font-weight: 500;
+  color: var(--fg2);
+  font-size: 10px;
+}
+
+.grid.heat td.gap,
+.grid.heat th.gap {
+  min-width: 8px;
+  width: 8px;
+  padding: 0;
+  background: var(--bg) !important;
+  box-shadow: none !important;
+}
+.grid.heat th.wd,
+.grid.heat td.wd {
+  min-width: 52px;
+}
+
+.grid.heat td:last-child {
+  padding-left: 8px;
+}
+@media (max-width: 1700px) {
+  .grid.heat th.c,
+  .grid.heat td.c {
+    min-width: 33px;
+    font-size: 10px;
+  }
+  .grid.heat th.wd,
+  .grid.heat td.wd {
+    min-width: 44px;
+  }
+  .wk {
+    min-width: 42px;
+  }
+}
+
+/* ---------- venue icons, the calendar of stocks, chat, credit ---------- */
+.ac {
+  color: var(--yellow);
+}
+.warn {
+  color: var(--warn);
+}
+.muted {
+  color: var(--muted);
+}
+.vic {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 5px;
+  border-radius: 3px;
+  object-fit: contain;
+}
+.seg button .vic {
+  width: 11px;
+  height: 11px;
+}
+/* logos drawn for dark screens (white glyphs) get a dark disc behind them in light mode */
+[data-theme='light'] .logo {
+  background: #111;
+}
+[data-theme='light'] .vic {
+  background: #111;
+}
+/* stocks */
+
+.stk-cal {
+  padding: 0 8px 10px;
+}
+
+.cal-r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cal-r:hover {
+  background: var(--bg2);
+}
+.cal-r b {
+  min-width: 64px;
+}
+.pad {
+  padding: 8px;
+}
+
+/* chat */
+.chat {
+  position: fixed;
+  z-index: 40;
+  right: 0;
+  top: 38px;
+  bottom: 22px;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border-left: 1px solid var(--line2);
+}
+.chat[hidden] {
+  display: none;
+}
+.chat-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-bottom: 1px solid var(--line2);
+}
+.chat-rules {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  white-space: normal;
+  line-height: 1.4;
+}
+.chat-list {
+  flex: 1;
+  overflow: auto;
+  padding: 4px 0;
+}
+.cm {
+  position: relative;
+  padding: 3px 8px;
+  line-height: 1.45;
+  word-wrap: break-word;
+}
+.cm:hover {
+  background: var(--bg2);
+}
+.cm .ct {
+  color: var(--dim);
+  margin-right: 6px;
+  font-size: 11px;
+}
+.cm b {
+  margin-right: 6px;
+  font-weight: 600;
+}
+.cm .cx {
+  color: var(--fg);
+}
+.crep {
+  position: absolute;
+  right: 6px;
+  top: 3px;
+  display: none;
+  border: 1px solid var(--line2);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 10px;
+  text-transform: uppercase;
+  padding: 0 4px;
+  cursor: pointer;
+}
+.cm:hover .crep {
+  display: block;
+}
+.crep:hover {
+  color: var(--dn);
+  border-color: var(--dn);
+}
+.crep:disabled {
+  color: var(--dim);
+  cursor: default;
+}
+.chat-f {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid var(--line2);
+}
+.chat-f .field {
+  width: auto;
+  height: 26px;
+}
+.chat-err {
+  grid-column: 1 / -1;
+  color: var(--dn);
+  min-height: 0;
+  font-size: 11px;
+}
+.chat-err:empty {
+  display: none;
+}
+.chat-empty {
+  text-align: center;
+}
+/* credit in the footer */
+.credit {
+  color: #111;
+  opacity: 0.8;
+}
+.credit i {
+  font-style: normal;
+  color: #b00020;
+}
+.credit a {
+  margin: 0 !important;
+  font-weight: 600;
+}
+
+.credit {
+  margin-right: 14px;
+}
+/* the toolbar must not clip the Indicators menu */
+.tv-bar {
+  overflow: visible;
+  position: relative;
+  z-index: 6;
+}
+
+.ichip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 12px;
+  color: var(--fg2);
+}
+.ichip i {
+  width: 10px;
+  height: 2px;
+  display: inline-block;
+}
+
+/* ---------- the start screen (start.js), its frame ---------- */
+
+.boot {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #000;
+  color: #a9a9a9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.chat-send {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.chat-send .field {
+  flex: 1;
+  min-width: 0;
+}
+.chat-send .pillbtn {
+  height: 26px;
+}
+.chat-empty {
+  padding: 24px 12px;
+  text-align: left;
+}
+
+.hrs {
+  padding: 0 5px;
+  border: 1px solid var(--line2);
+  color: var(--fg2);
+  font-size: 11px;
+}
+.hrs.open {
+  color: var(--up);
+  border-color: var(--up);
+}
+.hrs.ext {
+  color: var(--yellow);
+  border-color: var(--yellow);
+}
+.hrs.shut {
+  color: var(--muted);
+}
+
+/* ---------- the pages in the header ---------- */
+html[data-nav='ref'] .nav button {
+  height: 20px;
+  letter-spacing: 0;
+  font-size: 12px;
+}
+html[data-nav='ref'] .nav button::before,
+html[data-nav='ref'] .nav button::after {
+  display: none;
+}
+
+html[data-nav='ref'] .chat {
+  top: 24px;
+}
+
+.stk-cal .cal-r {
+  gap: 6px;
+  font-size: 12px;
+}
+.stk-cal .cal-r b {
+  min-width: 52px;
+}
+
+/* ---------- the type scale ----------
+   11px / 1.45 everywhere, regular weight; labels in caps at .045em; lead figure 20px, other figures 14px,
+   both 600; section titles 12px 600 caps; 20px table rows. */
+[data-theme='dark'] {
+  --fg: #d8d8d8;
+  --fg2: #a0a0a0;
+  --muted: #a0a0a0;
+  --dim: #656565;
+  --line: #1c1c1c;
+  --line2: #303030;
+}
+body {
+  font-size: 11px;
+  line-height: 1.45;
+}
+.lbl,
+.card .lbl,
+.grid th,
+.seg button,
+.chips button,
+.pillbtn {
+  letter-spacing: 0.045em;
+}
+.card .lbl {
+  color: var(--fg2);
+  font-size: 11px;
+}
+.fig {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 6px 0 2px;
+}
+
+.fp-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.045em;
+}
+.grid th {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--fg);
+  padding: 3px 8px;
+}
+.grid td {
+  font-size: 11px;
+  height: 20px;
+}
+.seg button,
+.chips button,
+.pillbtn,
+.field {
+  font-size: 11px;
+}
+.top,
+.nav button,
+html[data-nav='ref'] .nav button {
+  font-size: 11px;
+}
+.nav kbd {
+  font-size: 9px;
+}
+.footbar {
+  font-size: 11px;
+}
+b,
+strong {
+  font-weight: 600;
+}
+.cm,
+.chat-rules,
+.cal-r {
+  font-size: 11px;
+}
+
+/* group headers (Assets, Perps, Funding): easy to find while scrolling */
+
+.liqleg {
+  color: var(--fg2);
+  font-size: 11px;
+}
+
+.pillbtn.trade {
+  border-color: var(--yellow);
+  color: var(--ink);
+  background: var(--yellow);
+  font-weight: 600;
+}
+.pillbtn.trade:hover {
+  filter: brightness(1.1);
+  color: var(--ink);
+  background: var(--yellow);
+}
+
+/* ---------- sessions ---------- */
+
+.hm {
+  text-transform: lowercase;
+}
+.hm.muted {
+  color: var(--muted);
+}
+
+/* ================= macro: calendar, odds, events on the ruler ================= */
+
+.odds {
+  display: block;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+}
+.odds:hover {
+  background: var(--bg2);
+}
+
+#fngLbl b {
+  font-weight: 700;
+}
+
+/* ---------- the mark and the name ---------- */
+.mark {
+  width: 13px;
+  height: 13px;
+  fill: var(--yellow);
+  flex: none;
+}
+html[data-id] #brandName {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+}
+/* the footer: one quiet line */
+html[data-id] .footbar {
+  background: var(--bg);
+  color: var(--fg2);
+  border-top: 1px solid var(--line2);
+}
+html[data-id] .footbar a {
+  color: var(--fg);
+}
+html[data-id] .credit {
+  color: var(--fg2);
+  opacity: 1;
+}
+html[data-id] .credit i {
+  color: var(--dn);
+}
+
+/* the header and the footer: a thin status line (mark, network, venues, clock) over a strip of page tabs; no footer */
+html[data-id='c'] .footbar {
+  display: none;
+}
+html[data-id='c'] .top {
+  background: var(--bg2);
+  color: var(--fg);
+  height: 28px;
+  padding: 0;
+  border-bottom: 1px solid var(--line2);
+}
+html[data-id='c'] .nav {
+  gap: 0;
+  height: 100%;
+}
+html[data-id='c'] .nav button {
+  height: 28px;
+  padding: 0 14px;
+  color: var(--fg2);
+  border-right: 1px solid var(--line2);
+}
+html[data-id='c'] .nav kbd {
+  background: none;
+  color: var(--dim);
+  width: auto;
+  margin-right: 2px;
+}
+html[data-id='c'] .nav button.on {
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: inset 0 2px 0 var(--yellow);
+}
+html[data-id='c'] .nav button.on kbd {
+  background: none;
+  color: var(--yellow);
+}
+html[data-id='c'] .nav button:hover:not(.on) {
+  background: var(--bg3);
+  color: var(--fg);
+}
+
+html[data-id='c'] .chat {
+  top: 50px;
+  bottom: 0;
+}
+
+/* ================= Prism: the facets mark and the Instrument Sans wordmark ================= */
+@font-face {
+  font-family: 'Instrument Sans';
+  src: url('/fonts/InstrumentSans-Variable.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+html[data-id] #brandName {
+  font-family: 'Instrument Sans', sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+html[data-id] #brandName {
+  font-size: 14px;
+  color: var(--fg);
+  gap: 7px;
+}
+html[data-id] #brandName .mark {
+  width: 15px;
+  height: 15px;
+  color: var(--yellow);
+  fill: currentColor;
+}
+
+/* earnings calendar: logo, ticker, when, then two right-aligned figures on one grid */
+.stk-cal .cal-g {
+  display: grid;
+  grid-template-columns: 16px 44px minmax(0, 1fr) 106px 56px;
+  gap: 6px;
+}
+.stk-cal .cal-g > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stk-cal .cal-g .logo,
+.stk-cal .cal-g .mono {
+  width: 16px;
+  height: 16px;
+  font-size: 7px;
+}
+.stk-cal .cal-g .r {
+  text-align: right;
+}
+.stk-cal .cal-g b {
+  min-width: 0;
+}
+.cal-sec {
+  padding: 12px 0 2px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* alignment: every cell centred on the row, tickers on a fixed width so venue names form a column,
+   sparklines sit on the row's middle instead of its baseline */
+.grid td,
+.grid th {
+  vertical-align: middle;
+}
+.grid td svg,
+.grid td canvas {
+  vertical-align: middle;
+}
+.mk .t {
+  align-items: center;
+}
+.grid .mk b {
+  display: inline-block;
+  min-width: 7ch;
+}
+.cw,
+.mk {
+  vertical-align: middle;
+}
+
+/* the market table keeps its columns: fixed layout, each column a set share of the width (measured from its widest content),
+   so nothing shifts while scrolling or as live values change */
+#mktTable {
+  table-layout: fixed;
+  width: 100%;
+}
+#mktTable td,
+#mktTable th {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#mktTable td.c-mid {
+  padding-left: 0;
+}
+#mktTable tr.xrow > td {
+  overflow: visible;
+}
+
+/* funding heatmap: coin rows, one cell per hour */
+
+#scrTable {
+  table-layout: auto;
+}
+#scrTable tbody tr {
+  cursor: pointer;
+}
+
+/* the columns left out: by the set picked in View, or for want of room (fitCols in app.js) */
+#mktTable[data-off~='ch5'] .c-ch5,
+#mktTable[data-off~='ch1h'] .c-ch1h,
+#mktTable[data-off~='ch24'] .c-ch24,
+#mktTable[data-off~='spread'] .c-spread,
+#mktTable[data-off~='depth'] .c-depth,
+#mktTable[data-off~='basis'] .c-basis,
+#mktTable[data-off~='rate1h'] .c-rate1h,
+#mktTable[data-off~='range'] .c-range,
+#mktTable[data-off~='where'] .c-where,
+#mktTable[data-off~='net'] .c-net,
+#mktTable[data-off~='big'] .c-big,
+#mktTable[data-off~='read'] .c-read {
+  display: none;
+}
+
+/* phone: one column of everything, the market table down to market, price, 24h, funding, open interest */
+@media (max-width: 760px) {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+  .nav {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+  .nav button {
+    flex: none;
+  }
+  .cards {
+    grid-template-columns: 1fr 1fr !important;
+  }
+  .cards > :last-child {
+    grid-column: 1 / -1;
+  }
+  .filters {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #colSeg,
+  #winSeg {
+    display: none;
+  }
+  :is(#mktTable > colgroup > col, #mktTable > thead > tr > th, #mktTable > tbody > .mrow > td):not(
+    .c-base,
+    .c-mid,
+    .c-ch24,
+    .c-oi
+  ) {
+    display: none;
+  }
+  #mktTable {
+    font-size: 12px;
+  }
+  #mktTable colgroup {
+    display: none;
+  }
+  #mktTable th.c-base {
+    width: 41%;
+  }
+  #mktTable th.c-mid {
+    width: 22%;
+  }
+  #mktTable th.c-ch24 {
+    width: 17%;
+  }
+  #mktTable th.c-oi {
+    width: 20%;
+  }
+  /* the page scrolls as one long document instead of a fixed-height screen with inner scrollers */
+  html,
+  body {
+    height: auto !important;
+    overflow-y: auto !important;
+  }
+  body {
+    display: block !important;
+  }
+  #main {
+    height: auto !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+  .view,
+  .view .page,
+  #mktWrap,
+  .tablecard {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    flex: none !important;
+  }
+  .grid thead th {
+    position: static !important;
+  }
+  .top {
+    flex-wrap: wrap;
+    height: auto !important;
+    padding: 4px 6px;
+    gap: 6px;
+  }
+  .nav {
+    flex: 1 0 100%;
+    min-width: 0;
+    order: 2;
+  }
+  .top > :not(.nav):not(#brandName):not(.brand) {
+    display: none;
+  }
+}
+
+/* cascade watch strip */
+
+.toast {
+  position: fixed;
+  bottom: 34px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #ececec;
+  color: #000;
+  padding: 7px 14px;
+  font-size: 12px;
+  z-index: 200;
+}
+
+/* share menu */
+#shareMenu {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  background: rgba(0, 0, 0, 0.72);
+  display: grid;
+  place-items: center;
+}
+#shareMenu[hidden] {
+  display: none;
+}
+#shareMenu .sh-box {
+  width: min(880px, 94vw);
+  background: var(--bg);
+  border: 1px solid var(--line2);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#shareMenu img {
+  width: 100%;
+  display: block;
+  border: 1px solid var(--line2);
+}
+#shareMenu .sh-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#shareMenu label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#shareMenu .pillbtn.on {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.fee-in {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 10px;
+}
+.fee-in input {
+  width: 54px;
+  text-align: right;
+}
+
+#shareMenu img {
+  max-height: 62vh;
+  object-fit: contain;
+  background: #000;
+}
+
+#scrTable th[data-s] {
+  cursor: pointer;
+  user-select: none;
+}
+#scrTable th[data-s]:hover {
+  color: var(--fg);
+}
+
+/* phone: compact stat cards (3 a row, no net-flow chart), the sessions ruler stacked, wide tables scroll sideways */
+@media (max-width: 760px) {
+  .cards {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
+  .cards > :last-child {
+    display: none !important;
+  }
+  .cards .card {
+    padding: 8px 6px 6px !important;
+  }
+  .cards .card .sub {
+    display: none;
+  }
+  .cards .fig {
+    font-size: 15px !important;
+    margin: 3px 0 1px !important;
+  }
+  .cards .card .lbl {
+    font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .fp-head {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .tablecard {
+    overflow-x: auto !important;
+  }
+}
+
+/* coin page */
+.coin-page {
+  display: block !important;
+  overflow-y: auto !important;
+  height: 100%;
+}
+.ch-act {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+.coin-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  border-bottom: 1px solid var(--line2);
+}
+.coin-chart {
+  position: relative;
+  height: 520px;
+  border-right: 1px solid var(--line2);
+}
+.coin-chart-host {
+  position: absolute;
+  inset: 26px 0 0 0;
+}
+.coin-legend {
+  position: absolute;
+  left: 10px;
+  top: 4px;
+  z-index: 3;
+  font-size: 11px;
+}
+.coin-side {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cs-card {
+  border: 1px solid var(--line2);
+  padding: 8px 10px;
+}
+.cs-t {
+  color: var(--fg2);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+.cs-r {
+  display: flex;
+  justify-content: space-between;
+  height: 20px;
+  align-items: center;
+}
+.cs-r b {
+  font-weight: 500;
+  color: var(--fg);
+}
+.cs-r b.up {
+  color: var(--up);
+}
+.cs-r b.dn {
+  color: var(--dn);
+}
+@media (max-width: 1000px) {
+  .coin-main {
+    grid-template-columns: 1fr;
+  }
+  .coin-chart {
+    border-right: 0;
+    height: 380px;
+  }
+}
+
+/* top bar room for Share and Talk to us: tighter gaps, no wrapping, the live readout drops its trades-a-second part below 1600 px */
+
+.ch-act {
+  align-items: center;
+}
+.rulerBtn.on {
+  background: var(--fg);
+  color: var(--bg);
+}
+.ch-act .dd-menu {
+  left: auto;
+  right: 0;
+}
+
+.pal-coin {
+  border-bottom: 1px solid var(--line2);
+}
+.pal-coin .mk b {
+  color: var(--fg);
+}
+
+.pal-coin .sub {
+  white-space: nowrap;
+}
+
+.drawBtn.on {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+/* chart tools sit in one row with the other toolbar buttons, the same spacing everywhere */
+#tvTools,
+.ch-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tv-bar {
+  gap: 8px;
+}
+.tv-bar .seg,
+.tv-bar .dd {
+  flex: none;
+}
+.xp .layersDD,
+.xp .rulerBtn,
+.xp .drawBtn,
+.xp .clearDrawBtn {
+  flex: none;
+}
+
+/* chart tools as small icon buttons: ruler, trend line, clear */
+.toolset {
+  display: inline-flex;
+  gap: 2px;
+  flex: none;
+}
+.ticon {
+  width: 26px;
+  height: 22px;
+  display: inline-grid;
+  place-items: center;
+  background: none;
+  border: 1px solid var(--line2);
+  color: var(--fg2);
+  cursor: pointer;
+  font:
+    13px/1 'Geist Mono',
+    ui-monospace,
+    monospace;
+  padding: 0;
+}
+.ticon:hover {
+  color: var(--fg);
+  border-color: var(--fg2);
+}
+.ticon.on {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+}
+
+/* off-Solana venues on the coin page: icon, funding, open interest, gap, share long */
+.coin-main {
+  grid-template-columns: minmax(0, 1fr) 400px;
+}
+
+/* coin page history: three small line charts */
+.coin-hist {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line2);
+}
+.ch-card {
+  padding: 10px 14px 8px;
+  border-right: 1px solid var(--line2);
+}
+.ch-card:last-child {
+  border-right: 0;
+}
+.ch-t {
+  display: flex;
+  justify-content: space-between;
+  color: var(--fg2);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+.ch-v {
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.ch-f {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  margin-top: 4px;
+  gap: 8px;
+}
+@media (max-width: 1000px) {
+  .coin-hist {
+    grid-template-columns: 1fr;
+  }
+  .ch-card {
+    border-right: 0;
+    border-bottom: 1px solid var(--line2);
+  }
+}
+
+/* chart view: one to six charts in a grid that fits the screen; the active chart has a thin outline */
+.tv-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 1px;
+  background: var(--line2);
+}
+.tv-pane {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.tv-pane .tv-legend {
+  top: 6px;
+}
+.tv-grid.multi .tv-pane.on::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--fg2);
+  pointer-events: none;
+  z-index: 4;
+}
+/* small charts keep one line of text: the market, timeframe and OHLC; indicator and liquidation lines stay off */
+.tv-grid.multi .tv-legend {
+  font-size: 11px;
+  line-height: 1.5;
+  max-width: calc(100% - 90px);
+}
+.tv-grid.multi .tv-legend br,
+.tv-grid.multi .tv-legend .ichip,
+.tv-grid.multi .tv-legend .liqleg,
+.tv-grid.multi .tv-legend .hrs.ext {
+  display: none;
+}
+#tvLayout > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#tvLayout svg.lg {
+  flex: none;
+}
+/* Fit is a chart-only workspace: the chosen panes keep their count and use the whole chart view.
+   One compact chart-control row remains so markets, layers, timeframes and alerts stay usable. */
+.tv.fit-only {
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: minmax(0, 1fr) !important;
+}
+.tv.fit-only > .wl,
+.tv.fit-only > .tv-side,
+.tv.fit-only .tv-foot {
+  display: none !important;
+}
+.tv.fit-only .tv-main {
+  grid-column: 1;
+  grid-row: 1;
+  height: 100%;
+}
+.tv.fit-only .tv-bar {
+  z-index: 8;
+  padding: 3px 6px;
+  gap: 5px;
+  flex-wrap: nowrap;
+  background: var(--bg);
+}
+.tv.fit-only .tv-bar > :not(#tvMarket):not(#tvTf):not(#tvLayout):not(#tvTools):not(#tvAlertBtn):not(#tvPeek) {
+  display: none !important;
+}
+body:has(#view-chart:not([hidden]) .tv.fit-only) #loadLine,
+body:has(#view-chart:not([hidden]) .tv.fit-only) .footbar {
+  display: none !important;
+}
+/* narrower screens: slimmer side columns, then the order book goes, then the watchlist */
+@media (max-width: 1440px) {
+  .tv {
+    grid-template-columns: 240px minmax(0, 1fr) 250px;
+  }
+}
+@media (max-width: 1180px) {
+  .tv {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .tv-side {
+    display: none;
+  }
+}
+@media (max-width: 820px) {
+  .tv {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tv .wl {
+    display: none;
+  }
+}
+/* the chart toolbar stays one row on laptop screens: the layout button keeps only its icon, buttons tighten */
+@media (max-width: 1500px) {
+  .tv-bar {
+    gap: 6px;
+  }
+  .tv-bar .pillbtn,
+  #tvTf button {
+    padding: 0 5px;
+  }
+  .tv-bar .ticon {
+    width: 22px;
+  }
+}
+@media (max-width: 1340px) {
+  .tv-sym .n2 {
+    display: none;
+  }
+}
+@media (max-width: 1000px) {
+  .tv-bar {
+    flex-wrap: wrap;
+  }
+}
+/* phone: the page scrolls as one document, so the charts get their own height, one under the other */
+@media (max-width: 760px) {
+  html:has(#view-chart:not([hidden]) .tv.fit-only),
+  html:has(#view-chart:not([hidden]) .tv.fit-only) body {
+    height: 100dvh !important;
+    overflow: hidden !important;
+  }
+  body:has(#view-chart:not([hidden]) .tv.fit-only) {
+    display: flex !important;
+  }
+  body:has(#view-chart:not([hidden]) .tv.fit-only) #main {
+    height: auto !important;
+    min-height: 0;
+    overflow: hidden !important;
+    display: flex !important;
+    flex: 1;
+  }
+  #view-chart:has(.tv.fit-only) {
+    height: auto !important;
+    min-height: 0;
+    overflow: hidden !important;
+    display: flex !important;
+    flex: 1 !important;
+  }
+  #view-chart .tv.fit-only,
+  #view-chart .tv.fit-only .tv-main {
+    height: 100% !important;
+    min-height: 0;
+  }
+  .tv.fit-only .tv-bar {
+    flex-wrap: nowrap !important;
+    gap: 3px;
+    padding: 3px 4px;
+  }
+  .tv.fit-only #tvTf > button:not(.on) {
+    display: none;
+  }
+  .tv.fit-only #tvTf .tfMore {
+    display: none;
+  }
+  .tv.fit-only #tvTools .toolset {
+    display: none;
+  }
+  .tv.fit-only .tv-sym .n2 {
+    display: none;
+  }
+  .tv.fit-only .tv-sym {
+    max-width: 78px;
+  }
+  .tv.fit-only #tvAlertBtn {
+    font-size: 0;
+  }
+  .tv.fit-only #tvAlertBtn::before {
+    content: 'Alert';
+    font-size: 11px;
+  }
+  .tv.fit-only #tvAlertBtn b {
+    font-size: 11px;
+    margin-left: 3px;
+  }
+  #view-chart .tv:not(.fit-only),
+  #view-chart .tv:not(.fit-only) .tv-main {
+    height: auto !important;
+    display: block;
+  }
+  .tv:not(.fit-only) .tv-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: none !important;
+    grid-auto-rows: min(62vh, 420px);
+  }
+  .tv:not(.fit-only) .tv-grid .tv-pane {
+    grid-column: auto !important;
+  }
+  /* then the book and the trades, under the charts */
+  .tv:not(.fit-only) .tv-side {
+    display: block;
+    border: 0;
+    border-top: 1px solid var(--line2);
+  }
+  .tv-side .book {
+    height: 342px;
+  }
+  .tv-side .trades {
+    flex: none;
+    height: 330px;
+  }
+  .tv-legend {
+    max-width: calc(100% - 66px);
+  }
+  .tv-legend .liqleg,
+  .tv-legend br:has(+ .liqleg) {
+    display: none;
+  }
+}
+@media (max-width: 1300px) {
+  .tv-bar {
+    gap: 5px;
+  }
+}
+/* linked charts menu and the full-size button on each chart (shown on hover, only when several charts are open) */
+.pmax {
+  display: none;
+  position: absolute;
+  top: 4px;
+  right: 76px;
+  z-index: 5;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  background: var(--bg);
+  border: 1px solid var(--line2);
+  color: var(--fg2);
+  cursor: pointer;
+  font:
+    12px/1 'Geist Mono',
+    ui-monospace,
+    monospace;
+}
+.pmax:hover {
+  color: var(--fg);
+  border-color: var(--fg2);
+}
+.tv-grid.multi .tv-pane:hover .pmax,
+.tv-grid.maxed .pmax {
+  display: block;
+}
+.tv-grid.maxed {
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: minmax(0, 1fr) !important;
+}
+.tv-grid.maxed .tv-pane:not(.max) {
+  display: none;
+}
+.tv-grid.maxed .tv-pane.max {
+  grid-column: 1 / -1 !important;
+}
+
+/* narrower than a laptop (a portrait screen): the header's right side moves under the views instead of off the screen */
+@media (max-width: 1240px) and (min-width: 761px) {
+  /* one row still: search, share and X stay; chat, keys and theme keep their keys (C, ?, T) */
+  .nav button {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+}
+/* phone: market search stays in the header, wide tables scroll sideways inside their card */
+@media (max-width: 760px) {
+  #mktWrap,
+  .tablecard {
+    overflow-x: auto !important;
+  }
+}
+/* a portrait screen keeps the order book and trades, side by side under the charts */
+@media (max-width: 1180px) and (min-width: 761px) and (orientation: portrait) {
+  .tv {
+    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 330px;
+  }
+  .tv .wl {
+    grid-row: 1 / 3;
+  }
+  .tv-side {
+    display: grid;
+    grid-column: 2;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: minmax(0, 1fr);
+    border-left: 0;
+    border-top: 1px solid var(--line2);
+    min-height: 0;
+  }
+  .tvs-tr {
+    border-left: 1px solid var(--line2);
+  }
+  .tv-side .book {
+    flex: 1 1 0;
+  }
+}
+/* a tablet held upright has no list: the chart takes the whole width, the book and the trades stand under it */
+@media (min-width: 761px) and (max-width: 820px) and (orientation: portrait) {
+  .tv {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tv > :is(.tv-main, .tv-side) {
+    grid-column: 1;
+  }
+}
+
+/* timeframe menu: the extra timeframes under a small button that shows the one in use */
+#tvTf .tfMore {
+  display: inline-block;
+}
+#tvTf .tfm {
+  min-width: 0;
+}
+/* laptops: the nav and the chart toolbar tighten a little more so nothing runs off the screen */
+@media (max-width: 1400px) {
+  .nav button {
+    padding-left: 5px !important;
+    padding-right: 5px !important;
+  }
+}
+@media (max-width: 1400px) {
+  .tv-bar {
+    gap: 4px;
+  }
+  #tvTf button,
+  .tv-bar .pillbtn {
+    padding: 0 4px;
+  }
+  #tvLayout > button span {
+    display: none;
+  }
+}

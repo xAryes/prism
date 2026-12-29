@@ -1,0 +1,18 @@
+{
+  "_how": "Your affiliate codes. The easy way is the page itself, opened on the machine Prism runs on: menu, Your links. Or paste them here: a code, or the whole https link a DEX gave you. What is pasted in the page is kept in .cache/links.json and wins over this file. Leave a DEX empty to send people to its plain page. Clicks are counted in .cache/clicks.json, totals at /api/clicks.",
+  "hyperliquid": "",
+  "aster": "",
+  "lighter": "",
+  "edgex": "",
+  "variational": "",
+  "grvt": "",
+  "extended": "",
+  "nado": "",
+  "gmx": "",
+  "pacifica": "",
+  "phoenix": "",
+  "bullet": "",
+  "bulk": "",
+  "gmtrade": "",
+  "polymarket": ""
+}

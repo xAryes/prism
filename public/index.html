@@ -1,0 +1,1524 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prism · the best perp DEXs, one screen</title>
+    <link rel="icon" type="image/svg+xml" href="/prism.svg" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link rel="manifest" href="/app.webmanifest" />
+    <meta name="theme-color" content="#000000" />
+    <link rel="preload" href="/fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      // theme before first paint: saved choice, else the system's
+      (() => {
+        const t = localStorage.getItem('sl:theme');
+        document.documentElement.dataset.theme = ['dark', 'light'].includes(t) ? t : 'dark';
+        if (t === 'light') document.querySelector('meta[name=theme-color]').content = '#f7f7f5';
+      })();
+      // the page, the bar and the accent, before the first paint
+      (() => {
+        const h = document.documentElement;
+        h.dataset.view = 'markets';
+        h.dataset.nav = 'ref';
+        h.dataset.id = 'c';
+        h.style.setProperty('--yellow', '#a68bff');
+      })();
+    </script>
+    <script>
+      // the start screen comes once per tab and stays until it is clicked: a reload goes straight in
+      (() => {
+        let seen = true;
+        try {
+          seen = !!sessionStorage.getItem('sl:boot') && !window.__holdBoot;
+          sessionStorage.setItem('sl:boot', '1');
+        } catch {
+          /* storage refused: no start screen */
+        }
+        if (seen || /[?&]asc=none/.test(location.search)) document.documentElement.classList.add('started');
+      })();
+    </script>
+    <style>
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        background: #000;
+        animation: bootover 0s 9s forwards;
+      }
+      [data-theme='light'] #boot {
+        background: #f7f7f5;
+      }
+      .started #boot {
+        display: none;
+      }
+      @keyframes bootover {
+        to {
+          visibility: hidden;
+        }
+      }
+    </style>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/display.css" />
+    <link rel="stylesheet" href="/pages.css" />
+  </head>
+  <body>
+    <div id="boot" role="dialog" aria-label="Prism"></div>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <a class="brand" href="/" id="brandName">Prism</a>
+      <a class="hd-by" href="https://x.com/onraxyz" target="_blank" rel="noopener">by @onraxyz</a>
+      <nav class="nav" aria-label="Pages">
+        <button data-view="markets" class="on">Markets</button>
+        <button data-view="chart">Chart</button>
+        <button data-view="positions">Positions</button>
+        <button data-view="carry">Funding</button>
+        <button data-view="stocks">Stocks</button>
+        <button data-view="when">When</button>
+        <div class="dd hd-dd" id="moreDD">
+          <button type="button" class="hd-more" id="moreBtn" aria-haspopup="menu" aria-expanded="false">
+            <span>More</span><i data-ic="down"></i>
+          </button>
+          <div class="dd-menu hd-menu" role="menu">
+            <button data-view="screener" class="nm" role="menuitem">
+              <i data-ic="screener"></i><b>Signals</b><small>What stands out right now</small><kbd>S</kbd>
+            </button>
+            <button data-view="map" class="nm" role="menuitem">
+              <i data-ic="map"></i><b>Map</b><small>Every asset as a tile</small><kbd>7</kbd>
+            </button>
+            <button data-view="flow" class="nm" role="menuitem">
+              <i data-ic="tape"></i><b>Tape</b><small>Large orders as they happen</small><kbd>8</kbd>
+            </button>
+            <button data-view="assets" class="nm" role="menuitem">
+              <i data-ic="assets"></i><b>Compare</b><small>One asset on every DEX</small><kbd>9</kbd>
+            </button>
+            <button data-view="predictions" class="nm" role="menuitem">
+              <i data-ic="odds"></i><b>Predictions</b><small>What Polymarket bets</small><kbd>P</kbd>
+            </button>
+            <button data-view="network" class="nm" role="menuitem">
+              <i data-ic="venues"></i><b>DEXs</b><small>Who holds what, side by side</small><kbd>0</kbd>
+            </button>
+          </div>
+        </div>
+      </nav>
+      <div class="hd-r">
+        <span class="paused" id="pausedLbl" hidden>Paused</span>
+        <button class="hd-search" id="cmdkBtn" aria-label="Search markets and pages">
+          <i data-ic="search"></i><span>Search markets</span><kbd>/</kbd>
+        </button>
+        <button class="hd-i" id="alertsBtn" data-alerts aria-expanded="false" aria-label="Alerts" data-tip="Alerts (A)">
+          <i data-ic="bell"></i><b></b>
+        </button>
+        <button
+          class="hd-i"
+          id="topShare"
+          aria-label="Share this page as an image"
+          data-tip="Share this page as an image"
+        >
+          <i data-ic="share"></i>
+        </button>
+        <div class="dd hd-dd" id="toolDD">
+          <button
+            type="button"
+            class="hd-i"
+            id="toolBtn"
+            aria-label="Theme, shortcuts, links"
+            aria-haspopup="menu"
+            aria-expanded="false"
+          >
+            <i data-ic="menu"></i><b id="toolDot" hidden></b>
+          </button>
+          <div class="dd-menu hd-menu hd-tools" role="menu">
+            <button type="button" id="chatBtn" role="menuitem" hidden>
+              <i data-ic="chat"></i><b>Chat</b><em id="chatN" hidden></em><kbd>C</kbd>
+            </button>
+            <button type="button" id="themeToggle" role="menuitem">
+              <i data-ic="sun"></i><b>Light theme</b><kbd>T</kbd>
+            </button>
+            <button type="button" id="keysBtn" role="menuitem">
+              <i data-ic="keys"></i><b>Shortcuts</b><kbd>?</kbd>
+            </button>
+            <button type="button" id="linksBtn" role="menuitem" hidden><i data-ic="link"></i><b>Your links</b></button>
+            <a id="xTalk" role="menuitem" href="https://x.com/onraxyz" target="_blank" rel="noopener"
+              ><i data-ic="xlogo"></i><b>@onraxyz on X</b></a
+            >
+            <a role="menuitem" href="https://github.com/xAryes/prism" target="_blank" rel="noopener"
+              ><i data-ic="github"></i><b>Prism on GitHub</b></a
+            >
+          </div>
+        </div>
+        <span class="hd-me"
+          ><a
+            href="https://x.com/onraxyz"
+            target="_blank"
+            rel="noopener"
+            aria-label="@onraxyz on X"
+            data-tip="@onraxyz on X"
+            ><i data-ic="xlogo"></i><span>@onraxyz</span></a
+          ><a
+            href="https://github.com/xAryes/prism"
+            target="_blank"
+            rel="noopener"
+            aria-label="Prism on GitHub"
+            data-tip="Prism on GitHub"
+            ><i data-ic="github"></i></a
+        ></span>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- ================= MARKETS ================= -->
+      <section class="view" id="view-markets">
+        <div class="page">
+          <section class="sm" id="sum" aria-label="The market now"></section>
+          <div class="now" id="now" aria-label="Worth a look right now"></div>
+          <div class="filters" id="mktFilters">
+            <div class="seg kinds" id="kindSeg" role="group" aria-label="Perps or spot">
+              <button type="button" data-k="perp">Perps</button><button type="button" data-k="spot">Spot</button>
+            </div>
+            <div class="seg" id="groupSeg" role="group" aria-label="Asset group"></div>
+            <div class="dd pick vdd">
+              <button type="button" class="pickb" aria-haspopup="menu" aria-expanded="false">
+                <span>All DEXs</span><i data-ic="down"></i>
+              </button>
+              <div class="dd-menu" role="group" aria-label="DEXs"></div>
+            </div>
+            <div class="chips" id="catChips" role="group" aria-label="Category"></div>
+            <span class="grow"></span>
+            <button class="pillbtn" id="resort" hidden>Update order</button>
+            <span class="sub" id="countLbl"></span>
+            <input
+              id="search"
+              class="field"
+              type="search"
+              placeholder="Filter this table"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <div class="dd pick" id="viewDD">
+              <button type="button" class="pickb" aria-haspopup="menu" aria-expanded="false">
+                <span>View</span><i data-ic="down"></i>
+              </button>
+              <div class="dd-menu right">
+                <div id="byWrap">
+                  <div class="pk">One line for</div>
+                  <div id="bySeg" role="group" aria-label="One line for">
+                    <button type="button" data-by="asset">Each asset, every DEX added up</button
+                    ><button type="button" data-by="market">Each market of each DEX</button>
+                  </div>
+                </div>
+                <div class="pk">Columns</div>
+                <div id="colSeg" role="group" aria-label="Columns"></div>
+                <div class="pk" id="winL">Taker flow over</div>
+                <div id="winSeg" role="group" aria-label="Flow window">
+                  <button data-win="5" class="on">5 minutes</button><button data-win="30">30 minutes</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="tablecard" id="mktWrap">
+            <table class="grid" id="mktTable">
+              <colgroup></colgroup>
+              <thead></thead>
+              <tbody id="mktBody"></tbody>
+              <tbody id="mktRest" aria-hidden="true" hidden>
+                <tr>
+                  <td colspan="12"></td>
+                </tr>
+              </tbody>
+            </table>
+            <table class="grid" id="spotTable" hidden>
+              <colgroup></colgroup>
+              <thead></thead>
+              <tbody id="spotBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= INSIGHTS ================= -->
+      <!-- ================= STOCKS ================= -->
+      <section class="view" id="view-stocks" hidden>
+        <div class="page sk">
+          <header class="sm" id="skSum"></header>
+          <section class="sk-p" aria-label="Every stock against its last close">
+            <div class="sk-h">
+              <b>Perps since each share’s last close</b><span class="sk-a" id="skAll"></span><span class="grow"></span
+              ><span class="ps-hv" id="skSay"></span>
+            </div>
+            <div class="sk-b">
+              <div id="skAir"><canvas aria-hidden="true"></canvas></div>
+              <div id="skMarks"></div>
+            </div>
+          </section>
+          <div class="sk-m">
+            <div class="sk-t">
+              <div class="fd-h">
+                <div class="seg" id="stkMode" role="group" aria-label="What to show">
+                  <button type="button" data-m="list" class="on">Stocks</button
+                  ><button type="button" data-m="wk">Weekend calls</button
+                  ><button type="button" data-m="earn">Earnings reactions</button>
+                </div>
+                <span class="grow"></span
+                ><input
+                  class="field"
+                  id="stkSearch"
+                  placeholder="Filter stocks"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </div>
+              <div class="tablecard">
+                <table class="grid" id="stkTable">
+                  <thead>
+                    <tr>
+                      <th data-s="base">Stock</th>
+                      <th
+                        data-s="last"
+                        class="r"
+                        data-tip="The last price of the share at home, in dollars. Before it, the hour (UTC) or the day of that trade when it is not of the last minutes"
+                      >
+                        Share
+                      </th>
+                      <th data-s="today" class="r">Today</th>
+                      <th data-s="perp" class="r" data-tip="On the DEX that leads. Point at a price to see the others">
+                        Perp
+                      </th>
+                      <th
+                        data-s="prem"
+                        class="r"
+                        data-tip="How far the perp is above or below the share. While the share trades, both prices are of the minute it last traded"
+                      >
+                        vs share
+                      </th>
+                      <th
+                        data-s="tok"
+                        class="r"
+                        data-tip="The share sold as a token on a spot market, the most traded one"
+                      >
+                        Spot token
+                      </th>
+                      <th
+                        data-s="tprem"
+                        class="r"
+                        data-tip="How far the token trades above or below the last share price"
+                      >
+                        vs share
+                      </th>
+                      <th data-s="oi" class="r">Open interest</th>
+                      <th data-s="next">Next report</th>
+                    </tr>
+                  </thead>
+                  <tbody id="stkBody"></tbody>
+                </table>
+                <div id="stuWk" hidden>
+                  <p class="sk-n" id="stuWkSub">
+                    perp from Friday 16:00 to Monday 09:00 New York, against the share's actual opening gap
+                  </p>
+                  <table class="grid">
+                    <thead>
+                      <tr>
+                        <th>Stock</th>
+                        <th>Weekend</th>
+                        <th class="r">Perps said</th>
+                        <th class="r">It opened</th>
+                        <th class="r">Miss</th>
+                        <th>Right way</th>
+                      </tr>
+                    </thead>
+                    <tbody id="stuWkBody"></tbody>
+                  </table>
+                </div>
+                <div id="stuEarn" hidden>
+                  <p class="sk-n" id="stuEarnSub">
+                    after a report the share market is shut until the next open; the perp keeps trading
+                  </p>
+                  <table class="grid">
+                    <thead>
+                      <tr>
+                        <th>Stock</th>
+                        <th>Reported</th>
+                        <th class="r">EPS surprise</th>
+                        <th class="r" data-tip="Next open against the report day's close">Share gap at the open</th>
+                        <th class="r" data-tip="Perp from 16:00 to 09:00 New York, before the share could trade">
+                          Perp, overnight
+                        </th>
+                        <th class="r" data-tip="Perp overnight move as a share of the share's opening gap">
+                          Priced in before the open
+                        </th>
+                        <th class="r" data-tip="Close the day before to close the day after">Share, 2 days</th>
+                      </tr>
+                    </thead>
+                    <tbody id="stuEarnBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            <aside class="sk-r">
+              <section id="skWeeks"></section>
+              <section id="stkCal" class="stk-cal"></section>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= MAP ================= -->
+      <section class="view" id="view-map" hidden>
+        <div class="page mp">
+          <header class="sm" id="mpSum"></header>
+          <div class="fd-h mp-f">
+            <div class="seg" id="mapColor" role="group" aria-label="What the light shows">
+              <button type="button" data-v="ch5">5m</button><button type="button" data-v="ch1h">1h</button
+              ><button type="button" data-v="ch24" class="on">24h</button
+              ><button
+                type="button"
+                data-v="usual"
+                data-tip="The move of the last 24 hours against how far the asset usually goes in a day"
+              >
+                vs its usual day</button
+              ><button type="button" data-v="rate1h">Funding</button
+              ><button type="button" data-v="net" data-tip="Bought minus sold by takers over the last five minutes">
+                Buying, 5m
+              </button>
+            </div>
+            <i class="vr"></i>
+            <div class="seg" id="mapGrp" role="group" aria-label="Kind of asset">
+              <button type="button" data-v="all" class="on">All</button
+              ><button type="button" data-v="Crypto">Crypto</button><button type="button" data-v="Stocks">Stocks</button
+              ><button type="button" data-v="Commodities">Commodities</button
+              ><button type="button" data-v="FX">FX</button>
+            </div>
+            <div class="dd pick vdd">
+              <button type="button" class="pickb" aria-haspopup="menu" aria-expanded="false">
+                <span>All DEXs</span><i data-ic="down"></i>
+              </button>
+              <div class="dd-menu" role="group" aria-label="DEXs"></div>
+            </div>
+            <div class="dd pick" id="mapDD">
+              <button type="button" class="pickb" aria-haspopup="menu" aria-expanded="false">
+                <span>Tiles</span><i data-ic="down"></i>
+              </button>
+              <div class="dd-menu">
+                <div class="pk">Sized by</div>
+                <div id="mapSize" role="group" aria-label="Tile size">
+                  <button data-v="oi" class="on">Open interest</button><button data-v="vol24">Volume 24h</button>
+                </div>
+                <div class="pk">One tile for</div>
+                <div id="mapGroup" role="group" aria-label="Tile group">
+                  <button data-v="cat" class="on">Each asset, its DEXs summed</button
+                  ><button data-v="venue">Each market, by DEX</button>
+                </div>
+                <div class="pk">Tile area</div>
+                <div id="mapScale" role="group" aria-label="Tile area">
+                  <button data-v="lin" class="on">In proportion</button
+                  ><button data-v="soft">Small assets drawn larger</button>
+                </div>
+              </div>
+            </div>
+            <span class="grow"></span><span class="ps-hv" id="mapSay"></span>
+          </div>
+          <div class="map" id="map">
+            <canvas aria-hidden="true"></canvas>
+            <div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ACROSS VENUES ================= -->
+      <section class="view" id="view-assets" hidden>
+        <div class="page cx">
+          <header class="sm" id="cxSum"></header>
+          <div class="fd-h cx-f">
+            <div class="seg" id="mxMetric" role="group" aria-label="What to compare">
+              <button type="button" data-v="cost">Cost</button><button type="button" data-v="fund">Funding</button
+              ><button type="button" data-v="oi">Open interest</button
+              ><button type="button" data-v="vol">Volume 24h</button><button type="button" data-v="px">Price</button>
+            </div>
+            <i class="vr" aria-hidden="true"></i>
+            <div class="seg cx-o" data-for="cost" id="mxSide" role="group" aria-label="Side of the position">
+              <button type="button" data-v="1">Long</button><button type="button" data-v="-1">Short</button>
+            </div>
+            <div class="seg cx-o" data-for="cost" id="mxHold" role="group" aria-label="How long it is held">
+              <button type="button" data-v="1">1 hour</button><button type="button" data-v="24">1 day</button
+              ><button type="button" data-v="168">1 week</button>
+            </div>
+            <div class="seg funitSeg cx-o" data-for="fund" id="mxUnit" role="group" aria-label="Rates shown">
+              <button type="button" data-u="h">an hour</button><button type="button" data-u="8h">8 hours</button
+              ><button type="button" data-u="yr">a year</button>
+            </div>
+            <span class="grow"></span>
+            <div class="dd pick vdd">
+              <button type="button" class="pickb" aria-haspopup="menu" aria-expanded="false">
+                <span>All DEXs</span><i data-ic="down"></i>
+              </button>
+              <div class="dd-menu" role="group" aria-label="DEXs"></div>
+            </div>
+          </div>
+          <section class="cx-p" id="cxP" hidden aria-label="One asset on every DEX">
+            <div class="ps-h">
+              <span class="sg-nm" id="cxName"></span><span class="cx-one" id="cxOne"></span><span class="grow"></span
+              ><span class="ps-hv" id="cxHv"></span
+              ><button type="button" class="pillbtn" data-do="open" id="cxPage">Its page</button>
+            </div>
+            <div id="cxAir">
+              <canvas aria-hidden="true"></canvas>
+              <div id="cxSay"></div>
+            </div>
+            <div id="cxNames"></div>
+            <div id="cxRows"></div>
+          </section>
+          <div class="fd-h cx-t">
+            <div class="seg" id="mxKind" role="group" aria-label="Kind of asset">
+              <button type="button" data-v="">All</button><button type="button" data-v="Crypto">Crypto</button
+              ><button type="button" data-v="Stocks">Stocks</button
+              ><button type="button" data-v="Commodities">Commodities</button
+              ><button type="button" data-v="FX">FX</button>
+            </div>
+            <span class="cx-fit" id="cxFit"></span><span class="grow"></span
+            ><input id="assetSearch" class="field" type="search" placeholder="Filter assets" autocomplete="off" />
+          </div>
+          <div class="tablecard" id="mxCard">
+            <table class="grid mxt" id="assetTable">
+              <thead id="assetHead"></thead>
+              <tbody id="assetBody"></tbody>
+            </table>
+            <button type="button" class="more" id="mxMore" hidden>
+              <span>Show all assets</span><i data-ic="down"></i>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= FUNDING ================= -->
+      <section class="view" id="view-carry" hidden>
+        <div class="page fd" data-mode="hours">
+          <header class="sm" id="fdSum"></header>
+          <div class="fd-m">
+            <div class="fd-l">
+              <div class="fd-h">
+                <div class="seg" id="fdMode" role="group" aria-label="What to show">
+                  <button type="button" data-v="hours">Who pays</button
+                  ><button type="button" data-v="pairs">Gaps between DEXs</button>
+                </div>
+                <span class="fd-o h fd-n"><b>What $10,000 costs a day</b><span id="pyAll"></span></span
+                ><span class="fd-o p fd-f"
+                  ><div class="dd pick vdd">
+                    <button type="button" class="pickb" aria-haspopup="menu" aria-expanded="false">
+                      <span>All DEXs</span><i data-ic="down"></i>
+                    </button>
+                    <div class="dd-menu" role="group" aria-label="DEXs"></div>
+                  </div>
+                  <span class="sub" id="carryMinL">Open on both sides</span>
+                  <div class="seg" id="carryMin" aria-labelledby="carryMinL">
+                    <button data-min="0">Any</button><button data-min="100000">$100K</button
+                    ><button data-min="1000000" class="on">$1M</button><button data-min="10000000">$10M</button>
+                  </div>
+                  <label
+                    class="fee-in"
+                    data-tip="Left empty, every DEX counts at the taker fee it publishes. If you have a discount, type your own rate for one trade."
+                    >Fee per trade
+                    <input id="carryFee" class="field" value="" placeholder="listed" inputmode="decimal" />%</label
+                  ></span
+                ><span class="grow"></span>
+                <div class="seg funitSeg fd-o p" aria-label="Rates shown">
+                  <button data-u="h">an hour</button><button data-u="8h">8 hours</button
+                  ><button data-u="yr">a year</button>
+                </div>
+              </div>
+              <div class="py fd-o h">
+                <div class="py-b" id="pyNow">
+                  <canvas aria-hidden="true"></canvas>
+                  <div></div>
+                </div>
+                <div class="py-h">
+                  <span class="py-s" id="pySay"></span><span class="grow"></span>
+                  <div class="seg" id="fhSpan" role="group" aria-label="How far back">
+                    <button data-h="24">24h</button><button data-h="72" class="on">3d</button
+                    ><button data-h="168">7d</button><button data-h="336">14d</button>
+                  </div>
+                </div>
+                <div class="py-b" id="pyHours">
+                  <canvas aria-hidden="true"></canvas><i class="py-c" id="pyC" hidden></i>
+                  <div></div>
+                </div>
+              </div>
+              <div class="tablecard fd-o p">
+                <table class="grid" id="carryTable">
+                  <thead>
+                    <tr>
+                      <th data-s="base">Asset</th>
+                      <th>Long on</th>
+                      <th data-s="long" class="r">Long rate <span class="funit">/h</span></th>
+                      <th>Short on</th>
+                      <th data-s="short" class="r">Short rate <span class="funit">/h</span></th>
+                      <th data-s="year" class="r">
+                        <span class="wd">Spread a year</span><span class="nw">A year</span>
+                      </th>
+                      <th
+                        data-s="held"
+                        class="r"
+                        data-tip="Share of the last 7 days' hours this pair paid (short rate above long rate), from each venue's hourly rates"
+                      >
+                        Held 7d
+                      </th>
+                      <th
+                        data-s="earned"
+                        class="r"
+                        data-tip="What this pair would have earned over the last 7 days, hour by hour, on the hours with data for both DEXs"
+                      >
+                        Earned 7d
+                      </th>
+                      <th
+                        data-s="fees"
+                        class="r"
+                        data-tip="Opening and closing both sides: four trades, each at the fee its DEX publishes for that very market, or the one you typed above"
+                      >
+                        Fees
+                      </th>
+                      <th data-s="net" class="r" data-tip="What was earned over the last 7 days, minus the fees">
+                        Net of fees
+                      </th>
+                      <th
+                        data-s="gap"
+                        class="r"
+                        data-tip="The price where you go short against the one where you go long. Above zero you also earn it if the two meet again, below zero you lose it"
+                      >
+                        Price gap
+                      </th>
+                      <th data-s="oi" class="r" data-tip="Open interest of the smaller of the two markets">
+                        Smaller side
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody id="carryBody"></tbody>
+                </table>
+                <button type="button" class="more" id="carryMore" hidden>
+                  <span>Show all pairs</span><i data-ic="down"></i>
+                </button>
+              </div>
+            </div>
+            <aside class="fd-r fd-o h" id="fdLists"></aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SESSIONS ================= -->
+      <section class="view" id="view-when" hidden>
+        <div class="page wh">
+          <header class="sm" id="whSum"></header>
+          <div class="wh-m">
+            <div class="wh-l">
+              <div class="wh-h">
+                <div class="seg" id="whGroup" role="group" aria-label="Kind of asset">
+                  <button type="button" data-v="Crypto">Crypto</button
+                  ><button type="button" data-v="Stocks">Stocks</button
+                  ><button type="button" data-v="Commodities">Commodities</button
+                  ><button type="button" data-v="FX">FX</button>
+                </div>
+                <div id="whPick" hidden></div>
+              </div>
+              <div class="wh-p">
+                <div class="wh-a">
+                  <div class="wh-cap" id="whSayH"></div>
+                  <div class="wh-b" id="whHours">
+                    <canvas aria-hidden="true"></canvas>
+                    <div id="whTops"></div>
+                  </div>
+                  <div class="wh-x" id="whAxis"></div>
+                  <div id="whSess"></div>
+                </div>
+                <div class="wh-w">
+                  <div class="wh-cap" id="whSayW"></div>
+                  <div class="wh-b" id="whWeek">
+                    <canvas aria-hidden="true"></canvas>
+                    <div id="whTopsW"></div>
+                  </div>
+                  <div class="wh-x" id="whAxisW"></div>
+                </div>
+              </div>
+              <div class="tablecard">
+                <table class="grid" id="whTable">
+                  <thead>
+                    <tr>
+                      <th data-s="base">Asset</th>
+                      <th
+                        data-tip="The size of its moves, hour by hour, from your midnight to the next. The white one is now"
+                      >
+                        Its day
+                      </th>
+                      <th
+                        data-s="top"
+                        class="r"
+                        data-tip="The hour at which it moves the most, and how much more than in its average hour"
+                      >
+                        Busiest
+                      </th>
+                      <th data-s="low" class="r" data-tip="The hour at which it moves the least">Calmest</th>
+                      <th data-s="now" class="r" data-tip="How this hour usually is, against its average hour">
+                        This hour
+                      </th>
+                      <th data-s="day" class="r">Busiest day</th>
+                      <th data-s="hour" class="r" data-tip="How far it moves in an average hour, up or down">
+                        Average hour
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody id="whBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="wh-r">
+              <div class="fp-head pad">
+                <span class="fp-title">Coming up</span><span class="grow"></span
+                ><span class="wk-nav" id="weekNav"></span
+                ><button
+                  type="button"
+                  class="icb"
+                  id="weekShare"
+                  aria-label="Share this week as an image"
+                  data-tip="Share this week as an image"
+                >
+                  <i data-ic="share"></i>
+                </button>
+              </div>
+              <div class="sub wh-n" id="calSub"></div>
+              <div class="wk-read" id="weekRead" hidden></div>
+              <div class="wkv tall" id="week"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= FLOW ================= -->
+      <section class="view" id="view-flow" hidden>
+        <div class="page tp">
+          <header class="sm" id="tpSum"></header>
+          <section class="tp-p" aria-label="Every trade of the last hour, minute by minute">
+            <div class="sk-h">
+              <b data-tip="Every trade on the DEXs that publish them, whatever its size"
+                >Every trade of the last hour, minute by minute</b
+              ><span class="grow"></span><span class="ps-hv" id="tpSay"></span>
+            </div>
+            <div class="tp-b">
+              <div id="tpAir"><canvas aria-hidden="true"></canvas></div>
+              <div id="tpMarks"></div>
+            </div>
+            <div id="tpAxis"></div>
+          </section>
+          <div class="tp-m">
+            <div class="tp-l">
+              <div class="fd-h tp-f">
+                <div class="seg" id="tapeSide" role="group" aria-label="Side">
+                  <button type="button" data-side="" class="on">All</button
+                  ><button type="button" data-side="buy">Buys</button
+                  ><button type="button" data-side="sell">Sells</button
+                  ><button type="button" data-side="liq">Liquidations</button>
+                </div>
+                <i class="vr"></i>
+                <div class="seg" id="tapeMin" role="group" aria-label="Smallest size">
+                  <button type="button" data-min="0">Any size</button><button type="button" data-min="1000">$1K+</button
+                  ><button type="button" data-min="10000">$10K+</button
+                  ><button type="button" data-min="100000">$100K+</button
+                  ><button type="button" data-min="1000000">$1M+</button>
+                </div>
+                <div class="dd pick vdd">
+                  <button type="button" class="pickb" aria-haspopup="menu" aria-expanded="false">
+                    <span>All DEXs</span><i data-ic="down"></i>
+                  </button>
+                  <div class="dd-menu" role="group" aria-label="DEXs"></div>
+                </div>
+                <span class="grow"></span
+                ><input
+                  id="tapeSearch"
+                  class="field"
+                  type="search"
+                  placeholder="Filter: SOL, NVDA"
+                  autocomplete="off"
+                /><button
+                  type="button"
+                  class="pillbtn"
+                  id="tapePause"
+                  data-tip="Stop the list so you can read it. Trades keep being counted."
+                >
+                  Hold
+                </button>
+              </div>
+              <div class="tablecard">
+                <div class="tp-new">
+                  <button class="pillbtn" id="tapeNew" hidden><i data-ic="down"></i><span></span></button>
+                </div>
+                <table class="grid tape">
+                  <thead>
+                    <tr>
+                      <th data-tip="Times are in UTC">Time, UTC</th>
+                      <th>Market</th>
+                      <th>Side</th>
+                      <th class="r">Size</th>
+                      <th class="r">Price</th>
+                      <th class="r">Quantity</th>
+                      <th class="r" data-tip="From the DEX's own clock to this machine">Delay</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tapeBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <aside class="tp-r">
+              <section id="assetFlow"></section>
+              <section id="bigTrades"></section>
+              <section id="venueFlow"></section>
+              <section id="liqList"></section>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= PREDICTIONS ================= -->
+      <section class="view" id="view-predictions" hidden>
+        <div class="page pr">
+          <header class="sm" id="pmSum"></header>
+          <div class="fd-h pm-f">
+            <div class="seg" id="pmGroup">
+              <button data-v="" class="on">All</button><button data-v="coins">Price levels</button
+              ><button data-v="Fed">The Fed</button><button data-v="Economy">Economy</button
+              ><button data-v="Crypto">Crypto</button><button data-v="Stocks">Stocks</button>
+            </div>
+            <span class="grow"></span
+            ><input id="pmSearch" class="field" type="search" placeholder="Filter: BTC, rate cut" autocomplete="off" />
+          </div>
+          <div id="pmBody" class="pm-body"></div>
+        </div>
+      </section>
+
+      <!-- ================= CHART ================= -->
+      <section class="view" id="view-chart" hidden>
+        <div class="tv">
+          <aside class="wl card flush">
+            <div class="wl-h">
+              <input
+                id="wlSearch"
+                class="field full"
+                type="search"
+                placeholder="Symbol or DEX"
+                autocomplete="off"
+              /><button
+                type="button"
+                class="iconbtn"
+                id="wlHide"
+                aria-label="Hide the list of markets"
+                data-tip="Hide this list (M)"
+              ></button>
+            </div>
+            <div id="wlBody" class="wl-body"></div>
+            <div id="wlVenues" class="wl-venues"></div>
+          </aside>
+          <div class="tv-main card flush">
+            <div class="tv-bar">
+              <div class="dd tv-market" id="tvMarket">
+                <button
+                  class="pillbtn tv-sym"
+                  id="tvMarketBtn"
+                  type="button"
+                  aria-haspopup="true"
+                  aria-expanded="false"
+                >
+                  <span id="tvSym">--</span><i data-ic="down"></i>
+                </button>
+                <div class="dd-menu">
+                  <form id="tvMarketForm">
+                    <label class="sr-only" for="tvMarketSearch">Find a market</label
+                    ><input
+                      id="tvMarketSearch"
+                      class="field full"
+                      type="search"
+                      placeholder="Asset or DEX"
+                      autocomplete="off"
+                      spellcheck="false"
+                    />
+                  </form>
+                  <div class="tv-kinds" id="tvKinds" role="group" aria-label="Asset kind"></div>
+                  <div class="tv-market-list" id="tvMarketList"></div>
+                </div>
+              </div>
+              <div class="seg small" id="tvTf"></div>
+              <span id="tvTools"></span>
+              <div class="dd pick" id="tvLayout"></div>
+              <button
+                class="pillbtn"
+                id="tvAlertBtn"
+                type="button"
+                aria-label="Alerts"
+                data-alerts
+                aria-expanded="false"
+                data-tip="Alerts (A) · right-click the chart to set one at a price, drag its line to move it"
+              >
+                <i data-ic="bell"></i><b></b>
+              </button>
+              <span class="grow"></span
+              ><button
+                type="button"
+                class="pillbtn tb"
+                id="tvPeek"
+                aria-expanded="false"
+                data-tip="Order book, trades and news"
+              >
+                <i data-ic="book"></i><span>Book</span>
+              </button>
+              <div class="dd tradeDD" id="tvTradeDD">
+                <a class="pillbtn trade" id="tvTrade" target="_blank" rel="noopener" href="#"
+                  ><span>Trade</span><i data-ic="out"></i></a
+                ><button
+                  type="button"
+                  class="pillbtn trade more"
+                  id="tvTradeMore"
+                  data-trade=""
+                  aria-haspopup="true"
+                  aria-expanded="false"
+                  aria-label="Trade it on another DEX"
+                  data-tip="Every DEX that has it, the cheapest first"
+                >
+                  <i data-ic="down"></i>
+                </button>
+                <div class="dd-menu right trm"></div>
+              </div>
+            </div>
+            <div class="tv-grid" id="tvGrid"></div>
+            <div class="tv-foot" id="tvFoot"></div>
+          </div>
+          <aside class="tv-deep card flush" id="tvDeep" aria-label="Depth of every order book" hidden></aside>
+          <aside class="tv-side card flush">
+            <section class="tvs-book">
+              <div class="sect-h">
+                <button
+                  type="button"
+                  class="lbl bookbtn"
+                  id="tvDeepBtn"
+                  aria-expanded="false"
+                  aria-controls="tvDeep"
+                  data-tip="How deep every venue's book is, and which is deepest (B)"
+                >
+                  Order book<i data-ic="right"></i>
+                </button>
+                <div class="seg small" id="tvBookMode" role="group" aria-label="Whose order book"></div>
+              </div>
+              <canvas id="tvDepth" class="depth"></canvas>
+              <div class="bk-top">
+                <div class="dd pick" id="tvStep">
+                  <button
+                    type="button"
+                    class="pickb"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    data-tip="Price step: how much each line adds up"
+                  >
+                    <span></span><i data-ic="down"></i>
+                  </button>
+                  <div class="dd-menu"></div>
+                </div>
+                <div class="bk-key" id="tvBookKey"></div>
+              </div>
+              <div id="tvBook" class="book"></div>
+            </section>
+            <section class="tvs-tr">
+              <div class="sect-h">
+                <div class="lowtabs" id="tvLow" role="group" aria-label="Trades or news">
+                  <button type="button" class="on" data-low="trades" aria-pressed="true">Trades</button
+                  ><button type="button" data-low="news" aria-pressed="false" data-tip="Headlines about this asset (N)">
+                    News<b id="tvNewsN"></b>
+                  </button>
+                </div>
+                <span class="sub" id="tvTradeMeta"></span>
+              </div>
+              <div id="tvTrades" class="trades"></div>
+              <div id="tvNewsList" class="nw" hidden></div>
+            </section>
+          </aside>
+        </div>
+      </section>
+      <div class="chart-context" id="chartContext" role="menu" hidden>
+        <div class="chart-context-head">
+          <span class="lbl" id="chartContextMarket"></span><b id="chartContextPrice"></b>
+        </div>
+        <button id="chartContextAdd" type="button" role="menuitem"></button>
+        <button id="chartContextLine" type="button" role="menuitem">Draw a line here</button>
+        <button id="chartContextManage" type="button" role="menuitem">Manage alerts…</button>
+      </div>
+
+      <!-- ================= NETWORK ================= -->
+      <!-- ================= COIN PAGE ================= -->
+      <!-- ================= POSITIONS: the large accounts ================= -->
+      <section class="view" id="view-positions" hidden>
+        <div class="page ps">
+          <header class="sm" id="psSum"></header>
+          <div class="ps-m">
+            <div class="ps-l">
+              <div class="filters">
+                <div class="seg" id="psGroup" role="group" aria-label="Kind of asset">
+                  <button type="button" data-v="">All</button><button type="button" data-v="Crypto">Crypto</button
+                  ><button type="button" data-v="Stocks">Stocks</button
+                  ><button type="button" data-v="Commodities">Commodities</button
+                  ><button type="button" data-v="FX">FX</button>
+                </div>
+              </div>
+              <div class="tablecard">
+                <table class="grid" id="psTable">
+                  <thead>
+                    <tr>
+                      <th data-s="base">Asset</th>
+                      <th
+                        data-s="all"
+                        class="ps-sh"
+                        data-tip="What they hold on each side, on Hyperliquid. The bar and the order: both sides together"
+                      >
+                        <span>Long</span><span>Total</span><span>Short</span>
+                      </th>
+                      <th data-s="lean" data-tip="The side with more dollars">Ahead</th>
+                      <th
+                        data-s="wl"
+                        class="r"
+                        data-tip="The average price at which the longs came in, and what they have won or lost since"
+                      >
+                        Longs <span class="ps-lg">came in at</span><span class="ps-sm">P&amp;L</span>
+                      </th>
+                      <th
+                        data-s="ws"
+                        class="r"
+                        data-tip="The average price at which the shorts came in, and what they have won or lost since"
+                      >
+                        Shorts <span class="ps-lg">came in at</span><span class="ps-sm">P&amp;L</span>
+                      </th>
+                      <th data-s="dn" class="r" data-tip="Longs liquidated if the price falls 5%">
+                        <span class="ps-lg">Liquidated at</span><span class="ps-sm">Liq. at</span> −5%
+                      </th>
+                      <th data-s="up" class="r" data-tip="Shorts liquidated if the price rises 5%">
+                        <span class="ps-lg">Liquidated at</span><span class="ps-sm">Liq. at</span> +5%
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody id="psBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="ps-d">
+              <div class="ps-h">
+                <div id="psName"></div>
+                <span class="grow"></span><span id="psHover" class="ps-hv"></span
+                ><button type="button" class="pillbtn" id="psGo">Open its page<i data-ic="right"></i></button>
+              </div>
+              <div class="ps-say" id="psSay"></div>
+              <div class="ps-pic">
+                <div class="ps-side"><span>longs liquidated</span><span>shorts liquidated</span></div>
+                <div id="psAir">
+                  <canvas aria-hidden="true"></canvas>
+                  <div id="psTops"></div>
+                </div>
+                <div id="psMarks"></div>
+                <div id="psAxis"></div>
+              </div>
+              <div class="ps-two">
+                <div>
+                  <div class="ps-t" id="psBigT"></div>
+                  <div id="psBig"></div>
+                </div>
+                <div>
+                  <div class="ps-t seg small" id="psLow" role="group" aria-label="Which positions">
+                    <button type="button" data-v="big" class="slim">Largest</button
+                    ><button type="button" data-v="near">Closest to liquidation</button
+                    ><button type="button" data-v="moves">Just moved</button>
+                  </div>
+                  <div id="psOther"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-coin" hidden>
+        <div class="page coin-page">
+          <div class="coin-hero">
+            <div class="ch-w" id="coinHero"></div>
+            <div class="ch-line" id="coinLine"></div>
+          </div>
+          <div class="coin-main">
+            <div class="coin-left">
+              <div class="ch-act" id="coinAct"></div>
+              <div class="coin-chart">
+                <div class="coin-legend" id="coinLegend"></div>
+                <div id="coinChart" class="coin-chart-host"></div>
+              </div>
+            </div>
+            <div class="coin-side" id="coinSide"></div>
+          </div>
+          <div class="coin-hist" id="coinHist"></div>
+          <section class="coin-news" id="coinNews" hidden>
+            <div class="fp-head pad">
+              <span class="fp-title" id="coinNewsT"></span
+              ><button type="button" class="pillbtn" id="coinNewsAll" aria-expanded="false"></button>
+            </div>
+            <div class="cn-l" id="coinNewsList"></div>
+          </section>
+          <section class="coin-book" id="coinBook" aria-label="Order book and cost of a trade"></section>
+          <div class="fp-head pad">
+            <span class="fp-title" id="coinVenTitle">On each DEX</span><span class="sub" id="coinVenRef"></span>
+          </div>
+          <div class="tablecard">
+            <table class="grid" id="coinVen">
+              <thead>
+                <tr>
+                  <th>DEX</th>
+                  <th class="r">Price</th>
+                  <th
+                    class="r"
+                    data-tip="Its price against the leading market's, both of the same moment. Coloured: further than most markets of that DEX"
+                  >
+                    Gap
+                  </th>
+                  <th class="r" data-tip="In bps: one hundredth of a percent">Spread, bps</th>
+                  <th class="r" data-tip="Resting orders within 1% of the price, both sides">Depth ±1%</th>
+                  <th class="r">Funding <span class="funit">/h</span></th>
+                  <th class="r" data-tip="Average over the last 7 days">Funding 7d avg</th>
+                  <th class="r">Open interest</th>
+                  <th class="r">Volume 24h</th>
+                  <th class="r">Net buys 5m</th>
+                </tr>
+              </thead>
+              <tbody id="coinVenBody"></tbody>
+            </table>
+          </div>
+          <section id="coinSpot" hidden>
+            <div class="fp-head pad"><span class="fp-title" id="coinSpotTitle"></span></div>
+            <div class="tablecard">
+              <table class="grid" id="coinSpotT">
+                <thead>
+                  <tr>
+                    <th>Where</th>
+                    <th>Market</th>
+                    <th class="r" data-tip="Grey when nothing has traded for ten minutes">Price</th>
+                    <th class="r">24h</th>
+                    <th
+                      class="r"
+                      data-tip="The perp's price against this one, both taken at the same moment. Above zero, the perp costs more than the thing itself"
+                    >
+                      Perp vs spot
+                    </th>
+                    <th
+                      class="r"
+                      data-tip="Between the best buyer and the best seller, in bps: hundredths of a percent"
+                    >
+                      Spread
+                    </th>
+                    <th class="r" data-tip="What sits in its pools, both sides">Liquidity</th>
+                    <th class="r" data-tip="Wallets that hold it">Holders</th>
+                    <th class="r">Volume 24h</th>
+                    <th class="r">Share</th>
+                  </tr>
+                </thead>
+                <tbody id="coinSpotBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ================= SCREENER ================= -->
+      <section class="view" id="view-screener" hidden>
+        <div class="page sgp" data-tab="signals">
+          <header class="sm" id="sgSum"></header>
+          <div class="fd-h sg-h0">
+            <div class="seg" id="scrTab" role="group" aria-label="What to show">
+              <button type="button" data-t="signals" class="on">Signals</button
+              ><button type="button" data-t="table">All assets</button><button type="button" data-t="rsi">RSI</button
+              ><button type="button" data-t="lead">Leaders</button>
+            </div>
+            <i class="vr" aria-hidden="true"></i>
+            <div class="seg sg-o" data-for="signals" id="sigKinds" role="group" aria-label="Kind of signal"></div>
+            <div class="seg sg-o" data-for="table" id="scrScreens" role="group" aria-label="Ready-made screens"></div>
+            <div class="seg sg-o" data-for="lead" id="rsDays" role="group" aria-label="Over how long">
+              <button type="button" data-d="1" class="on">24 hours</button
+              ><button type="button" data-d="7">7 days</button><button type="button" data-d="30">30 days</button>
+            </div>
+            <span class="grow"></span>
+            <button
+              type="button"
+              class="al-sw sg-o"
+              data-for="signals"
+              id="sigTell"
+              role="switch"
+              aria-checked="false"
+              data-tip="A card in the corner when something new and strong shows up, on any page"
+            >
+              Tell me about new ones
+            </button>
+          </div>
+          <div class="tab sg-m" data-tab="signals" id="sgM">
+            <div class="sig-list" id="sigList"></div>
+            <aside class="sg-d" id="sgOne" hidden>
+              <div class="ps-h">
+                <span class="sg-nm" id="sgName"></span><span class="grow"></span
+                ><button type="button" class="pillbtn" data-do="open">Its page</button
+                ><button type="button" class="pillbtn" data-do="chart">Chart</button
+                ><button type="button" class="pillbtn" data-do="alert" data-alerts-for>Alert</button>
+              </div>
+              <div class="ps-say" id="sgSays"></div>
+              <div class="sg-pic">
+                <div class="ps-hv" id="sgSay"></div>
+                <div id="sgAir" class="sp">
+                  <canvas aria-hidden="true"></canvas>
+                  <div id="sgMarks" class="sp-o"></div>
+                </div>
+                <div class="sg-what" id="sgWhat"></div>
+                <div id="sgStrip" class="sp"><canvas aria-hidden="true"></canvas></div>
+              </div>
+              <div class="sg-two">
+                <div id="sgAfter"></div>
+                <div id="sgUse"></div>
+              </div>
+            </aside>
+          </div>
+          <div class="tab sgt" data-tab="table" hidden>
+            <div class="tablecard">
+              <table class="grid" id="scrTable">
+                <thead>
+                  <tr>
+                    <th data-s="base">Asset</th>
+                    <th data-s="px" class="r">Price</th>
+                    <th data-s="ch24" class="r">24h</th>
+                    <th
+                      data-s="dayX"
+                      class="r c-dx"
+                      data-tip="Its change of the day against how far it goes on a middle day of its last month"
+                    >
+                      Move, of usual
+                    </th>
+                    <th
+                      data-s="ret24"
+                      class="r c-ret"
+                      data-tip="Its change of the day, less the funding a long paid over it"
+                    >
+                      After funding
+                    </th>
+                    <th data-s="fund" class="r">Funding <span class="funit">/h</span></th>
+                    <th
+                      data-s="basis"
+                      class="r c-bas"
+                      data-tip="The perp against the index its DEXs follow, the middle one"
+                    >
+                      Against its index
+                    </th>
+                    <th
+                      data-s="volX"
+                      class="r c-vx"
+                      data-tip="Dollars traded in 24 hours against the middle day of its last month"
+                    >
+                      Volume, of usual
+                    </th>
+                    <th
+                      data-s="rv24"
+                      class="r c-rv"
+                      data-tip="How much it moves, as a year at the pace of its last 24 hours"
+                    >
+                      Volatility
+                    </th>
+                    <th
+                      data-s="cvdOi"
+                      class="r c-cvd"
+                      data-tip="What takers bought less what they sold in 24 hours, on every DEX that says it, as a part of the open interest"
+                    >
+                      Takers
+                    </th>
+                    <th
+                      data-s="oiCh24"
+                      class="r c-oi"
+                      data-tip="Positions opened or closed in 24 hours. The price's own move is left out"
+                    >
+                      Positions, 24h
+                    </th>
+                    <th
+                      data-s="cBtc"
+                      class="r c-btc"
+                      data-tip="How closely its hours follow those of Bitcoin over 24 hours, and by how much it moves when Bitcoin moves 1%"
+                    >
+                      With Bitcoin
+                    </th>
+                    <th data-s="oi" class="r">Open interest</th>
+                  </tr>
+                </thead>
+                <tbody id="scrBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="tab" data-tab="rsi" hidden><div id="rsiMap" class="rsx"></div></div>
+          <div class="tab" data-tab="lead" hidden><div id="rsChart" class="rsx"></div></div>
+        </div>
+      </section>
+
+      <section class="view" id="view-network" hidden>
+        <div class="page dx" data-mode="figures">
+          <header class="sm" id="dxSum"></header>
+          <div class="dx-m">
+            <div class="dx-l">
+              <div class="fd-h">
+                <div class="seg" id="venGrp" role="group" aria-label="Which DEXs"></div>
+                <span class="grow"></span
+                ><span class="dx-o f fd-f"
+                  ><span class="sub" id="venOf">A $10K order on</span>
+                  <div class="seg" id="venCoin" role="group" aria-labelledby="venOf"></div
+                ></span>
+                <div class="seg" id="dxMode" role="group" aria-label="What to show">
+                  <button type="button" class="on" data-v="figures">Figures</button
+                  ><button type="button" data-v="feeds">Feeds</button>
+                </div>
+              </div>
+              <div class="tablecard dx-o f">
+                <table class="grid" id="vCmp">
+                  <thead>
+                    <tr>
+                      <th data-s="venue">DEX</th>
+                      <th class="r" data-s="oi">Open interest</th>
+                      <th class="c-sh">Share</th>
+                      <th class="r c-30" data-s="grow" data-tip="Open interest now against thirty days ago">30 days</th>
+                      <th class="c-yr">A year</th>
+                      <th class="r c-vol" data-s="vol">Volume 24h</th>
+                      <th
+                        class="r c-turn"
+                        data-s="turn"
+                        data-tip="Volume over open interest: how many times the positions changed hands in a day. A very high one means short trades, or volume that is not real"
+                      >
+                        Vol / OI
+                      </th>
+                      <th class="r c-n" data-s="n" data-tip="Markets with open interest">Markets</th>
+                      <th class="r c-lev" data-s="lev">Leverage</th>
+                      <th
+                        class="r kf"
+                        data-s="cost"
+                        data-tip="What a market order of $10,000 loses: the fee of the first tier, half the spread, and what the order moves in the book as it is now"
+                      >
+                        Cost
+                      </th>
+                      <th class="r kf2 c-fee" data-s="fee" data-tip="A market order, first tier">Fee</th>
+                      <th
+                        class="r kf2 c-spr"
+                        data-s="spread"
+                        data-tip="Best ask over best bid, in hundredths of a percent"
+                      >
+                        Spread, bps
+                      </th>
+                      <th
+                        class="r kf2 c-dep"
+                        data-s="depth"
+                        data-tip="What rests in the order book within 1% of the price, both sides. ≥: the DEX shows only a part of its book"
+                      >
+                        Depth ±1%
+                      </th>
+                      <th class="r kf2 c-fund" data-s="fund" data-tip="What longs pay shorts. Below zero, shorts pay">
+                        Funding <span class="funit">/h</span>
+                      </th>
+                      <th class="c-go"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="vCmpBody"></tbody>
+                </table>
+              </div>
+              <div class="tablecard dx-o n">
+                <table class="grid" id="venueTable">
+                  <thead>
+                    <tr>
+                      <th>DEX</th>
+                      <th>State</th>
+                      <th class="r" data-tip="Every market the DEX lists, with or without open interest">Listed</th>
+                      <th class="r">Messages /s</th>
+                      <th>Last 2 min</th>
+                      <th class="r">REST</th>
+                      <th>Trade delay</th>
+                      <th class="r">Book delay</th>
+                      <th class="r">Trades seen</th>
+                      <th>Publishes</th>
+                    </tr>
+                  </thead>
+                  <tbody id="venueBody"></tbody>
+                </table>
+              </div>
+              <div class="ven-paid" id="venPaid"></div>
+            </div>
+            <aside class="dx-r dx-o f">
+              <div class="dx-year">
+                <div class="dx-t">
+                  <b>Who holds the open interest</b><span class="ps-hv" id="dxSay"></span><span class="grow"></span>
+                  <div class="seg" id="dxUnit" role="group" aria-label="Share or dollars">
+                    <button type="button" data-v="share">Share</button
+                    ><button type="button" data-v="usd">Dollars</button>
+                  </div>
+                </div>
+                <div class="dx-pic">
+                  <span id="dxThen"></span>
+                  <span id="dxNow"></span>
+                  <div id="dxWas"></div>
+                  <div id="dxAir"><canvas aria-hidden="true"></canvas></div>
+                  <div id="dxNames"></div>
+                </div>
+                <div id="dxAxis"></div>
+              </div>
+              <div class="dx-one" id="dxOne">
+                <div class="dx-h" id="dxHead"></div>
+                <p id="dxWords"></p>
+                <div class="dx-ow">
+                  <div class="dx-lh" id="dxOwnSay"></div>
+                  <div id="dxOwn"><canvas aria-hidden="true"></canvas></div>
+                </div>
+                <div class="dx-two">
+                  <div id="dxBig"></div>
+                  <div id="dxApart"></div>
+                </div>
+              </div>
+            </aside>
+            <aside class="dx-r dx-o n">
+              <div class="cards" id="netPulse"></div>
+              <div class="card">
+                <div class="fp-head">
+                  <span class="fp-title">Solana transactions a second</span
+                  ><span class="sub">each minute, last hour</span>
+                </div>
+                <canvas id="tpsCanvas"></canvas>
+              </div>
+              <div class="card">
+                <div class="fp-head">
+                  <span class="fp-title">Slot time</span><span class="sub">ms per slot, each minute, last hour</span>
+                </div>
+                <canvas id="slotCanvas"></canvas>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </section>
+    </main>
+    <div class="loadline" id="loadLine"></div>
+    <footer class="footbar">
+      <div class="fl">
+        <button type="button" id="venuesNow" data-goto="network"><i></i><b>--</b></button
+        ><a id="fngLbl" href="https://alternative.me/crypto/fear-and-greed-index/" target="_blank" rel="noopener"></a
+        ><span id="srcLbl"></span>
+      </div>
+      <div class="fr">
+        <span data-tip="Transactions per second on Solana now, votes left out">Solana <b id="tpsNow">--</b> tps</span
+        ><span><b id="clock">--:--:--</b> UTC</span
+        ><span class="credit"
+          ><a href="https://x.com/onraxyz" target="_blank" rel="noopener"><i data-ic="xlogo"></i>@onraxyz</a
+          ><a href="https://github.com/xAryes/prism" target="_blank" rel="noopener"
+            ><i data-ic="github"></i>xAryes/prism</a
+          ></span
+        >
+      </div>
+    </footer>
+
+    <aside class="chat" id="chat" hidden aria-label="Chat">
+      <div class="chat-h">
+        <span class="fp-title">Chat</span><span class="grow"></span
+        ><button class="icb" id="chatClose" aria-label="Close chat"><i data-ic="x"></i></button>
+      </div>
+      <div class="chat-rules sub" id="chatRules">
+        Talk markets, not people. No links, @handles, insults, hate, threats, scams, pump calls or personal details. One
+        message every 5s; messages disappear after 24h.
+      </div>
+      <div class="chat-list" id="chatList"></div>
+      <form class="chat-f" id="chatForm" autocomplete="off">
+        <input class="field" id="chatName" placeholder="name" maxlength="16" spellcheck="false" />
+        <div class="chat-send">
+          <input
+            class="field full"
+            id="chatText"
+            placeholder="Say something about the markets"
+            maxlength="240"
+            spellcheck="true"
+          /><button type="submit" class="pillbtn" id="chatSend">Send</button>
+        </div>
+        <div class="chat-err" id="chatErr"></div>
+      </form>
+    </aside>
+
+    <div class="palette" id="palette" hidden>
+      <div class="pal-box" role="dialog" aria-label="Search">
+        <input
+          id="palInput"
+          class="field full"
+          placeholder="A market, or: sol 4h, btc 50k, long sol 10k"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <div id="palList" class="pal-list"></div>
+        <div class="pal-foot sub">↑↓ move · Return to open · ⇧Return for chart · Esc to close</div>
+      </div>
+    </div>
+    <div class="keys" id="keys" hidden>
+      <div class="keys-box" role="dialog" aria-label="Keyboard shortcuts">
+        <div class="keys-h">
+          <span class="fp-title">Keyboard shortcuts</span
+          ><button class="icb" id="keysClose" aria-label="Close"><i data-ic="x"></i></button>
+        </div>
+        <div class="keys-grid">
+          <div>
+            <div class="kg">Pages</div>
+            <div class="kr"><kbd>1</kbd><span>Markets</span></div>
+            <div class="kr"><kbd>2</kbd><span>Chart</span></div>
+            <div class="kr"><kbd>3</kbd><span>Positions</span></div>
+            <div class="kr"><kbd>4</kbd><span>Funding</span></div>
+            <div class="kr"><kbd>5</kbd><span>Stocks</span></div>
+            <div class="kr"><kbd>6</kbd><span>When</span></div>
+            <div class="kr"><kbd>7</kbd><span>Map</span></div>
+            <div class="kr"><kbd>8</kbd><span>Tape</span></div>
+            <div class="kr"><kbd>9</kbd><span>Compare</span></div>
+            <div class="kr"><kbd>0</kbd><span>DEXs</span></div>
+            <div class="kr"><kbd>S</kbd><span>Signals</span></div>
+            <div class="kr"><kbd>P</kbd><span>Predictions</span></div>
+            <div class="kr" id="chatKey" hidden><kbd>C</kbd><span>Chat</span></div>
+            <div class="kr"><kbd>A</kbd><span>Alerts</span></div>
+          </div>
+          <div>
+            <div class="kg">Everywhere</div>
+            <div class="kr"><kbd>/</kbd><kbd>⌘K</kbd><span>Search any market</span></div>
+            <div class="kr"><kbd>F</kbd><span>Filter the page you are on</span></div>
+            <div class="kr"><kbd>Space</kbd><span>Pause or resume live updates</span></div>
+            <div class="kr"><kbd>W</kbd><span>Flow window 5m / 30m</span></div>
+            <div class="kr"><kbd>B</kbd><span>Star the open asset, or take it off</span></div>
+            <div class="kr"><kbd>T</kbd><span>Dark / light</span></div>
+            <div class="kr"><kbd>?</kbd><span>This panel</span></div>
+            <div class="kr"><kbd>Esc</kbd><span>Close, clear focus</span></div>
+            <div class="kg">Search</div>
+            <div class="kr"><kbd>↑</kbd><kbd>↓</kbd><span>Move</span></div>
+            <div class="kr"><kbd>Return</kbd><span>Open under its row</span></div>
+            <div class="kr"><kbd>⇧Return</kbd><span>Open in Chart</span></div>
+            <div class="kr"><kbd>sol 4h</kbd><span>Chart at a timeframe</span></div>
+            <div class="kr"><kbd>btc 50k</kbd><span>Alert at a price</span></div>
+            <div class="kr"><kbd>long sol 10k</kbd><span>What the trade costs</span></div>
+          </div>
+          <div>
+            <div class="kg">Markets table</div>
+            <div class="kr">
+              <kbd>↑</kbd><kbd>↓</kbd><kbd>J</kbd><kbd>K</kbd><span>Open the next / previous market</span>
+            </div>
+            <div class="kr"><kbd>Return</kbd><span>Send the open market to Chart</span></div>
+            <div class="kr"><kbd>U</kbd><span>Update the row order</span></div>
+            <div class="kr"><span class="sub">Click a column title to sort</span></div>
+            <div class="kg">Chart</div>
+            <div class="kr"><kbd>↑</kbd><kbd>↓</kbd><span>Next / previous market</span></div>
+            <div class="kr"><kbd>H</kbd><span>Horizontal line at the cursor</span></div>
+            <div class="kr"><kbd>D</kbd><span>Trend line: drag on the chart</span></div>
+            <div class="kr"><kbd>R</kbd><span>Ruler, or Shift-drag any time</span></div>
+            <div class="kr"><kbd>[</kbd><kbd>]</kbd><span>Shorter / longer timeframe, asset pages too</span></div>
+            <div class="kr"><kbd>V</kbd><span>Other DEXs on the chart</span></div>
+            <div class="kr"><kbd>L</kbd><span>Liquidation heatmap</span></div>
+            <div class="kr"><kbd>O</kbd><span>Depth of the order book, DEX by DEX</span></div>
+            <div class="kr"><kbd>N</kbd><span>News of the active chart</span></div>
+            <div class="kr">
+              <span class="sub">Right-click a chart to set a price alert, drag a line to move it</span>
+            </div>
+            <div class="kr"><kbd>M</kbd><span>One chart / several charts at once</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="tipcard" id="tipcard" hidden></div>
+    <script type="module" src="/start.js"></script>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

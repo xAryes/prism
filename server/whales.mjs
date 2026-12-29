@@ -1,0 +1,400 @@
+// Who holds the large positions. On Hyperliquid every account is public: here are the ones with half a million dollars open or more, what they hold of each
+// asset, the price they came in at, what they make, and the very price at which each is liquidated. No model: these are the exchange's own figures.
+// The accounts come from its leaderboard, the largest first, among those that have traded. Each is asked for its positions once (an hour and a half for the whole
+// list the first time), then the large ones again and again. Between two readings their value and their profit follow the price. When the price goes past a
+// liquidation price, that position was liquidated or its account was topped up: it no longer counts as one to come, and its account is read again first.
+import fs from 'node:fs';
+import { xm, atExit } from './store.mjs';
+import { hl } from './exchanges/hl.mjs';
+import { hourOf, H } from './record.mjs';
+import { num, sleep } from './util.mjs';
+import { inData } from './config.mjs';
+
+const FILE = inData('whales.json'),
+  LIST = 'https://stats-data.hyperliquid.xyz/Mainnet/leaderboard';
+const FOLLOW = 500_000,
+  COUNT = 100_000,
+  MOVE = 500_000,
+  MOST = 8000; // dollars open for an account to be followed, for a position to be counted, for a change to be told · accounts looked at
+const day = 86_400_000,
+  W = new Map(),
+  SEEN = new Map(); // address → { av, at, x: also has stocks, p: Map(market → [coins (minus when short), entry, liquidation price or null, leverage]) } · address → when it was last looked at
+let list = [],
+  listAt = 0,
+  moves = [],
+  hist = {},
+  looks = () => 0;
+try {
+  const d = JSON.parse(fs.readFileSync(FILE, 'utf8'));
+  for (const [a, av, at, x, p] of d.w) W.set(a, { av, at, x: !!x, p: new Map(p.map(([k, ...v]) => [k, v])) });
+  for (const [a, t] of d.seen) SEEN.set(a, t);
+  list = d.list || [];
+  listAt = d.listAt || 0;
+  moves = d.moves || [];
+  hist = d.hist || {};
+} catch {
+  /* first start */
+}
+const text = () =>
+  JSON.stringify({
+    w: [...W].map(([a, x]) => [a, Math.round(x.av), x.at, x.x ? 1 : 0, [...x.p].map(([k, v]) => [k, ...v])]),
+    seen: [...SEEN],
+    list,
+    listAt,
+    moves: moves.slice(0, 400),
+    hist,
+  });
+const save = async () => {
+  try {
+    await fs.promises.writeFile(`${FILE}.tmp`, text());
+    await fs.promises.rename(`${FILE}.tmp`, FILE);
+  } catch {
+    /* next time */
+  }
+};
+atExit.push(() => {
+  if (W.size || list.length) {
+    fs.writeFileSync(FILE, text());
+  }
+});
+
+/** The leaderboard (40 MB, once a day): the accounts that have traded, the largest first. Those that trade a lot for their size are moved up. */
+async function candidates() {
+  const r = await fetch(LIST, { signal: AbortSignal.timeout(180_000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status} leaderboard`);
+  const out = [];
+  for (const x of (await r.json()).leaderboardRows) {
+    const v = Object.fromEntries(x.windowPerformances.map(([k, y]) => [k, num(y.vlm) || 0])),
+      av = num(x.accountValue) || 0;
+    if (v.allTime > 0 && av > 20_000) out.push([x.ethAddress, av + Math.min(av * 20, v.month / 30)]);
+  }
+  list = out
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, MOST)
+    .map((x) => x[0]);
+  listAt = Date.now();
+}
+const priceOf = (k) => {
+  const m = xm.get(`hyperliquid:${k}`);
+  return m ? (m.mid ?? m.mark) : null;
+};
+const usdOf = (k, v) => Math.abs(v[0]) * (priceOf(k) || v[1]);
+/** the price has gone past the one at which this position is liquidated */
+const passed = (v, px) => !!v[2] && (v[0] > 0 ? v[2] >= px : v[2] <= px);
+/** Accounts read before the others: one liquidation price passed since the last reading (a minute old is enough), or a million dollars within 5% of theirs (five minutes). */
+function urgent(w, t) {
+  const old = t - w.at;
+  if (old < 60_000) return false;
+  for (const [k, v] of w.p) {
+    const px = v[2] && priceOf(k),
+      usd = px ? Math.abs(v[0]) * px : 0;
+    if (usd >= COUNT && (passed(v, px) || (old > 300_000 && usd >= 1e6 && Math.abs(v[2] / px - 1) < 0.05))) return true;
+  }
+  return false;
+}
+/** What one account holds now. */
+async function look(a, prio) {
+  const was = W.get(a),
+    all = !was || Date.now() - (SEEN.get(a) || 0) > day / 2,
+    ask = async (dex) => hl({ type: 'clearinghouseState', user: a, ...(dex ? { dex } : {}) }, prio),
+    l = [await ask(''), ...(all || was.x ? [await ask('xyz')] : [])],
+    p = new Map();
+  let av = 0;
+  for (const d of l) {
+    av += num(d.marginSummary?.accountValue) || 0;
+    for (const { position: x } of d.assetPositions || []) {
+      const s = num(x.szi),
+        e = num(x.entryPx),
+        liq = num(x.liquidationPx);
+      if (s && e > 0) p.set(x.coin, [s, e, liq > 0 ? liq : null, num(x.leverage?.value)]);
+    }
+  }
+  const t = Date.now();
+  if (all) SEEN.set(a, t);
+  let sum = 0;
+  for (const [k, v] of p) sum += usdOf(k, v);
+  if (was) changes(a, was, p, t);
+  if (sum >= (was ? FOLLOW * 0.6 : FOLLOW))
+    W.set(a, { av, at: t, x: [...p.keys()].some((k) => k.startsWith('xyz:')), p });
+  else W.delete(a);
+}
+/** What a followed account did since it was last read: the changes of half a million dollars and more. */
+function changes(a, was, p, t) {
+  for (const k of new Set([...was.p.keys(), ...p.keys()])) {
+    const m = xm.get(`hyperliquid:${k}`),
+      px = priceOf(k);
+    if (!m || !px) continue;
+    const x = was.p.get(k)?.[0] || 0,
+      y = p.get(k)?.[0] || 0,
+      usd = Math.abs(y - x) * px;
+    if (usd < MOVE || usd < Math.abs(x) * px * 0.05) continue;
+    moves.unshift({
+      t,
+      since: was.at,
+      a,
+      base: m.base,
+      side: (y || x) > 0 ? 'long' : 'short',
+      kind: !x ? 'opened' : !y ? 'closed' : x > 0 !== y > 0 ? 'turned' : Math.abs(y) > Math.abs(x) ? 'added' : 'cut',
+      usd: Math.round(usd),
+      left: Math.round(Math.abs(y) * px),
+      px: +(px / m.mult).toPrecision(6),
+      pnl: p.has(k) || !was.p.has(k) ? undefined : Math.round(x * (px - was.p.get(k)[1])),
+    });
+  }
+  if (moves.length > 400) moves.length = 400;
+}
+let state = { left: 0 };
+/** Round and round: the large accounts are read again every quarter of an hour while somebody looks (every hour when nobody does), the rest of the list twice a day. */
+async function run() {
+  for (;;) {
+    try {
+      if (Date.now() - listAt > day)
+        await candidates().catch((e) => {
+          console.warn('[large accounts]', e.message);
+          listAt = Date.now() - day + 1800_000;
+        });
+      const t = Date.now(),
+        again = looks() ? 900_000 : 3600_000,
+        first = new Set([...W].filter(([, x]) => urgent(x, t)).map((x) => x[0])),
+        due = [...W]
+          .filter(([a, x]) => t - x.at > again && !first.has(a))
+          .sort((a, b) => a[1].at - b[1].at)
+          .map((x) => x[0]),
+        fresh = list.filter((a) => t - (SEEN.get(a) || 0) > day / 2);
+      state = { left: fresh.length, due: due.length, first: first.size };
+      const go = [...[...first].slice(0, 60), ...due.slice(0, 60), ...fresh.slice(0, due.length > 60 ? 20 : 60)];
+      if (!go.length) {
+        await sleep(15_000);
+        continue;
+      }
+      const q = [...go];
+      await Promise.all(
+        [0, 1, 2].map(async () => {
+          while (q.length) {
+            const a = q.shift();
+            try {
+              await look(a, 3);
+            } catch {
+              const w = W.get(a);
+              if (w) w.at += 120_000;
+              else SEEN.set(a, Date.now() - day / 2 + 1800_000);
+              await sleep(500);
+            }
+          }
+        }),
+      );
+    } catch (e) {
+      console.warn('[large accounts]', e.message);
+      await sleep(30_000);
+    }
+  }
+}
+
+// ---------- what the pages ask ----------
+const r3 = (v) => (v == null || !Number.isFinite(v) ? null : +v.toPrecision(4)),
+  short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+/** One followed position in words the pages read: prices for one coin, dollars of now. */
+function told(a, k, v, m) {
+  const px = (m.mid ?? m.mark) / m.mult,
+    [s, e, liq, lev] = v,
+    usd = Math.abs(s) * px * m.mult,
+    w = W.get(a),
+    past = passed(v, px * m.mult);
+  return {
+    a,
+    n: short(a),
+    base: m.base,
+    side: s > 0 ? 'long' : 'short',
+    usd: Math.round(usd),
+    e: r3(e / m.mult),
+    liq: liq ? r3(liq / m.mult) : null,
+    off: liq && !past ? +(liq / m.mult / px - 1).toFixed(4) : null,
+    past: past || undefined,
+    lev,
+    pnl: Math.round(s * (px * m.mult - e)),
+    av: Math.round(w.av),
+    at: w.at,
+  };
+}
+/** how far a price has to go for these sums of liquidations: 2%, 5% and 10% */
+export const STEPS = [0.02, 0.05, 0.1];
+let memo = { at: 0, v: null };
+/** Every asset: Map(base → what the large accounts hold of it), worked out again after ten seconds. */
+function sums() {
+  if (Date.now() - memo.at < 10_000 && memo.v) return memo.v;
+  const by = new Map(),
+    all = [];
+  for (const [a, w] of W)
+    for (const [k, v] of w.p) {
+      const m = xm.get(`hyperliquid:${k}`),
+        px = m && (m.mid ?? m.mark);
+      if (!px) continue;
+      const usd = Math.abs(v[0]) * px;
+      if (usd < COUNT) continue;
+      let o = by.get(m.base);
+      if (!o)
+        by.set(
+          m.base,
+          (o = {
+            base: m.base,
+            oi: m.oi,
+            px: px / m.mult,
+            mult: m.mult,
+            l: { usd: 0, n: 0, cost: 0, q: 0, pnl: 0, r: [0, 0, 0] },
+            s: { usd: 0, n: 0, cost: 0, q: 0, pnl: 0, r: [0, 0, 0] },
+            p: [],
+          }),
+        );
+      const x = v[0] > 0 ? o.l : o.s,
+        q = Math.abs(v[0]);
+      x.usd += usd;
+      x.n++;
+      x.cost += q * v[1];
+      x.q += q;
+      x.pnl += v[0] * (px - v[1]);
+      if (v[2] && !passed(v, px)) {
+        const d = Math.abs(v[2] / px - 1);
+        STEPS.forEach((st, i) => {
+          if (d <= st) x.r[i] += usd;
+        });
+      }
+      o.p.push([a, k, v, m, usd]);
+      all.push([a, k, v, m, usd]);
+    }
+  memo = { at: Date.now(), v: { by, all } };
+  return memo.v;
+}
+/** r: what of it is liquidated if the price goes 2%, 5% and 10% against it */
+const side = (x, mult) => ({
+  usd: Math.round(x.usd),
+  n: x.n,
+  e: x.q ? r3(x.cost / x.q / mult) : null,
+  pnl: Math.round(x.pnl),
+  r: x.r.map(Math.round),
+});
+const brief = (o) => ({
+  base: o.base,
+  px: +o.px.toPrecision(6),
+  oi: Math.round(o.oi || 0),
+  long: side(o.l, o.mult),
+  short: side(o.s, o.mult),
+  cover: o.oi ? +Math.min(1, (o.l.usd + o.s.usd) / (2 * o.oi)).toFixed(3) : null,
+});
+/** The part of what the large accounts hold that is long, and how much that is in dollars: for the table of every asset. */
+export const whaleOf = (base) => {
+  const o = sums().by.get(base);
+  if (!o || o.l.n + o.s.n < 3) return null;
+  const all = o.l.usd + o.s.usd;
+  return {
+    long: Math.round(o.l.usd),
+    short: Math.round(o.s.usd),
+    n: o.l.n + o.s.n,
+    eL: o.l.q ? r3(o.l.cost / o.l.q / o.mult) : null,
+    eS: o.s.q ? r3(o.s.cost / o.s.q / o.mult) : null,
+    was: change(base),
+    down: o.l.r.map(Math.round),
+    up: o.s.r.map(Math.round),
+    cover: o.oi ? +Math.min(1, all / (2 * o.oi)).toFixed(3) : null,
+  };
+};
+/** the same a day before, from the record: [long $, short $] or null */
+function change(base) {
+  const h = hist[base],
+    t = hourOf() - 24 * H;
+  return h ? h[t] || h[t - H] || h[t + H] || null : null;
+}
+/** The prices at which the large accounts are liquidated, a quarter around the price of now, in steps: [[price, $ of longs, $ of shorts], …]. */
+export function levelsOf(base, n = 80) {
+  const o = sums().by.get(base);
+  if (!o) return null;
+  const lo = o.px * 0.75,
+    hi = o.px * 1.25,
+    step = (hi - lo) / n,
+    L = Array(n).fill(0),
+    S = Array(n).fill(0);
+  let far = [0, 0];
+  for (const [, , v, m, usd] of o.p) {
+    if (!v[2] || passed(v, m.mid ?? m.mark)) continue;
+    const i = Math.floor((v[2] / m.mult - lo) / step);
+    if (i < 0 || i >= n) {
+      far[v[0] > 0 ? 0 : 1] += usd;
+      continue;
+    }
+    (v[0] > 0 ? L : S)[i] += usd;
+  }
+  return {
+    lo: +lo.toPrecision(7),
+    hi: +hi.toPrecision(7),
+    step: +step.toPrecision(7),
+    longs: L.map(Math.round),
+    shorts: S.map(Math.round),
+    far: far.map(Math.round),
+  };
+}
+/** What the estimate of the chart need not guess: the positions whose liquidation price is known, [[price, $, 1 long | −1 short, entry], …], for one coin, and what the large accounts hold in all, both sides. */
+export function knownOf(base) {
+  const o = sums().by.get(base);
+  return {
+    all: o ? o.l.usd + o.s.usd : 0,
+    list: (o?.p || [])
+      .filter(([, , v, m]) => v[2] && !passed(v, m.mid ?? m.mark))
+      .map(([, , v, m, usd]) => [v[2] / m.mult, usd, v[0] > 0 ? 1 : -1, v[1] / m.mult]),
+  };
+}
+/** One asset: both sides, its liquidation prices, its largest positions, and what the large accounts have just done. */
+export function whalesOf(base) {
+  const o = sums().by.get(base);
+  return o
+    ? {
+        at: memo.at,
+        ...brief(o),
+        was: change(base),
+        levels: levelsOf(base),
+        list: o.p
+          .sort((a, b) => b[4] - a[4])
+          .slice(0, 25)
+          .map(([a, k, v, m]) => told(a, k, v, m)),
+        moves: moves.filter((x) => x.base === base).slice(0, 20),
+      }
+    : { base };
+}
+/** Every asset, the largest positions of all, those the nearest to their liquidation price, and the last moves. */
+export function whales() {
+  const { by, all } = sums(),
+    l = all.map(([a, k, v, m, usd]) => ({ a, k, v, m, usd })).sort((x, y) => y.usd - x.usd),
+    near = l
+      .filter((x) => x.v[2] && x.usd >= 1e6 && !passed(x.v, x.m.mid ?? x.m.mark))
+      .map((x) => ({ ...x, d: Math.abs(x.v[2] / (x.m.mid ?? x.m.mark) - 1) }))
+      .filter((x) => x.d < 0.15)
+      .sort((x, y) => x.d - y.d);
+  return {
+    at: Date.now(),
+    accounts: W.size,
+    seen: list.length - (state.left || 0),
+    of: list.length,
+    usd: Math.round(l.reduce((s, x) => s + x.usd, 0)),
+    rows: [...by.values()]
+      .map((o) => ({ ...brief(o), was: change(o.base) }))
+      .sort((x, y) => y.long.usd + y.short.usd - x.long.usd - x.short.usd),
+    top: l.slice(0, 40).map((x) => told(x.a, x.k, x.v, x.m)),
+    near: near.slice(0, 30).map((x) => told(x.a, x.k, x.v, x.m)),
+    moves: moves.slice(0, 60),
+  };
+}
+export const whaleState = () => ({ followed: W.size, ...state, list: list.length });
+/** both sides of each asset, once an hour for eight days */
+function note() {
+  const h = hourOf();
+  if (state.left > list.length * 0.5 || !list.length) return;
+  for (const [b, o] of sums().by) (hist[b] ||= {})[h] ??= [Math.round(o.l.usd), Math.round(o.s.usd)];
+  for (const [b, x] of Object.entries(hist)) {
+    for (const t of Object.keys(x)) if (+t < h - 8 * 24 * H) delete x[t];
+    if (!Object.keys(x).length) delete hist[b];
+  }
+}
+export function startWhales(viewers) {
+  looks = viewers;
+  setTimeout(run, 60_000);
+  setInterval(note, 600_000);
+  setInterval(save, 600_000);
+}

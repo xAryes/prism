@@ -1,0 +1,34 @@
+name: Add a DEX
+description: A perp DEX that is not there yet
+labels: [dex]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Its name and its site
+    validations:
+      required: true
+  - type: input
+    id: api
+    attributes:
+      label: Its public API
+      description: The documentation. Prism only reads what is open to anybody, without a key
+    validations:
+      required: true
+  - type: checkboxes
+    id: gives
+    attributes:
+      label: What it publishes
+      options:
+        - label: Prices and funding
+        - label: Open interest
+        - label: Order books
+        - label: Trades
+        - label: Candles
+  - type: checkboxes
+    id: who
+    attributes:
+      label: You
+      options:
+        - label: I would like to write it (CONTRIBUTING.md says where)
+        - label: I work for this DEX

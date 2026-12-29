@@ -1,0 +1,26 @@
+name: A figure is wrong
+description: A price, a rate, a fee or a total that does not agree with the DEX
+labels: [data]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The address of the page, or its name
+      placeholder: http://localhost:3800/funding
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What Prism shows, and what it should be
+      description: The asset, the DEX, the figure, and the hour with your time zone
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Where the right figure can be read
+      description: The page or the API address of the DEX
+    validations:
+      required: true

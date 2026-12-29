@@ -1,0 +1,1027 @@
+// Telegram: the alerts of Prism in a chat, whether a page is open or not.
+// The bot belongs to whoever runs this server. Its token is given once, from this machine (or in PRISM_TELEGRAM_TOKEN), and kept in
+// .cache/telegram.json, which only its owner can read; it is never sent to a page nor written in the log.
+// A browser asks for a link, good for ten minutes; the person presses Start in Telegram, then Yes; from then on that browser and that chat share one list
+// of alerts, and a change on one side shows on the other. The list is checked here every second against the markets the pages see.
+// What reaches a chat is written here, never by a page: a link can be sent to somebody else, and a page can say anything.
+// In the chat: "SOL" gives its price, "SOL 65" or "NVDA +3%" sets an alert. In a group: /p SOL, /alert SOL 65, by its admins.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { markets, find, row, leadOf, quoted, isFresh, onTrade } from './store.mjs';
+import { nameOf, classify } from './taxonomy.mjs';
+import { assetStats } from './combined.mjs';
+import { pricePicture } from './alertpic.mjs';
+import { px, usd, pct, rateIn, pxDecimals, esc, FUNIT_LABEL } from '../public/format.js';
+import { WINS, COOL, LIQ_COOL, parseLevel, valueOf, met, sayAlert, told, bare } from '../public/alertwords.js';
+import { rowOne, tradeOne } from '../public/unit.js';
+import { ROOT, inData } from './config.mjs';
+
+const FILE = inData('telegram.json');
+const API = process.env.PRISM_TELEGRAM_API || 'https://api.telegram.org';
+const MAX_CHATS = 10_000,
+  MAX_ALERTS = 100,
+  CODE_MS = 600_000,
+  LATE = 15 * 60_000;
+const S = { token: null, bot: null, offset: 0, chats: {} }; // chats: id → { id, who, list, v, on, unit, devices: { id: when }, last: { alert: [value, when] } }
+const codes = new Map(),
+  asked = new Map(),
+  homes = new Map(); // links waiting for Start, then for a yes; who asked for one, and when; the chat of each browser
+let getCandles = null,
+  link = () => null,
+  trouble = null,
+  refused = false,
+  hearing = null;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- what is kept ----------
+let saveT = 0;
+function save() {
+  saveT ||= setTimeout(saveNow, 800);
+}
+function saveNow() {
+  clearTimeout(saveT);
+  saveT = 0;
+  try {
+    const tmp = `${FILE}.new`;
+    fs.writeFileSync(tmp, JSON.stringify(S), { mode: 0o600 });
+    fs.renameSync(tmp, FILE);
+  } catch (e) {
+    console.warn('[telegram] not saved:', e.code || e.message);
+  }
+}
+function load() {
+  try {
+    const d = JSON.parse(fs.readFileSync(FILE, 'utf8'));
+    for (const k of Object.keys(S)) if (d[k] != null) S[k] = d[k];
+    fs.chmodSync(FILE, 0o600);
+    for (const c of Object.values(S.chats)) for (const d of Object.keys(c.devices)) homes.set(d, c.id);
+  } catch {
+    /* first run */
+  }
+  if (process.env.PRISM_TELEGRAM_TOKEN) S.token = process.env.PRISM_TELEGRAM_TOKEN.trim();
+}
+
+// ---------- talking to Telegram ----------
+/** One question. The address holds the token: it never goes into an error or the log. */
+async function call(method, body = {}, { ms = 20_000, token = S.token, signal } = {}) {
+  const form = body instanceof FormData;
+  let r;
+  try {
+    r = await fetch(`${API}/bot${token}/${method}`, {
+      method: 'POST',
+      body: form ? body : JSON.stringify(body),
+      headers: form ? {} : { 'content-type': 'application/json' },
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms),
+    });
+  } catch (e) {
+    throw Object.assign(new Error(signal?.aborted ? 'stopped' : 'no answer'), { code: 0 });
+  }
+  const d = await r.json().catch(() => null);
+  if (d?.ok) return d.result;
+  throw Object.assign(new Error(d?.description || `status ${r.status}`), {
+    code: d?.error_code || r.status,
+    wait: d?.parameters?.retry_after,
+  });
+}
+// Each chat has a line of its own: its messages keep their order, and nobody waits for somebody else's chat. Telegram takes about thirty messages a second from
+// one bot: RATE stays under it. Without a network everything waits, a quarter of an hour at most.
+const RATE = 24,
+  HANDS = 12,
+  lines = new Map(),
+  full = []; // full: the last chats Telegram found too fast
+let flying = 0,
+  nextT = 0,
+  fullT = 0,
+  downT = 0,
+  fails = 0,
+  failedT = 0,
+  goT = 0;
+const post = (chat, method, body, or) =>
+  new Promise((done) => {
+    const l = lines.get(chat) || { chat, q: [], busy: false, at: 0 };
+    lines.set(chat, l);
+    l.q.push({ method, body, or, until: Date.now() + LATE, done });
+    go();
+  });
+function go() {
+  clearTimeout(goT);
+  const t = Date.now();
+  let then = Infinity;
+  for (const l of lines.values()) {
+    if (l.busy) continue;
+    while (l.q.length && (!S.token || t > l.q[0].until)) l.q.shift().done(null);
+    if (!l.q.length) {
+      lines.delete(l.chat);
+      continue;
+    }
+    const at = Math.max(l.at, nextT, fullT, downT);
+    if (at > t) {
+      then = Math.min(then, at);
+      continue;
+    }
+    if (flying >= HANDS) break;
+    nextT = Math.max(nextT, t - 120) + 1000 / RATE;
+    give(l);
+  }
+  if (then < Infinity) goT = setTimeout(go, Math.max(2, then - Date.now()));
+}
+async function give(l) {
+  const x = l.q[0],
+    began = Date.now(),
+    end = (r) => {
+      l.q.shift();
+      x.done(r);
+    };
+  l.busy = true;
+  flying++;
+  lines.delete(l.chat);
+  lines.set(l.chat, l); // the next one served is somebody else
+  try {
+    const r = await call(x.method, typeof x.body === 'function' ? x.body() : x.body);
+    fails = 0;
+    x.or?.got?.(r);
+    end(r);
+  } catch (e) {
+    const t = Date.now(),
+      ms = (e.wait || 2) * 1000 + 250;
+    if (e.code === 429) {
+      l.at = t + ms;
+      if (full.some((y) => y.chat !== l.chat && t - y.t < 1500)) fullT = t + ms;
+      full.push({ chat: l.chat, t });
+      if (full.length > 20) full.shift();
+    } // two chats at once: it is the bot that goes too fast
+    else if (e.code === 403) {
+      leave(l.chat);
+      for (const y of l.q.splice(0)) y.done(null);
+    } // the person blocked the bot
+    else if (e.code >= 400 && e.code < 500) {
+      if (x.or) Object.assign(x, { method: x.or.method, body: x.or.body, or: null });
+      else {
+        if (!/not modified/.test(e.message)) console.warn('[telegram]', x.method, e.message);
+        end(null);
+      }
+    } else if (began >= failedT) {
+      failedT = t;
+      downT = t + Math.min(30_000, 1500 * 2 ** Math.min(5, fails++));
+    } // no network, or Telegram is down: one wait for all that failed together
+  }
+  l.busy = false;
+  flying--;
+  go();
+}
+/** text in HTML; pic: { png, id }, id being the name Telegram gave it the first time it was sent; keys: rows of buttons */
+function send(chat, text, { pic, keys } = {}) {
+  const k = keys?.length ? { inline_keyboard: keys } : null,
+    plain = {
+      method: 'sendMessage',
+      body: {
+        chat_id: chat,
+        text,
+        parse_mode: 'HTML',
+        link_preview_options: { is_disabled: true },
+        ...(k ? { reply_markup: k } : {}),
+      },
+    };
+  if (!pic) return post(chat, plain.method, plain.body);
+  const body = () => {
+    const b = { chat_id: chat, caption: text, parse_mode: 'HTML', ...(k ? { reply_markup: k } : {}) };
+    if (pic.id) return { ...b, photo: pic.id };
+    const f = new FormData();
+    for (const [n, v] of Object.entries(b)) f.set(n, typeof v === 'object' ? JSON.stringify(v) : String(v));
+    f.set('photo', new Blob([pic.png], { type: 'image/png' }), 'prism.png');
+    return f;
+  };
+  return post(chat, 'sendPhoto', body, {
+    ...plain,
+    got: (r) => {
+      pic.id ||= r?.photo?.at(-1)?.file_id;
+    },
+  }); // a picture refused is not an alert lost
+}
+
+// ---------- the chats and their lists ----------
+const newId = () => `${Date.now().toString(36)}${crypto.randomBytes(3).toString('hex')}`;
+function chatOf(id, from) {
+  const c = S.chats[id];
+  if (c) {
+    if (from) c.who = whoIs(from);
+    return c;
+  }
+  if (Object.keys(S.chats).length >= MAX_CHATS) return null;
+  return (S.chats[id] = {
+    id,
+    who: from ? whoIs(from) : '',
+    list: [],
+    v: 1,
+    on: true,
+    unit: 'h',
+    devices: {},
+    last: {},
+  });
+}
+const whoIs = (u) => String(u.first_name || u.username || 'Telegram').slice(0, 40),
+  chatBy = (d) => S.chats[homes.get(d)];
+const changed = (c) => {
+  c.v++;
+  const ids = new Set(c.list.map((a) => a.id));
+  for (const id of Object.keys(c.last)) if (!ids.has(id)) delete c.last[id];
+  save();
+};
+/** a browser and a chat, together or no longer; one that has twenty browsers gives up the oldest */
+function join(c, d) {
+  part(d);
+  const old = Object.keys(c.devices).sort((a, b) => c.devices[a] - c.devices[b]);
+  while (old.length > 19) part(old.shift());
+  c.devices[d] = Date.now();
+  homes.set(d, c.id);
+}
+function part(d) {
+  const c = chatBy(d);
+  if (c) delete c.devices[d];
+  homes.delete(d);
+}
+function leave(id) {
+  const c = S.chats[id];
+  if (!c) return;
+  for (const d of Object.keys(c.devices)) homes.delete(d);
+  delete S.chats[id];
+  save();
+}
+const alike = (a, b) =>
+  a.k === b.k &&
+  a.metric === b.metric &&
+  a.op === b.op &&
+  a.win === b.win &&
+  a.scope === b.scope &&
+  Math.abs(a.value - b.value) <= Math.abs(b.value) * 1e-8;
+/** an alert as a page sends it, or null when it is not one */
+function clean(a) {
+  if (
+    !a ||
+    !/^[\w-]{6,40}$/.test(a.id) ||
+    typeof a.k !== 'string' ||
+    !/^[a-z]{2,20}:[\w./-]{1,40}$/i.test(a.k) ||
+    !Number.isFinite(a.value)
+  )
+    return null;
+  if (
+    a.metric === 'move'
+      ? !WINS[a.win]
+      : a.metric === 'liq'
+        ? !['any', 'coin', 'market'].includes(a.scope)
+        : !['price', 'funding', 'oi'].includes(a.metric) || !['above', 'below'].includes(a.op)
+  )
+    return null;
+  const n = (v) => (Number.isFinite(v) ? v : undefined);
+  return bare({
+    ...a,
+    op: ['move', 'liq'].includes(a.metric) ? undefined : a.op,
+    win: a.metric === 'move' ? a.win : undefined,
+    scope: a.metric === 'liq' ? a.scope : undefined,
+    repeat: !!a.repeat,
+    active: a.active !== false,
+    createdAt: n(a.createdAt),
+    firedAt: n(a.firedAt),
+    fires: n(a.fires),
+    said: a.said ? String(a.said).slice(0, 200) : undefined,
+  });
+}
+
+// ---------- the markets, as the pages see them ----------
+/** a market's row, its price for one coin */
+const rowOf = (k) => {
+  const m = find(k);
+  return m ? rowOne({ ...row(m) }) : null;
+};
+const listed = (base) => [...markets.values()].filter((m) => m.base === base && m.oi > 0),
+  leader = (base) => leadOf(listed(base));
+/** "sol", "$SOL", "SOL-PERP", "nvidia" → SOL, NVDA */
+function assetOf(text) {
+  const t = text.trim().replace(/^[$/#]/, ''),
+    up = t.toUpperCase(),
+    all = new Set();
+  for (const m of markets.values()) if (m.oi > 0) all.add(m.base);
+  for (const w of [up, up.replace(/[-/ ]?(PERP|USDC|USDT|USD)$/, '')]) if (all.has(w)) return w;
+  const l = t.toLowerCase();
+  if (l.length < 3) return null;
+  let near = null;
+  for (const b of all) {
+    const n = String(nameOf(b) || '').toLowerCase();
+    if (n === l) return b;
+    if (l.length > 3 && n.startsWith(l)) near ||= b;
+  }
+  return near;
+}
+const title = (a) =>
+  a.metric === 'liq' && a.scope === 'any'
+    ? 'Any market'
+    : find(a.k)?.base ||
+      a.k
+        .split(':')[1]
+        .replace(/[^\w-]+/g, ' ')
+        .slice(0, 20); // a market that is gone: its name, and nothing that could be an address
+const say = (a, c, verb) => sayAlert(a, title(a), verb, c.unit);
+/** the last hours of a price as light; what is not known within a second and a half is left out. The same one for all who ask within twenty seconds */
+const drawn = new Map();
+function picture(m, { hours = 24, level = null, up = true } = {}) {
+  const t = Date.now(),
+    id = `${m.k} ${hours} ${level} ${up}`,
+    had = drawn.get(id);
+  if (had && t - had.t < 20_000) return had.p;
+  for (const [k, x] of drawn) {
+    if (t - x.t < 20_000) break;
+    drawn.delete(k);
+  }
+  const p = draw(m, hours, level, up).then((png) => (png ? { png, id: null } : null));
+  drawn.delete(id);
+  drawn.set(id, { t, p });
+  return p;
+}
+async function draw(m, hours, level, up) {
+  try {
+    const n = m.mult > 1 ? m.mult : 1,
+      [tf, count] = hours <= 2 ? ['1m', hours * 60] : ['5m', hours * 12];
+    const from = m.venue !== 'pacifica' ? m : leadOf(listed(m.base).filter((x) => x.venue !== 'pacifica' && quoted(x))); // Pacifica's few candle calls are for the charts
+    const got =
+        from && getCandles
+          ? await Promise.race([getCandles(from.venue, from.sym, tf, count), wait(1500)]).catch(() => null)
+          : null,
+      k = from?.mult > 1 ? from.mult : 1,
+      now = m.mid ?? m.mark;
+    const pts =
+      got?.candles?.length > 8
+        ? got.candles.slice(-count).map((x) => [x.time, x.close / k])
+        : (m.hist || []).map(([t, p]) => [t, p / n]);
+    if (now > 0) pts.push([Math.floor(Date.now() / 1000), now / n]);
+    return pricePicture(pts, { level, up });
+  } catch {
+    return null;
+  }
+}
+const page = (base) => {
+  const l = link();
+  return l ? [{ text: `Open ${base}`, url: `${l}/coin/${encodeURIComponent(base)}` }] : [];
+};
+
+// ---------- ringing ----------
+/** checked: what an alert watches, now and the last time it was looked at */
+function round() {
+  const t = Date.now(),
+    rows = new Map();
+  let any = false;
+  for (const c of Object.values(S.chats)) {
+    const rang = [];
+    for (const a of c.list) {
+      if (a.metric === 'liq') continue;
+      if (!rows.has(a.k)) {
+        const m = find(a.k);
+        rows.set(a.k, m && isFresh(m) ? rowOf(a.k) : null);
+      }
+      const r = rows.get(a.k),
+        v = r ? valueOf(r, a) : null;
+      if (!Number.isFinite(v)) continue;
+      const had = c.last[a.id];
+      c.last[a.id] = [v, t];
+      any = true;
+      if (a.active && had && !met(a, had[0]) && met(a, v) && !(a.repeat && a.firedAt && t - a.firedAt < COOL))
+        rang.push([a, r, { v, away: t - had[1] > 60_000 }]);
+    }
+    if (rang.length) ring(c, rang);
+  }
+  if (any && t - (S.at || 0) > 60_000) {
+    S.at = t;
+    save();
+  } // the last values seen, so that what is crossed during a restart still rings
+}
+function trade(t0) {
+  if (!t0.liq || Date.now() - (t0.t || 0) > 60_000) return;
+  let t = null;
+  for (const c of Object.values(S.chats)) {
+    const rang = [];
+    for (const a of c.list) {
+      if (!a.active || a.metric !== 'liq' || t0.usd < a.value || (a.firedAt && Date.now() - a.firedAt < LIQ_COOL))
+        continue;
+      if (a.scope === 'any' || (a.scope === 'coin' ? t0.base === find(a.k)?.base : a.k === `${t0.venue}:${t0.sym}`))
+        rang.push([a, rowOf(`${t0.venue}:${t0.sym}`), { t: (t ||= tradeOne({ ...t0 })) }]);
+    }
+    if (rang.length) ring(c, rang);
+  }
+}
+function ring(c, rang) {
+  const t = Date.now();
+  for (const [a, r, x] of rang) {
+    a.firedAt = t;
+    a.fires = (a.fires || 0) + 1;
+    if (!a.repeat) a.active = false;
+    a.said = told(a, r, x, c.unit);
+  }
+  changed(c);
+  if (!c.on) return;
+  if (rang.length > 3)
+    return void send(
+      c.id,
+      `<b>${rang.length} alerts</b>\n${rang.map(([a]) => `${esc(say(a, c))} · ${esc(a.said)}`).join('\n')}`,
+    ); // a fast market: one message, not ten
+  for (const [a, r, x] of rang) tell(c, a, r, x);
+}
+const again = (a) =>
+  a.repeat
+    ? { text: 'Stop this alert', callback_data: `r:${a.id}` }
+    : { text: 'Set again', callback_data: `a:${a.id}` };
+async function tell(c, a, r, x = {}) {
+  const m = find(r?.k || a.k),
+    head = x.t ? `${x.t.base || title(a)} liquidation, ${usd(x.t.usd)}` : say(a, c),
+    up = x.t ? x.t.side !== 'sell' : a.metric === 'move' ? !(x.v < 0) : a.op !== 'below';
+  const pic = m
+    ? await picture(m, {
+        hours: x.t || (a.metric === 'move' && a.win !== 'ch24') ? 2 : 24,
+        level: a.metric === 'price' ? a.value : x.t ? x.t.p : null,
+        up,
+      })
+    : null;
+  send(c.id, `<b>${esc(head)}</b>\n${esc(a.said || '')}`, { pic, keys: [[again(a), ...(m ? page(m.base) : [])]] });
+}
+
+// ---------- what a person writes in the chat ----------
+const HELP =
+  'Send an asset for its price: <b>SOL</b>\nAdd a level for an alert: <b>SOL 65</b>, <b>NVDA +3%</b>\n/alerts shows yours, /stop ends them.';
+const GROUP =
+    'For everybody here:\n<b>/p SOL</b> gives its price\n<b>/alert SOL 65</b> sets an alert\n/alerts shows them, /stop ends them.',
+  ADMINS = 'Only an admin of this group can do that.';
+/** the three largest assets and the largest stock, to press for who has just arrived */
+const first = () => {
+  const l = assetStats()
+      .filter((x) => x.oi > 0)
+      .sort((a, b) => b.oi - a.oi),
+    s = l.find((x) => classify(x.base).group === 'Stocks'),
+    top = l.filter((x) => x !== s).slice(0, 3);
+  return [...top, ...(s ? [s] : [])].map((x) => ({ text: x.base, callback_data: `c:${x.base}` }));
+};
+const NONE = (id) => `No alert set.\nSend one: <b>${+id < 0 ? '/alert ' : ''}SOL 65</b>`; // a group's number is below zero
+const list = (c) => {
+  const on = c.list.filter((a) => a.active);
+  return on.length
+    ? {
+        text: `<b>${on.length === 1 ? '1 alert' : `${on.length} alerts`}</b>\n${on.map((a) => `${esc(say(a, c))}${far(a)}`).join('\n')}`,
+        keys: on.slice(0, 20).map((a) => [{ text: `Remove ${say(a, c)}`.slice(0, 60), callback_data: `r:${a.id}` }]),
+      }
+    : { text: NONE(c.id), keys: [] };
+};
+const far = (a) => {
+  const v = valueOf(rowOf(a.k), a);
+  return (a.metric === 'price' || a.metric === 'oi') && v > 0
+    ? ` · ${(Math.abs(a.value / v - 1) * 100).toFixed(2)}% away`
+    : '';
+};
+/** a price alert on the leading market of an asset */
+function setPrice(c, base, value) {
+  const m = leader(base),
+    r = m && rowOf(m.k);
+  if (!(r?.mid > 0) || !(value > 0)) return null;
+  value = +value.toFixed(pxDecimals(value));
+  const a = {
+      id: newId(),
+      k: m.k,
+      metric: 'price',
+      op: value >= r.mid ? 'above' : 'below',
+      value,
+      repeat: false,
+      active: true,
+      createdAt: Date.now(),
+    },
+    same = c.list.find((x) => alike(x, a));
+  if (same) Object.assign(same, { active: true, firedAt: undefined });
+  else {
+    if (c.list.length >= MAX_ALERTS) return null;
+    c.list.unshift(a);
+  }
+  c.last[(same || a).id] = [r.mid, Date.now()];
+  c.on = true;
+  changed(c);
+  return same || a; // set from the chat: it answers in the chat, also when the page had switched it off
+}
+async function card(chat, base) {
+  const m = leader(base),
+    s = assetStats().find((x) => x.base === base),
+    r = m && rowOf(m.k);
+  if (!r || !s) return send(chat, `No live price for ${esc(base)} right now.`);
+  const name = nameOf(base),
+    c = S.chats[chat],
+    u = c?.unit || 'h',
+    key = (d) => ({ text: `🔔 ${d > 0 ? '+' : '−'}${Math.abs(d)}%`, callback_data: `p:${base}:${d}` });
+  const text = `<b>${esc(base)}</b>${name && name !== base ? ` ${esc(name)}` : ''}\n<b>${px(r.mid)}</b>  ${pct(s.ch24)} in 24h\nOpen interest ${usd(s.oi)}${s.fund != null ? ` · funding ${rateIn(s.fund, u)}${FUNIT_LABEL[u]}` : ''}`;
+  return send(chat, text, {
+    pic: await picture(m, { up: !(s.ch24 < 0) }),
+    keys: [[key(-5), key(-2), key(2), key(5)], ...(link() ? [page(base)] : [])],
+  });
+}
+/** what was written, without the bot's name nor the word that only says what follows: "/p@prism_bot SOL" is SOL */
+const me = () => String(S.bot?.username).toLowerCase(),
+  plain = (t) =>
+    t
+      .trim()
+      .slice(0, 120)
+      .replace(/^(\/\w+)@\w+/, '$1')
+      .replace(new RegExp(`^@${me()}\\b\\s*`, 'i'), '')
+      .replace(/^\/(p|price|alert)\s+(?=\S)/i, '');
+/** in a group, is this said to the bot: a command of its own, its name, or an answer to one of its messages */
+const toMe = (m) => {
+  const t = m.text.trim(),
+    to = /^\/\w+@(\w+)/.exec(t)?.[1];
+  return to
+    ? to.toLowerCase() === me()
+    : /^\/(p|price|alert|alerts|stop|help|start)\b/i.test(t) ||
+        t.toLowerCase().startsWith(`@${me()}`) ||
+        m.reply_to_message?.from?.id === S.bot?.id;
+};
+/** may this person change the alerts of this chat: their own always, a group's when they run it */
+const admins = new Map();
+async function may(chat, from, as) {
+  if (chat.type === 'private' || chat.all_members_are_administrators || as?.id === chat.id) return true; // the last: an admin who writes in the name of the group
+  const k = `${chat.id}:${from?.id}`,
+    had = admins.get(k);
+  if (had && Date.now() - had.t < 300_000) return had.yes;
+  const r = await call('getChatMember', { chat_id: chat.id, user_id: from?.id }).catch(() => null),
+    yes = ['creator', 'administrator'].includes(r?.status);
+  if (r) admins.set(k, { yes, t: Date.now() });
+  if (admins.size > 5000) admins.delete(admins.keys().next().value);
+  return yes;
+}
+async function heard(m) {
+  const chat = m.chat.id,
+    group = m.chat.type !== 'private',
+    from = group ? { first_name: m.chat.title } : m.from,
+    t = plain(m.text),
+    start = /^\/start\s+(\w{6,40})$/.exec(t),
+    no = () => send(chat, ADMINS);
+  if (start) {
+    if (!(await may(m.chat, m.from, m.sender_chat))) return no();
+    const x = codes.get(start[1]);
+    if (!x || x.chat || Date.now() > x.until) return send(chat, OLD);
+    x.chat = chat; // the first chat it opens, and no other
+    return send(
+      chat,
+      `<b>Connect ${group ? 'this group' : 'this chat'} to Prism?</b>\nThe browser this link was made in will see the alerts set here and add its own. Say yes only if you have just asked for it.`,
+      {
+        keys: [
+          [
+            { text: 'Yes, connect', callback_data: `j:${start[1]}` },
+            { text: 'No', callback_data: `n:${start[1]}` },
+          ],
+        ],
+      },
+    );
+  }
+  if (/^\/(start|help|p|price|alert)$/i.test(t) && group) return send(chat, GROUP, { keys: [first()] });
+  if (/^\/(start|help|p|price|alert)\b/i.test(t))
+    return send(
+      chat,
+      `${HELP}${chatHas(chat) ? '' : '\n\nTo bring the alerts of your browser here: open Prism, the bell, then Telegram.'}`,
+      { keys: [first(), ...(link() ? [[{ text: 'Open Prism', url: link() }]] : [])] },
+    );
+  if (/^\/stop\b/.test(t)) {
+    if (!(await may(m.chat, m.from, m.sender_chat))) return no();
+    leave(chat);
+    return send(chat, 'Done. Nothing more is sent here. /start to come back.');
+  }
+  if (/^\/alerts\b/.test(t)) {
+    const c = S.chats[chat],
+      l = c ? list(c) : { text: NONE(chat) };
+    return send(chat, l.text, { keys: l.keys });
+  }
+  const whole = assetOf(t);
+  if (whole) return card(chat, whole);
+  const two = /^(.+?)\s+([+\-−–]?\s?[$]?[\d.,]+\s?[kmb]?\s?%?)$/i.exec(t),
+    base =
+      two &&
+      assetOf(two[1].replace(/\s*\b(goes|hits?|reaches|above|below|over|under|at|to)\b\s*$|\s*[@<>=]+\s*$/gi, ''));
+  if (!base)
+    return group && !/^[/@]/.test(m.text.trim())
+      ? null
+      : send(chat, `No market called “${esc(t.split(/\s+/)[0].slice(0, 24))}” here.\n\n${group ? GROUP : HELP}`); // in a group, an answer to the bot may be a remark
+  if (!(await may(m.chat, m.from, m.sender_chat))) return no();
+  const r = rowOf(leader(base)?.k);
+  let lv = two[2].replace(/\s/g, '');
+  if (/^[+\-−–][\d.,]+$/.test(lv)) lv += '%';
+  const v = parseLevel(lv, r?.mid); // "+3" is three percent
+  const c = chatOf(chat, from),
+    a = c && setPrice(c, base, v);
+  if (!a) return send(chat, c ? 'That level cannot be set.' : FULL);
+  return send(chat, `Alert set · <b>${esc(say(a, c))}</b>\nNow ${px(r.mid)}${far(a)}`, {
+    keys: [[{ text: 'Remove', callback_data: `r:${a.id}` }]],
+  });
+}
+const OLD = 'This link has expired. Ask Prism for a new one: the bell, then Telegram.',
+  FULL = 'This Prism has no room for one more chat.';
+/** the answer to "Connect this chat?" */
+function agreed(q, code, yes) {
+  const chat = q.message.chat.id,
+    x = codes.get(code),
+    good = x && x.chat === chat && Date.now() < x.until,
+    write = (text) =>
+      post(chat, 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text, parse_mode: 'HTML' });
+  if (!good) {
+    tap(q, 'This link has expired');
+    return write(OLD);
+  }
+  codes.delete(code);
+  if (!yes) {
+    tap(q, 'Not connected');
+    return write('Not connected.');
+  }
+  const c = chatOf(chat, q.message.chat.type === 'private' ? q.from : { first_name: q.message.chat.title });
+  if (!c) {
+    tap(q, '');
+    return write(FULL);
+  }
+  join(c, x.d);
+  c.on = true;
+  saveNow();
+  tap(q, 'Connected');
+  write('<b>Connected.</b> The alerts you set in Prism now arrive here, also when it is closed.');
+  return send(chat, HELP, { keys: [first()] });
+}
+const chatHas = (id) => Object.keys(S.chats[id]?.devices || {}).length > 0;
+/** a button under a message */
+async function pressed(q) {
+  const chat = q.message?.chat?.id,
+    [what, x, y] = String(q.data || '').split(':'),
+    say1 = (text) => tap(q, text);
+  if (chat && what === 'c') {
+    say1('');
+    return card(chat, x);
+  }
+  if (chat && !(await may(q.message.chat, q.from))) return say1(ADMINS);
+  if (chat && (what === 'j' || what === 'n')) return agreed(q, x, what === 'j');
+  const c = chat && chatOf(chat, q.message.chat.type === 'private' ? q.from : { first_name: q.message.chat.title });
+  if (!c) return say1('');
+  const keys = (rows) =>
+      post(chat, 'editMessageReplyMarkup', {
+        chat_id: chat,
+        message_id: q.message.message_id,
+        reply_markup: { inline_keyboard: rows },
+      }),
+    others = (id) =>
+      (q.message.reply_markup?.inline_keyboard || [])
+        .map((r) => r.filter((b) => !b.callback_data?.endsWith(`:${id}`)))
+        .filter((r) => r.length);
+  if (what === 'p') {
+    const r = rowOf(leader(x)?.k),
+      a = r?.mid > 0 && setPrice(c, x, r.mid * (1 + +y / 100));
+    return say1(a ? `Alert set · ${say(a, c)}` : 'No live price right now');
+  }
+  const a = c.list.find((z) => z.id === x);
+  if (what === 'r') {
+    if (a) {
+      c.list = c.list.filter((z) => z !== a);
+      changed(c);
+    }
+    say1(a ? 'Removed' : 'Already gone');
+    return keys(others(x));
+  }
+  if (what === 'a') {
+    if (!a) return say1('This alert was removed');
+    const v = valueOf(rowOf(a.k), a);
+    if (a.metric !== 'liq' && !Number.isFinite(v)) return say1('No live value for this market right now');
+    if (a.op) a.op = a.value >= v ? 'above' : 'below';
+    Object.assign(a, { active: true, firedAt: undefined });
+    if (Number.isFinite(v)) c.last[a.id] = [v, Date.now()];
+    c.on = true;
+    changed(c);
+    say1(`Set again · ${say(a, c)}`);
+    return keys([...others(x), [{ text: 'Remove', callback_data: `r:${a.id}` }]]);
+  }
+  return say1('');
+}
+
+// ---------- listening ----------
+// One thing at a time in each chat, many chats at once. Who writes faster than anybody reads is told so once, then has to wait. In a group a bot may write
+// twenty times a minute, so it hears a little less than that there.
+const turns = new Map(),
+  PER_MIN = 30,
+  PER_MIN_GROUP = 18,
+  SLOW = 'That is a lot at once. Wait a minute.';
+function turn(chat, f, over) {
+  const t = Date.now(),
+    x = turns.get(chat) || { last: Promise.resolve(), at: [], told: 0 };
+  turns.set(chat, x);
+  x.at = x.at.filter((v) => t - v < 60_000);
+  if (x.at.length >= (+chat < 0 ? PER_MIN_GROUP : PER_MIN)) {
+    if (t - x.told > 60_000) {
+      x.told = t;
+      over();
+    }
+    return;
+  }
+  x.at.push(t);
+  x.last = x.last.then(f).catch((e) => console.warn('[telegram] a message was not understood:', e.message));
+}
+setInterval(() => {
+  const t = Date.now();
+  for (const [k, x] of turns) if (t - (x.at.at(-1) || 0) > 60_000) turns.delete(k);
+}, 60_000).unref();
+/** what a button says when it is pressed: at once, beside the messages */
+const tap = (q, text) => call('answerCallbackQuery', { callback_query_id: q.id, text }).catch(() => {});
+function take(u) {
+  const q = u.callback_query,
+    m = u.message,
+    w = u.my_chat_member,
+    at = (q?.message || m || w)?.chat,
+    group = /group$/.test(at?.type);
+  if (!at || (!group && at.type !== 'private')) return;
+  if (q)
+    return turn(
+      at.id,
+      () => pressed(q),
+      () => tap(q, SLOW),
+    );
+  if (w) {
+    const now = w.new_chat_member?.status;
+    if (now === 'kicked' || now === 'left') leave(at.id);
+    else if (group && ['left', 'kicked'].includes(w.old_chat_member?.status))
+      turn(
+        at.id,
+        () => send(at.id, GROUP, { keys: [first()] }),
+        () => {},
+      );
+    return;
+  } // blocked, sent away, or invited
+  if (m.migrate_to_chat_id) {
+    const c = S.chats[at.id];
+    if (c) {
+      delete S.chats[at.id];
+      c.id = m.migrate_to_chat_id;
+      S.chats[c.id] = c;
+      for (const d of Object.keys(c.devices)) homes.set(d, c.id);
+      save();
+    }
+    return;
+  } // a group that grew has another number
+  if (m.text && (!group || toMe(m)))
+    turn(
+      at.id,
+      () => heard(m),
+      () => send(at.id, SLOW),
+    );
+}
+async function listen() {
+  hearing?.abort();
+  const mine = (hearing = new AbortController()),
+    token = S.token;
+  let pause = 1000;
+  while (hearing === mine && S.token === token) {
+    try {
+      const l = await call(
+        'getUpdates',
+        // after a trouble it does not wait for somebody to write: the page is told at once that all is well again
+        {
+          offset: S.offset,
+          timeout: trouble ? 0 : 50,
+          allowed_updates: ['message', 'callback_query', 'my_chat_member'],
+        },
+        { ms: 65_000, signal: mine.signal },
+      );
+      trouble = null;
+      pause = 1000;
+      if (downT) {
+        downT = 0;
+        fails = 0;
+        go();
+      }
+      if (!l.length && S.offset) {
+        S.offset = 0;
+        save();
+      } // what was heard is confirmed: after a quiet week Telegram numbers its updates anew, perhaps lower
+      for (const u of l) {
+        S.offset = u.update_id + 1;
+        take(u);
+      }
+      if (l.length) save();
+    } catch (e) {
+      if (hearing !== mine) return;
+      if (e.code === 401 || e.code === 404) {
+        refused = true;
+        trouble = 'Telegram no longer accepts the token of this bot.';
+        console.warn('[telegram] the token is refused');
+        return;
+      }
+      const said = e.code === 409 ? 'Another program is using this bot.' : 'Telegram does not answer.';
+      if (trouble !== said) console.warn('[telegram]', said);
+      trouble = said;
+      await wait(pause);
+      pause = Math.min(20_000, pause * 2);
+    }
+  }
+}
+/** what the bot shows of itself, where its owner has written nothing */
+async function dress() {
+  const say = (l, scope) =>
+    call('setMyCommands', {
+      commands: l.map(([command, description]) => ({ command, description })),
+      ...(scope ? { scope: { type: scope } } : {}),
+    }).catch(() => {});
+  await say([
+    ['alerts', 'Your alerts'],
+    ['help', 'What you can send here'],
+    ['stop', 'Stop writing here'],
+  ]);
+  await say(
+    [
+      ['p', 'A price: /p SOL'],
+      ['alert', 'An alert: /alert SOL 65'],
+      ['alerts', 'The alerts of this group'],
+      ['stop', 'End them'],
+    ],
+    'all_group_chats',
+  );
+  if (!(await call('getMyShortDescription').catch(() => null))?.short_description)
+    await call('setMyShortDescription', {
+      short_description: 'Prices and alerts for every perp and stock on Solana, live from Prism.',
+    }).catch(() => {});
+  if (!(await call('getMyDescription').catch(() => null))?.description)
+    await call('setMyDescription', {
+      description: 'Send an asset for its price: SOL\nAdd a level for an alert: SOL 65, NVDA +3%',
+    }).catch(() => {});
+  const has = await call('getUserProfilePhotos', { user_id: S.bot.id, limit: 1 }).catch(() => null);
+  if (has?.total_count === 0) {
+    const f = new FormData();
+    f.set('photo', JSON.stringify({ type: 'static', photo: 'attach://face' }));
+    f.set(
+      'face',
+      new Blob([fs.readFileSync(path.join(ROOT, 'public', 'telegram.jpg'))], { type: 'image/jpeg' }),
+      'face.jpg',
+    );
+    await call('setMyProfilePhoto', f).catch((e) => console.warn('[telegram] no picture:', e.message));
+  }
+}
+
+// ---------- what a page asks ----------
+/** what any page may know: the bot's name, and whether this visitor is the one who can give it a token */
+/** the markets somebody waits for a price or a move of */
+export const alertKeys = () =>
+  Object.values(S.chats).flatMap((c) =>
+    c.on ? c.list.filter((a) => a.active && ['price', 'move'].includes(a.metric)).map((a) => a.k) : [],
+  );
+export const botOf = (here) => ({ bot: (!refused && S.bot?.username) || null, here: here || undefined });
+const state = (d, here) => {
+  const c = d && chatBy(d);
+  return {
+    ...botOf(here),
+    ...(here ? { people: Object.keys(S.chats).length } : {}),
+    linked: !!c,
+    ...(c ? { on: c.on, who: c.who, v: c.v } : {}),
+    trouble: (here || c) && trouble ? trouble : undefined,
+  };
+};
+const often = (ip, n, ms) => {
+  const t = Date.now(),
+    l = (asked.get(ip) || []).filter((x) => t - x < ms);
+  l.push(t);
+  asked.set(ip, l);
+  if (asked.size > 5000) asked.delete(asked.keys().next().value);
+  return l.length > n;
+};
+/** body: { act, d, … }, d: the secret a browser made for itself; here: asked on this machine by its owner */
+export async function telegram({ act, d, ...b } = {}, { here = false, ip = '' } = {}) {
+  if (d != null && !/^[a-f0-9]{32}$/.test(d)) return { error: 'Not a browser of Prism.' };
+  const c = d && chatBy(d);
+  if (act === 'state') return state(d, here);
+  if (act === 'token') {
+    if (!here) return { error: 'Only on the machine Prism runs on.' };
+    const t = String(b.token || '').trim();
+    if (!/^\d{5,16}:[\w-]{30,60}$/.test(t)) return { error: 'That is not a bot token. It looks like 123456789:AAE…' };
+    let me;
+    try {
+      me = await call('getMe', {}, { token: t });
+    } catch (e) {
+      return {
+        error:
+          e.code === 401 || e.code === 404
+            ? 'Telegram does not know this token.'
+            : 'Telegram did not answer. Try again.',
+      };
+    }
+    if (S.bot?.id !== me.id) {
+      Object.assign(S, { chats: {}, offset: 0 });
+      homes.clear();
+    }
+    Object.assign(S, { token: t, bot: { id: me.id, username: me.username, name: me.first_name } });
+    trouble = null;
+    refused = false;
+    saveNow();
+    console.log(`[telegram] @${me.username} is connected`);
+    listen();
+    dress().catch(() => {});
+    return state(d, here);
+  }
+  if (act === 'link') {
+    if (!S.bot || !d) return { error: 'No bot here yet.' };
+    if (often(ip, 30, 3600_000)) return { error: 'Too many tries. Wait a little.' };
+    const t = Date.now();
+    for (const [k, x] of codes) if (t > x.until || x.d === d) codes.delete(k);
+    const code = crypto.randomBytes(8).toString('hex');
+    codes.set(code, { d, until: t + CODE_MS });
+    return { url: `https://t.me/${S.bot.username}?start=${code}`, until: t + CODE_MS };
+  }
+  if (!c) return { linked: false };
+  if (act === 'sync') {
+    if (['h', '8h', 'yr'].includes(b.unit)) c.unit = b.unit;
+    const ops = Array.isArray(b.ops) ? b.ops.slice(0, 300) : [],
+      v0 = c.v,
+      refused = [];
+    let moved = false,
+      twice = false;
+    for (const o of ops) {
+      if (typeof o?.rm === 'string') {
+        const n = c.list.length;
+        c.list = c.list.filter((a) => a.id !== o.rm);
+        moved ||= c.list.length !== n;
+        continue;
+      }
+      const a = clean(o?.set);
+      if (!a) {
+        refused.push(String(o?.set?.id).slice(0, 40));
+        continue;
+      }
+      const i = c.list.findIndex((x) => x.id === a.id),
+        was = c.list[i];
+      if (!was) {
+        if (a.active && c.list.some((x) => x.active && alike(x, a))) {
+          twice = true;
+          continue;
+        }
+        if (c.list.length >= MAX_ALERTS) {
+          refused.push(a.id);
+          continue;
+        }
+        c.list.unshift(a);
+      } else c.list[i] = a;
+      moved = true;
+      // it rang in the page before it was seen here (ages by the page's own clock): the message still leaves, once, in the words of this server
+      if (
+        (a.fires || 0) > (was?.fires || 0) &&
+        b.now - a.firedAt < 60_000 &&
+        c.on &&
+        !often(`${c.id} rang`, 10, 60_000)
+      ) {
+        const r = rowOf(a.k),
+          v = r ? valueOf(r, a) : null;
+        tell(c, { ...a, said: Number.isFinite(v) ? told(a, r, { v }, c.unit) : '' }, r, { v });
+      }
+    }
+    if (moved) changed(c);
+    c.devices[d] = Date.now();
+    return {
+      ...state(d, here),
+      ...(refused.length ? { refused } : {}),
+      ...(moved || twice || b.v !== v0 ? { list: c.list } : {}),
+    };
+  }
+  if (act === 'switch') {
+    c.on = !!b.on;
+    save();
+    return state(d, here);
+  }
+  if (act === 'test') {
+    if (often(`${d}t`, 10, 600_000)) return { error: 'Wait a little.' };
+    const m = find(c.list.find((a) => a.active && a.metric !== 'liq')?.k) || leader('SOL');
+    await send(c.id, '<b>Test</b>\nThis is how an alert arrives.', {
+      pic: m ? await picture(m, { up: !(m.ch24 < 0) }) : null,
+    });
+    return { ok: true };
+  }
+  if (act === 'leave') {
+    part(d);
+    save();
+    return { linked: false };
+  }
+  return { error: 'Unknown.' };
+}
+/** candles: the server's reader of candles; address: where Prism is on the web, when it is */
+export function startTelegram({ candles, address }) {
+  getCandles = candles;
+  link = address;
+  load();
+  setInterval(round, 1000).unref();
+  onTrade(trade);
+  if (S.token)
+    (async function begin(pause = 2000) {
+      try {
+        const me = await call('getMe');
+        trouble = null;
+        S.bot = { id: me.id, username: me.username, name: me.first_name };
+        save();
+        console.log(`[telegram] @${me.username} is connected`);
+        listen();
+      } catch (e) {
+        if (e.code === 401 || e.code === 404) {
+          refused = true;
+          trouble = 'Telegram no longer accepts the token of this bot.';
+          return console.warn('[telegram] the token is refused');
+        }
+        trouble = 'Telegram does not answer.';
+        setTimeout(begin, pause, Math.min(30_000, pause * 2)).unref();
+      }
+    })();
+}

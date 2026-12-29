@@ -1,0 +1,38 @@
+#!/bin/sh
+# prism: open Prism on this Mac, starting it if needed.
+#   prism            open http://localhost:3800 (starts the server first if it is down)
+#   prism SOL        open a coin page (any ticker)
+#   prism link       print the public link and copy it
+#   prism status     is it running, and where
+#   prism deploy     check the page files and put them live. From the first time on, :3800 serves the copy put live and :3801 the files being changed
+#   prism restart    restart the server (the public link stays the same)
+#   prism restart-all  restart the server and the public tunnel (new public link)
+#   prism stop       stop both (they start again at the next login)
+DIR="$(cd "$(dirname "$(readlink "$0" || echo "$0")")/../.." && pwd)"   # the checkout this file sits in, also through the ~/.local/bin/prism link
+URL="http://localhost:3800" UIDN=$(id -u)
+up() { curl -s -m 3 -o /dev/null "$URL/"; }
+ensure() {
+  up && return 0
+  echo "starting Prism…"
+  launchctl list | grep -q com.prism.server || launchctl load ~/Library/LaunchAgents/com.prism.server.plist 2>/dev/null
+  launchctl kickstart gui/$UIDN/com.prism.server 2>/dev/null
+  launchctl list | grep -q com.prism.tunnel || launchctl load ~/Library/LaunchAgents/com.prism.tunnel.plist 2>/dev/null
+  i=0; until up; do i=$((i+1)); [ $i -gt 40 ] && { echo "Prism did not start: see /tmp/prism-server.log"; exit 1; }; sleep 1; done
+  echo "Prism is up (charts fill in within 2-3 minutes after a start)."
+}
+case "$1" in
+  "" ) ensure && open "$URL" ;;
+  link ) U=$(cat "$DIR/.cache/public_url" 2>/dev/null); if [ -n "$U" ] && curl -s -m 15 -o /dev/null -w '%{http_code}' "$U/" | grep -q 200; then echo "$U"; printf %s "$U" | pbcopy; echo "(copied)"; else echo "public link not ready yet: try again in a minute"; fi ;;
+  status ) if up; then echo "local:  $URL  (running)"; else echo "local:  not running  (run: prism)"; fi; U=$(cat "$DIR/.cache/public_url" 2>/dev/null); [ -n "$U" ] && echo "public: $U  ($(curl -s -m 15 -o /dev/null -w '%{http_code}' "$U/" | sed 's/200/up/'))" ;;
+  deploy )
+    # the live site (:3800 and the public link) serves a released copy of public/; this checks every script, then swaps it in
+    cd "$DIR" || exit 1
+    for f in public/*.js public/*.mjs; do [ -f "$f" ] || continue; node --check "$f" || { echo "not deployed: $f has an error"; exit 1; }; done
+    rm -rf .release/next && mkdir -p .release && cp -R public .release/next || exit 1
+    rm -rf .release/old; [ -d .release/public ] && mv .release/public .release/old; mv .release/next .release/public && echo "deployed: the live site now serves these files (test copy stays on http://localhost:3801)" ;;
+  restart ) launchctl kickstart -k gui/$UIDN/com.prism.server; sleep 2; ensure ;;   # the tunnel keeps running, so the public link stays the same
+  restart-all ) launchctl kickstart -k gui/$UIDN/com.prism.server; launchctl kickstart -k gui/$UIDN/com.prism.tunnel; sleep 2; ensure ;;
+  stop ) launchctl unload ~/Library/LaunchAgents/com.prism.server.plist ~/Library/LaunchAgents/com.prism.tunnel.plist 2>/dev/null; echo "stopped (prism starts it again)" ;;
+  -h|--help|help ) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+  * ) ensure && open "$URL/coin/$(echo "$1" | tr '[:lower:]' '[:upper:]')" ;;
+esac

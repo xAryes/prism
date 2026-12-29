@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.prism.tunnel</string>
+  <key>ProgramArguments</key><array><string>/bin/sh</string><string>__DIR__/ops/mac/tunnel.sh</string></array>
+  <key>WorkingDirectory</key><string>__DIR__</string>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>__PATH__</string></dict>
+  <key>RunAtLoad</key><true/><key>KeepAlive</key><true/>
+  <!-- as an application: without it macOS holds the service back, and a video being rendered on the same Mac made it stand still -->
+  <key>ProcessType</key><string>Interactive</string>
+  <key>StandardOutPath</key><string>/tmp/prism-tunnel.out</string><key>StandardErrorPath</key><string>/tmp/prism-tunnel.out</string>
+</dict></plist>
