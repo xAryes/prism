@@ -34,22 +34,41 @@ export const kinds = (R, brief) =>
   }).filter((g) => g.rows.length);
 /** Where everything stands in W × H: the two stocks that moved most on each side, then those with the most money open, as many as have room for a logo, a name and a figure.
  * One scale and no bar cut: twice as long is twice the move. A kind is at least as wide as its name, a kind without one is a plain list. step: the room a stock takes, u: how much larger than on the page,
- * unit: the px a move of 100% takes, when other rows share the scale */
-export function seatStocks(all, W, H, { u = 1, step = 54, most = 66, gap = 0.5, cell = CELL, unit = null } = {}) {
+ * unit: the px a move of 100% takes, when other rows share the scale. ink(name): its width; with it, no name touches the next one on its side of the line */
+export function seatStocks(
+  all,
+  W,
+  H,
+  { u = 1, step = 54, most = 66, gap = 0.5, cell = CELL, unit = null, ink = null } = {},
+) {
   const named = all.some((g) => g.name),
+    inOrder = (g) => [...g.rows].sort((a, b) => b.v - a.v),
+    apart = (l) =>
+      !ink
+        ? 0
+        : Math.max(
+            0,
+            ...l.flatMap((g) =>
+              inOrder(g).map((r, i, a) =>
+                i && a[i - 1].v < 0 === r.v < 0 ? (ink(a[i - 1].base) + ink(r.base)) / 2 + 5 * u : 0,
+              ),
+            ),
+          ),
     wide = (g, sw) => Math.max(g.rows.length * sw, named ? Math.max(g.name.length * 6.9, 46) * u + 5 : 0),
     total = (l, sw) => l.reduce((s, g) => s + wide(g, sw), gap * sw * (l.length - 1)),
     rows = all.flatMap((g) => g.rows),
     big = rows.filter((r) => r.oi >= 1e6).sort((a, b) => b.v - a.v),
     rank = [...new Set([...big.slice(0, 2), ...big.slice(-2), ...rows.sort((a, b) => b.oi - a.oi)])];
   let G = all,
-    n = rank.length;
-  while (n > 4 && total(G, step * u) > W) {
+    n = rank.length,
+    sw = step * u;
+  while (true) {
+    const fits = total(G, step * u) <= W;
+    if (fits) for (sw = step * u; sw < most * u && total(G, sw + 1) <= W;) sw += 1;
+    if (n <= 4 || (fits && apart(G) <= sw)) break;
     const keep = new Set(rank.slice(0, --n));
     G = all.map((g) => ({ ...g, rows: g.rows.filter((r) => keep.has(r)) })).filter((g) => g.rows.length);
   }
-  let sw = step * u;
-  while (sw < most * u && total(G, sw + 1) <= W) sw += 1;
   const shown = G.flatMap((g) => g.rows),
     up = Math.max(0, ...shown.map((r) => r.v)),
     dn = Math.max(0, ...shown.map((r) => -r.v)),
@@ -77,18 +96,23 @@ export function seatStocks(all, W, H, { u = 1, step = 54, most = 66, gap = 0.5, 
   let x = 0;
   for (const g of G) {
     if (named) heads.push({ name: g.name, x });
-    [...g.rows]
-      .sort((a, b) => b.v - a.v)
-      .forEach((r, i) => {
-        const len = r.v * t;
-        bars.push({ r, x: x + (i + 0.5) * sw, len, down: r.v < 0, says: two(r.v, sw < 50 * u), y: y0 - len });
-      });
+    inOrder(g).forEach((r, i) => {
+      const len = r.v * t;
+      bars.push({ r, x: x + (i + 0.5) * sw, len, down: r.v < 0, says: two(r.v, sw < 50 * u), y: y0 - len });
+    });
     x += wide(g, sw) + gap * sw;
   }
   return { bars, heads, y0, sw, logo, w: Math.round((sw * 0.62) / cell), W: x - gap * sw, unit: t, of: rows.length };
 }
 /** a figure written as zero belongs to neither side: it has no colour */
 export const nought = (says) => !/[1-9]/.test(says);
+/** the width of a name by its bar, as pages.css writes it */
+let pen;
+export const inkOf = (t) => {
+  pen ||= document.createElement('canvas').getContext('2d');
+  pen.font = "500 11px 'Instrument Sans', sans-serif";
+  return pen.measureText(t).width - t.length * 0.11;
+};
 /** what each bar says on a page: its logo and its name on the other side of the line, its figure at its end. mark(base): the logo */
 export const barMarks = ({ bars, y0, logo }, H, mark) =>
   bars
@@ -225,8 +249,8 @@ export function createStocks(o) {
     // a phone has no room for the kinds: one list, from the best to the worst. Without its kind, a name before its IPO would pass for a share: it is left to the table
     const small = W < 700,
       L = small
-        ? seatStocks([{ name: '', rows: R.filter((r) => r.listed) }], W, H, { step: 44 })
-        : seatStocks(kinds(R, W < 1240), W, H);
+        ? seatStocks([{ name: '', rows: R.filter((r) => r.listed) }], W, H, { step: 44, ink: inkOf })
+        : seatStocks(kinds(R, W < 1240), W, H, { ink: inkOf });
     st.bars = L.bars;
     st.w = L.w;
     st.sw = L.sw;

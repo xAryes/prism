@@ -4,7 +4,7 @@ import { esc } from './format.js';
 import { ic } from './icons.js';
 import { load, MORE, turned, wordOf } from './insight.js';
 import { cells, rgb, shades, still } from './light.js';
-import { barMarks, lightBars } from './stocks.js';
+import { barMarks, inkOf, lightBars } from './stocks.js';
 import { lightHour } from './tape.js';
 
 const CELL = 3,
@@ -119,13 +119,6 @@ export function scaleHours(F, usual) {
 /** bars from the line, F as lightHour of the Tape reads it */
 export const sided = (F) => F.map((f) => ({ covered: f.v != null, b: f.v > 0 ? f.v : 0, s: f.v < 0 ? -f.v : 0 }));
 
-/** the width of a name under its bar, as pages.css writes it */
-let pen;
-const inkOf = (t) => {
-  pen ||= document.createElement('canvas').getContext('2d');
-  pen.font = "500 11px 'Instrument Sans', sans-serif";
-  return pen.measureText(t).width - t.length * 0.11;
-};
 const stamp = (s) => new Date(s * 1000).toUTCString(),
   day = (s) => stamp(s).slice(5, 11),
   hour = (s) => stamp(s).slice(17, 22);

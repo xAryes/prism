@@ -383,7 +383,11 @@ export function stocksCard(rows, tall, { logo, up, dn }) {
     C = lightOn(g, W, H, cell),
     inks = { up: shades(rgb(up)), dn: shades(rgb(dn)) };
   const lh = (H - 20) / L.length,
-    seat = (o) => L.map((l) => seatStocks(l, W - 2 * P, lh - 16, { u, step: 50, cell, ...o })),
+    ink = (t) => {
+      g.font = SANS(11 * u, 500);
+      return g.measureText(t).width;
+    },
+    seat = (o) => L.map((l) => seatStocks(l, W - 2 * P, lh - 16, { u, step: 50, cell, ink, ...o })),
     F = seat(),
     S = tall ? seat({ unit: Math.min(...F.map((s) => s.unit)), most: Math.min(...F.map((s) => s.sw)) / u }) : F,
     at = (i) => Math.round((14 + i * lh) / cell) * cell,
