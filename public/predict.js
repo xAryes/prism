@@ -1070,14 +1070,15 @@ export function createPredictions(el, o) {
       a = R[0];
     R.splice(1, 99, ...R.slice(1).sort((x, y) => (y.t.day === a.t.day) - (x.t.day === a.t.day)));
     const far = (x) => [pct(x.v.lo / x.p - 1, 1), pct(x.v.hi / x.p - 1, 1)],
+      at = (x) => [about(x.v.lo, x.t.s?.ribs), about(x.v.hi, x.t.s?.ribs)],
       out = [];
     for (const x of R.slice(1, 3))
       out.push(
         figure(
           `${esc(x.c.base)} touches by ${x.t.day}`,
-          `${about(x.v.lo)}<small>or</small> ${about(x.v.hi)}`,
+          at(x).join('<small>or</small> '),
           `50% each, ${far(x)[0]} or ${far(x)[1]}`,
-          `One chance in two that ${esc(x.c.base)} touches ${about(x.v.lo)} by ${x.t.day},\none in two that it touches ${about(x.v.hi)}.\nThey are ${far(x)[0]} and ${far(x)[1]} from its price now`,
+          `One chance in two that ${esc(x.c.base)} touches ${at(x)[0]} by ${x.t.day},\none in two that it touches ${at(x)[1]}.\nThey are ${far(x)[0]} and ${far(x)[1]} from its price now`,
           '',
           `data-card="${esc(x.c.key)}" data-slug="${esc(x.t.e.slug)}"`,
         ),
@@ -1139,7 +1140,7 @@ export function createPredictions(el, o) {
       );
     // each level has its own even odds: the two together are no range
     st.title = a
-      ? `One chance in two that ${a.c.base} touches ${about(a.v.hi)} by ${a.t.day}, the same for ${about(a.v.lo)}`
+      ? `One chance in two that ${a.c.base} touches ${at(a)[1]} by ${a.t.day}, the same for ${at(a)[0]}`
       : '';
     put(
       o.band,

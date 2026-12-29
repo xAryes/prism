@@ -91,8 +91,11 @@ const READ = new Map(),
     return r;
   };
 const big = (v) => (v >= 1e4 ? `${+(v / 1e3).toFixed(2)}K` : v.toLocaleString('en-US', { maximumFractionDigits: 6 }));
-/** a price said in three figures: "47.6K" */
-export const about = (v) => big(+v.toPrecision(3));
+/** a price said in three figures, "47.6K": in four when three would give it the name of a strike of the same question that has other odds (ribs) */
+export const about = (v, ribs = []) => {
+  const t = big(+v.toPrecision(3));
+  return ribs.some((r) => r.at && big(r.at) === t && Math.round(r.odds * 100) !== 50) ? big(+v.toPrecision(4)) : t;
+};
 const brief = (q) =>
   String(q)
     .replace(/^[↑↓]\s*/, '')
@@ -348,7 +351,7 @@ export function gist(e, s, price) {
   const pc = (v) => `${Math.round(v * 100)}%`;
   if (s.kind === 'touch') {
     const v = s.gap == null ? null : evenOdds(e, price);
-    return v ? `50% to touch ${about(v.lo)}, 50% to touch ${about(v.hi)}` : '';
+    return v ? `50% to touch ${about(v.lo, s.ribs)}, 50% to touch ${about(v.hi, s.ribs)}` : '';
   }
   if (s.kind === 'end' || s.one) {
     const b = likeliest(e, s);

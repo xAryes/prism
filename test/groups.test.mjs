@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readMap } from '../public/map.js';
-import { evenOdds } from '../public/odds.js';
+import { about, evenOdds } from '../public/odds.js';
 
 const assets = (l) => l.map(([base, ch24, v], i) => ({ base, ch24, v, k: `x:${base}`, mid: i + 1 }));
 
@@ -50,6 +50,17 @@ test('one chance in two is read between the two strikes around it', () => {
       const { lo } = evenOdds(touch({ 45000: far, 47500: near, 50000: 0.47 }), price);
       assert.ok(lo >= 45000 && lo <= 47500, `${near.toFixed(2)} and ${far.toFixed(2)}: ${lo}`);
     }
+});
+test('a price read between two strikes is never given the name of one that has other odds', () => {
+  const ribs = [
+    { at: 1500, odds: 0.53 },
+    { at: 1400, odds: 0.21 },
+  ];
+  assert.equal(about(1502.6), '1,500');
+  assert.equal(about(1502.6, ribs), '1,503');
+  assert.equal(about(1452, ribs), '1,450');
+  assert.equal(about(47_620, [{ at: 47_500, odds: 0.6 }]), '47.6K');
+  assert.equal(about(1500.2, [{ at: 1500, odds: 0.501 }]), '1,500');
 });
 test('with every strike likelier than one half, the last one tells', () => {
   const v = evenOdds(touch({ 47500: 0.8, 50000: 0.6 }), price);
