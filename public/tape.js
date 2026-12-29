@@ -128,7 +128,7 @@ export function createTape(o) {
           'Large orders',
           sum ? usd(sum) : '--',
           sum ? `${sides(t.b, t.s)}${Math.round(p * 100)}% buys` : '',
-          'Orders of $10K or more, whole: one that fills in twenty trades counts once',
+          'Orders of $10K or more. The trades of one instant are added up: one order often fills in twenty',
         ) +
         figure(
           'Net',

@@ -54,7 +54,7 @@ function meaning(s, c, name) {
     case 'whales':
       return `Every order of $10K or more, on all the DEXs, over the last hour. They lean ${s.value > 0 ? 'to the buy side' : 'to the sell side'} further than chance alone would give.`;
     case 'big':
-      return 'One order, filled at once. Large for what this asset trades in a day.';
+      return 'Filled in one instant. Large for what this asset trades in a day.';
     case 'busy':
       return `Volume says that something happens, not which way it goes.${u?.volP != null ? ` It traded more than on ${u.volP > 0.99 ? 'any' : Math.round(u.volP * u.n)} of its last ${u.n} days.` : ''}`;
     case 'oi':

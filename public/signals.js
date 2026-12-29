@@ -401,7 +401,7 @@ export function findSignals(d, { usd, px, pct, rate, per = () => 'an hour' }) {
       'big',
       c,
       0.25 + 0.6 * cap(Math.log10(t.usd / Math.max(1e5, c.vol24 * 2e-5))),
-      `${usd(t.usd)} of ${t.base} ${t.side === 'buy' ? 'bought' : 'sold'} in one order`,
+      `${usd(t.usd)} of ${t.base} ${t.side === 'buy' ? 'bought' : 'sold'} at once`,
       `on ${VN(t.venue)} at ${px(t.p ?? t.px)}, ${mins(now - t.t)} ago`,
       {
         tone: t.side === 'buy' ? 'up' : 'dn',
