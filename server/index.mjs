@@ -874,6 +874,7 @@ onTradeX((t) => {
         sym: t.sym,
         base: t.base,
         liq: t.liq || undefined,
+        a: t.who,
         x: 1,
         lag: t.t ? t.rx - t.t : undefined,
       });
@@ -885,7 +886,7 @@ setInterval(() => {
       c.xt = [];
     }
 }, 150);
-/** Fills of one order, a few milliseconds apart at one price or next to it, as one print. */
+/** Trades a few milliseconds apart, on one side and by one account where the DEX says it, as one print. The account stays here. */
 function merged(l) {
   const out = [];
   for (const t of l) {
@@ -895,6 +896,7 @@ function merged(l) {
       p.venue === t.venue &&
       p.sym === t.sym &&
       p.side === t.side &&
+      p.a === t.a &&
       !p.liq === !t.liq &&
       Math.abs(t.t - p.t) <= 30
     ) {
@@ -905,6 +907,7 @@ function merged(l) {
       p.n = (p.n || 1) + 1;
     } else out.push({ ...t });
   }
+  for (const t of out) delete t.a;
   return out;
 }
 // forced closes go to every page

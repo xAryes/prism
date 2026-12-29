@@ -1,6 +1,6 @@
 // Every trade of the DEXs outside Solana, listened to all the time: what takers buy and sell on each market, minute by minute and hour by hour, the
 // large orders of the Tape, and the positions closed by force where the exchange says it. One market order often fills in many trades at the
-// same instant: they are added up before its size is looked at.
+// same instant: they are added up before its size is looked at (adder).
 import fs from 'node:fs';
 import { xm, atExit, addFlowX, addLiqX } from '../store.mjs';
 import { stream } from '../ws.mjs';
@@ -10,6 +10,33 @@ import { num } from '../util.mjs';
 import { inData } from '../config.mjs';
 
 export const MIN = 10_000;
+/** Trades → orders: what one account takes on one side of a market at one instant, added up, then done(order) once it is over. who: the account, where the DEX says it (Hyperliquid, Lighter):
+ *  a quarter of the large instants of Hyperliquid hold several. Elsewhere the trades of one instant count as one order */
+export function adder(done) {
+  const open = new Map(),
+    end = (k, o) => {
+      open.delete(k);
+      done(o);
+    };
+  return {
+    take(m, t, rx) {
+      const k = `${m.k}|${t.side}|${t.who ?? ''}`;
+      let o = open.get(k);
+      if (o && o.t !== t.t) {
+        end(k, o);
+        o = null;
+      }
+      if (!o) open.set(k, (o = { m, side: t.side, who: t.who, t: t.t, rx, q: 0, usd: 0, n: 0 }));
+      o.q += t.q;
+      o.usd += t.p * t.q;
+      o.n++;
+      if (t.liq) o.liq = true;
+    },
+    flush(t) {
+      for (const [k, o] of open) if (t - o.rx > 250) end(k, o);
+    },
+  };
+}
 const syms = (ms) => ms.map((m) => m.sym),
   chunk = (l, n) => Array.from({ length: Math.ceil(l.length / n) }, (_, i) => l.slice(i * n, i * n + n)),
   grvt = (l) => ({
@@ -55,13 +82,14 @@ const HELLO = {
     },
   },
 };
+/** without the account */
+const plain = ({ a, ...t }) => t;
 const NOBOOK = { snapshot() {}, change() {}, reset() {} };
 /** These say which of their trades close a position by force; Aster has a feed of its own for it. */
 export const TELL_LIQ = ['aster', 'lighter', 'extended', 'gmx'];
 /** out(order) for every order of MIN dollars or more. */
 export function startTape(out) {
   const links = new Map(),
-    open = new Map(),
     last = [],
     from = new Map(),
     told = new Set(),
@@ -89,14 +117,13 @@ export function startTape(out) {
     }
   };
   const keep = (t) => {
-    const id = `${t.venue}|${t.sym}|${t.t}|${t.side}`;
+    const id = `${t.venue}|${t.sym}|${t.t}|${t.side}|${t.a ?? ''}`;
     if (told.has(id)) return false;
     told.add(id);
     if (told.size > 4000) told.delete(told.values().next().value);
     return true;
   };
-  const done = (k, o) => {
-    open.delete(k);
+  const { take: add, flush } = adder((o) => {
     if (o.usd < MIN) return;
     const m = o.m,
       t = {
@@ -110,6 +137,7 @@ export function startTape(out) {
         base: m.base,
         liq: o.liq || undefined,
         n: o.n > 1 ? o.n : undefined,
+        a: o.who, // stays on the server
         x: 1,
         big: 1,
         lag: Math.max(0, o.rx - o.t),
@@ -119,7 +147,7 @@ export function startTape(out) {
     if (last.length > 1000) last.shift();
     count(t);
     out(t);
-  };
+  });
   // the hour survives a restart: written every two minutes and when the server stops
   const FILE = inData('orders.json'),
     said = () =>
@@ -165,22 +193,9 @@ export function startTape(out) {
     const usd = t.p * t.q;
     addFlowX(m, t, usd);
     if (t.liq) addLiqX(m, { t: t.t, p: t.p, q: t.q, usd, side: t.side });
-    const k = `${m.k}|${t.side}`;
-    let o = open.get(k);
-    if (o && o.t !== t.t) {
-      done(k, o);
-      o = null;
-    }
-    if (!o) open.set(k, (o = { m, side: t.side, t: t.t, rx, q: 0, usd: 0, n: 0 }));
-    o.q += t.q;
-    o.usd += usd;
-    o.n++;
-    if (t.liq) o.liq = true;
+    add(m, t, rx);
   }
-  setInterval(() => {
-    const t = Date.now();
-    for (const [k, o] of open) if (t - o.rx > 250) done(k, o);
-  }, 200);
+  setInterval(() => flush(Date.now()), 200);
   function listen(id, i, ms) {
     const h = HELLO[id],
       def = FEEDS[id].at(-1),
@@ -324,7 +339,10 @@ export function startTape(out) {
     return {
       since: start,
       sums: [...by].map(([id, o]) => [...id.split('|'), Math.round(o[0]), Math.round(o[1]), o[2]]),
-      top: top.sort((a, b) => b.usd - a.usd).slice(0, 40),
+      top: top
+        .sort((a, b) => b.usd - a.usd)
+        .slice(0, 40)
+        .map(plain),
     };
   };
   return {
@@ -361,7 +379,7 @@ export function startTape(out) {
     /** the large orders of the last ten minutes, and the sums of the hour */
     recent: async () => {
       const t = Date.now() - 600_000;
-      return { ...sums(), list: last.filter((x) => x.t > t) };
+      return { ...sums(), list: last.filter((x) => x.t > t).map(plain) };
     },
     state: () => ({ listening: [...links.keys()], markets: from.size, recent: last.length }),
   };

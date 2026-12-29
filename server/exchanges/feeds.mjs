@@ -112,7 +112,14 @@ export const FEEDS = {
         } else if (m.channel === 'trades')
           for (const t of m.data) {
             const s = get(t.coin);
-            if (s) s.trade({ t: t.time, p: +t.px, q: +t.sz, side: t.side === 'B' ? 'buy' : 'sell' });
+            if (s)
+              s.trade({
+                t: t.time,
+                p: +t.px,
+                q: +t.sz,
+                side: t.side === 'B' ? 'buy' : 'sell',
+                who: t.users?.[t.side === 'B' ? 0 : 1],
+              });
           }
       },
     },
@@ -163,7 +170,14 @@ export const FEEDS = {
             [m.liquidation_trades, true],
           ])
             for (const t of (l || []).slice().reverse())
-              s.trade({ t: t.timestamp, p: +t.price, q: +t.size, side: t.is_maker_ask ? 'buy' : 'sell', liq });
+              s.trade({
+                t: t.timestamp,
+                p: +t.price,
+                q: +t.size,
+                side: t.is_maker_ask ? 'buy' : 'sell',
+                who: t.is_maker_ask ? t.bid_account_id : t.ask_account_id,
+                liq,
+              });
       },
     },
   ],

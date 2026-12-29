@@ -7,6 +7,7 @@ const ROOT = new URL('../', import.meta.url),
   { EXCHANGES, gmxFee, feeAt } = await import('../server/exchanges/index.mjs'),
   { parse } = await import('../server/exchanges/lists.mjs'),
   { rest } = await import('../server/exchanges/rest.mjs'),
+  { adder } = await import('../server/exchanges/tape.mjs'),
   { FEEDS } = await import('../server/exchanges/feeds.mjs'),
   { hasFunding } = await import('../server/exchanges/history.mjs'),
   { SITE } = await import('../server/referrals.mjs'),
@@ -81,6 +82,29 @@ test('GMX asks less for gold or SPY while their own market is open', () => {
   assert.deepEqual(['GOLD', 'NATGAS', 'SPCX', 'SPY', 'BTC'].map(at(true)), [0.0002, 0.0004, 0.0006, 0.0002, 0.0006]);
   assert.deepEqual(['GOLD', 'NATGAS', 'SPCX', 'SPY', 'BTC'].map(at(false)), [0.0006, 0.0008, 0.0008, 0.0006, 0.0006]);
   assert.equal(gmxFee('GOLD'), 0.0006); // the calendar is not here: the dearer one
+});
+test('Tape: the trades of one instant are one order, unless the DEX says that two accounts took them', () => {
+  const told = [],
+    m = { k: 'x:BTC' },
+    { take, flush } = adder((o) => told.push([o.side, o.usd, o.n])),
+    fill = (t, side, q, who) => take(m, { t, p: 100, q, side, who }, 0);
+  fill(1, 'buy', 1, '0xa');
+  fill(1, 'buy', 2, '0xb'); // the same instant, somebody else
+  fill(1, 'buy', 3, '0xa');
+  fill(1, 'sell', 1, '0xa');
+  fill(2, 'buy', 5, '0xa'); // the next instant ends the one before
+  assert.deepEqual(told, [['buy', 400, 2]]);
+  flush(1000);
+  assert.deepEqual(told.slice(1).sort(), [
+    ['buy', 200, 1],
+    ['buy', 500, 1],
+    ['sell', 100, 1],
+  ]);
+  told.length = 0;
+  fill(3, 'buy', 1); // no account is said
+  fill(3, 'buy', 2);
+  flush(1000);
+  assert.deepEqual(told, [['buy', 300, 2]]);
 });
 test('GMX: funding is the rate of the side that pays, even when a pool holds almost nobody on the other', () => {
   const E30 = 10n ** 30n,

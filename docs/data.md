@@ -48,6 +48,9 @@ so the marks say "est.".
 
 **The Map.** The area of a tile is the asset's part of the open interest, or of what the page is set to. Small assets can be drawn larger: then only the order of sizes is right, and the page says so.
 
+**Orders on the Tape.** One order often fills in many trades at the same instant: they are added up before its size is looked at. Hyperliquid and Lighter say whose trade it is, so two accounts at the same
+instant are two orders there. On the other DEXs they count as one.
+
 **Liquidations that happened.** Told by Aster, Lighter, Extended, GMX, Pacifica, Bullet and Bulk. The total is a floor, because Hyperliquid, the largest, does not say which of its trades are forced.
 
 **A stock perp against its share.** While the share trades, both prices are of the minute the share last traded. Once its market is shut, the perp of now stands against the last price, with its hour.
