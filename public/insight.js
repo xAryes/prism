@@ -144,7 +144,7 @@ export const fundCell = (r, q, ink = '') =>
 /** what the large accounts of Hyperliquid hold: both sides and which one is ahead */
 export function bigCell(w, n) {
   if (!w) return '<span class="nil">--</span>';
-  return `<span class="tri g">${sides(w.long, w.short, `${w.n} positions of $100K or more on Hyperliquid\n${usd(w.long)} long, ${usd(w.short)} short${w.eL ? `\nLongs came in at ${px(w.eL)}` : ''}${w.eS ? `\nShorts came in at ${px(w.eS)}` : ''}`)}<em>${lean(w.long, w.short)}</em></span>`;
+  return `<span class="tri g">${sides(w.long, w.short, `${w.n} positions of $100K or more on Hyperliquid\n${usd(w.long)} long, ${usd(w.short)} short${w.eL ? `\nLongs entered at ${px(w.eL)}` : ''}${w.eS ? `\nShorts entered at ${px(w.eS)}` : ''}`)}<em>${lean(w.long, w.short)}</em></span>`;
 }
 
 // ---------- the top of the first page: the market in a sentence, then five figures ----------

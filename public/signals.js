@@ -583,7 +583,7 @@ export function findSignals(d, { usd, px, pct, rate, per = () => 'an hour' }) {
       c,
       (sh - 0.68) / 0.5 + 0.2 * cap(Math.log10(v / 5e6) / 1.5),
       `Large accounts are ${Math.round(sh * 100)}% ${l > 0.5 ? 'long' : 'short'} ${r.base}`,
-      `${usd(x.usd)} against ${usd(l > 0.5 ? r.short.usd : r.long.usd)}${at == null ? '' : `, came in at ${px(x.e)}: ${wins ? 'winning' : 'losing'} ${p1(at)}`}`,
+      `${usd(x.usd)} against ${usd(l > 0.5 ? r.short.usd : r.long.usd)}${at == null ? '' : `, entered at ${px(x.e)}: ${wins ? 'winning' : 'losing'} ${p1(at)}`}`,
       {
         tone: l > 0.5 ? 'up' : 'dn',
         value: l,

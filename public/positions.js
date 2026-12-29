@@ -1,4 +1,4 @@
-// The Positions page: what the largest accounts of Hyperliquid hold on each asset, the price they came in at, and what a fall or a rise would close by force.
+// The Positions page: what the largest accounts of Hyperliquid hold on each asset, the price they entered at, and what a fall or a rise would close by force.
 // Their positions are public; server/whales.mjs reads them. A picture for the asset picked: the price from left to right, and over each price the dollars liquidated there.
 import { esc, usd, px, pct, cls, hm } from './format.js';
 import { sides, lean, figure, waiting } from './insight.js';
@@ -69,7 +69,7 @@ export function lightEdge(C, [X, Y, W, H], lv, { dn, up, mid }, { k = 1, hot = -
       }
     }
   }
-  const c = Math.round(W / 2);
+  const c = (W - 1) >> 1; // the column the middle falls in: over the tick of "now"
   for (let y = 0; y < H; y++) put(c, y, mid[3]);
 }
 export const EDGES = [-0.2, -0.1, -0.05, 0, 0.05, 0.1, 0.2];
@@ -237,8 +237,8 @@ export function createPositions(o) {
       s = win(r, 'short');
     putIn(
       $('#psSay'),
-      `<h2>${i < 0 && j < 0 ? 'A move of 10% would liquidate none of them.' : `${i < 0 ? 'No long is liquidated by a fall of 10%' : `A fall of ${STEPS[Math.max(i, 1)]}% liquidates ${usd(dn[Math.max(i, 1)])} of their longs`}, ${j < 0 ? 'no short by a rise of 10%' : `a rise of ${STEPS[Math.max(j, 1)]}% ${usd(up[Math.max(j, 1)])} of their shorts`}.`}</h2>` +
-        `<p>${l == null ? '' : `Longs came in at <b>${px(r.long.e)}</b> on average and ${l >= 0 ? 'win' : 'lose'} <b class="${cls(l)}">${plain(l)}</b>. `}${s == null ? '' : `Shorts came in at <b>${px(r.short.e)}</b> and ${s >= 0 ? 'win' : 'lose'} <b class="${cls(s)}">${plain(s)}</b>.`}</p>`,
+      `<h2>${i < 0 && j < 0 ? 'A move of 10% would liquidate none of them.' : `${i < 0 ? 'No long is liquidated by a 10% fall' : `A ${STEPS[Math.max(i, 1)]}% fall liquidates ${usd(dn[Math.max(i, 1)])} of their longs`}, ${j < 0 ? 'no short by a 10% rise' : `a ${STEPS[Math.max(j, 1)]}% rise liquidates ${usd(up[Math.max(j, 1)])} of their shorts`}.`}</h2>` +
+        `<p>${l == null ? '' : `Longs entered at <b>${px(r.long.e)}</b> on average and are ${l >= 0 ? 'up' : 'down'} <b class="${cls(l)}">${plain(l)}</b>. `}${s == null ? '' : `Shorts entered at <b>${px(r.short.e)}</b> and are ${s >= 0 ? 'up' : 'down'} <b class="${cls(s)}">${plain(s)}</b>.`}</p>`,
     );
   }
   /** under the light: the price at −20, −10, −5, 0, +5, +10 and +20%, and what is gone by then */
@@ -252,7 +252,7 @@ export function createPositions(o) {
       box,
       EDGES.map((p) => {
         const v = p ? goneBy(lv, p) : 0;
-        return `<span style="left:${((((1 + p) * mid - lv.lo) / (lv.hi - lv.lo)) * 100).toFixed(2)}%" class="${p === 0 ? 'z' : Math.abs(p) === 0.05 ? 'm' : ''}"><i></i><b>${p === 0 ? 'now' : pct(p, 0)}</b><u>${px(mid * (1 + p))}</u>${p ? `<em class="${v ? (p < 0 ? 'up' : 'dn') : ''}">${v ? usd(v) : 'none'}</em>` : '<small>added up</small>'}</span>`;
+        return `<span style="left:${((((1 + p) * mid - lv.lo) / (lv.hi - lv.lo)) * 100).toFixed(2)}%" class="${p === 0 ? 'z' : Math.abs(p) === 0.05 ? 'm' : ''}"><i></i><b>${p === 0 ? 'now' : pct(p, 0)}</b><u>${px(mid * (1 + p))}</u>${p ? `<em class="${v ? (p < 0 ? 'up' : 'dn') : ''}">${v ? usd(v) : 'none'}</em>` : '<small>liquidated</small>'}</span>`;
       }).join(''),
     );
   }
@@ -307,7 +307,7 @@ export function createPositions(o) {
             .join(''),
     );
   }
-  /** where they came in, as two marks on the ground of the picture */
+  /** where they entered, as two marks on the ground of the picture */
   function marks() {
     const lv = st.one?.base === st.base ? st.one.levels : null,
       r = st.one;
@@ -321,7 +321,7 @@ export function createPositions(o) {
         const x = side === 'long' ? L : H,
           left = x > 82 || (near && x > 16 && (side === 'long' ? L <= H : H < L));
         return r[side].n && x > 1 && x < 99
-          ? `<span class="${c}${left ? ' lft' : ''}" style="left:${x.toFixed(2)}%">${name} came in</span>`
+          ? `<span class="${c}${left ? ' lft' : ''}" style="left:${x.toFixed(2)}%">${name} entered</span>`
           : '';
       };
     putIn($('#psMarks'), one('long', 'up', 'longs') + one('short', 'dn', 'shorts'));
@@ -356,8 +356,8 @@ export function createPositions(o) {
       other = down ? r.short.r[i] : r.long.r[i],
       p = STEPS[i],
       title = (n) => `A ${p}% ${down ? 'fall' : 'rise'} liquidates ${usd(first)} of ${n} ${down ? 'longs' : 'shorts'}`,
-      then = `a ${p}% ${down ? 'rise' : 'fall'} ${other ? `${usd(other)} of ${down ? 'shorts' : 'longs'}` : 'nobody'}`;
-    const came = [r.long.n && `longs came in at ${px(r.long.e)} on average`, r.short.n && `shorts at ${px(r.short.e)}`]
+      then = `a ${p}% ${down ? 'rise' : 'fall'} liquidates ${other ? `${usd(other)} of ${down ? 'shorts' : 'longs'}` : 'nobody'}`;
+    const came = [r.long.n && `longs entered at ${px(r.long.e)} on average`, r.short.n && `shorts at ${px(r.short.e)}`]
       .filter(Boolean)
       .join(', ');
     return {
@@ -390,7 +390,7 @@ export function createPositions(o) {
           .join('')
           .replace(
             /^(?=.)/,
-            '<div class="ps-r hd"><span>Side</span><span>Size</span><span><i class="lg">Came in at</i><i class="sm">In at</i></span><span>Profit</span><span><i class="lg">Liquidated</i><i class="sm">Liq. at</i></span><span>Account</span></div>',
+            '<div class="ps-r hd"><span>Side</span><span>Size</span><span><i class="lg">Entered at</i><i class="sm">Entry</i></span><span>Profit</span><span><i class="lg">Liquidation</i><i class="sm">Liq. at</i></span><span>Account</span></div>',
           ) || '<div class="sub">None of $100K or more.</div>';
     putIn($('#psBigT'), `Largest on ${esc(st.base)}`);
     putIn($('#psBig'), big);

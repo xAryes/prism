@@ -880,7 +880,7 @@ export function edgeCard({ base, lv, now }, tall, { logo, price, money, up, dn }
       g.fillText(v ? money(v) : 'none', X, y1 + F * 4.35);
     } else {
       g.font = SANS(F * 0.9);
-      g.fillText('added up', X, y1 + F * 4.35);
+      g.fillText('liquidated', X, y1 + F * 4.35);
     }
   }
   /* the largest of each side: how much, at what price, above its bar and on its own side of now */
