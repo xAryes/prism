@@ -53,8 +53,10 @@ function probit(p) {
   return p < 0.5 ? -x : x;
 }
 /** From "will it touch X before the end" odds: the prices it is as likely as not to touch, below and above.
- *  A random walk touches a level twice as often as it ends beyond it, so each strike gives the size of the expected move;
- *  the strike whose odds are nearest one half gives the best reading. Null on a side without a usable strike. */
+ *  A random walk touches a level twice as often as it ends beyond it, so each strike says how many usual moves away it stands.
+ *  One half is read between the two strikes around it (the price itself is touched for sure), or from the last one when none is less likely.
+ *  Null on a side without a usable strike. */
+const HALF = probit(0.75); // how many usual moves away a level touched one time in two stands
 export function evenOdds(e, price) {
   if (!(price > 0) || OTHER.test(e.title || '')) return null;
   const side = (dir) => {
@@ -68,9 +70,12 @@ export function evenOdds(e, price) {
           m.at < price * 5,
       );
     if (!c.length) return null;
-    const b = c.reduce((a, m) => (Math.abs(m.p - 0.5) < Math.abs(a.p - 0.5) ? m : a)),
-      size = Math.abs(Math.log(b.at / price)) / probit(1 - b.p / 2);
-    return size > 0.002 && size < 1.5 ? price * Math.exp(dir * size * 0.6745) : null;
+    const L = c.map((m) => ({ d: Math.abs(Math.log(m.at / price)), z: probit(1 - m.p / 2) })).sort((a, b) => a.d - b.d),
+      i = L.findIndex((m) => m.z >= HALF),
+      a = i > 0 ? L[i - 1] : { d: 0, z: 0 },
+      b = L.at(i),
+      d = a.d + ((HALF - a.z) / (b.z - a.z)) * (b.d - a.d);
+    return d > 0.00135 && d < 1 ? price * Math.exp(dir * d) : null;
   };
   const lo = side(-1),
     hi = side(1);
