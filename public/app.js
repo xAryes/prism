@@ -8142,7 +8142,7 @@ function renderStudies() {
     return;
   }
   $('#stuEarnSub').textContent =
-    `How much of the gap at the open after a report was in the perp by 09:00 in New York, half an hour before. ${sm.earnings} reports on record${sm.medianCalled != null ? `, typically ${(sm.medianCalled * 100).toFixed(0)}%` : ''}.`;
+    `How much of the gap at the open after a report was in the perp by 09:00 in New York, half an hour before. ${sm.earnings === 1 ? 'One report' : `${sm.earnings} reports`} on record${sm.medianCalled != null ? `${sm.earnings > 1 ? ', typically' : ':'} ${(sm.medianCalled * 100).toFixed(0)}%` : ''}.`;
   $('#stuEarnBody').innerHTML =
     d.earnings
       .filter(hit)
