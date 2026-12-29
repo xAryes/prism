@@ -65,7 +65,7 @@ export function seatStocks(
   while (true) {
     const fits = total(G, step * u) <= W;
     if (fits) for (sw = step * u; sw < most * u && total(G, sw + 1) <= W;) sw += 1;
-    if (n <= 4 || (fits && apart(G) <= sw)) break;
+    if (n <= 4 || (fits && (apart(G) <= sw + 0.01 || sw + 1 > most * u))) break; // at their widest, fewer bars would not part two names
     const keep = new Set(rank.slice(0, --n));
     G = all.map((g) => ({ ...g, rows: g.rows.filter((r) => keep.has(r)) })).filter((g) => g.rows.length);
   }
@@ -102,7 +102,31 @@ export function seatStocks(
     });
     x += wide(g, sw) + gap * sw;
   }
-  return { bars, heads, y0, sw, logo, w: Math.round((sw * 0.62) / cell), W: x - gap * sw, unit: t, of: rows.length };
+  return {
+    bars,
+    heads,
+    y0,
+    sw,
+    logo,
+    w: Math.round((sw * 0.62) / cell),
+    W: x - gap * sw,
+    unit: t,
+    of: rows.length,
+    need: apart(G),
+  };
+}
+/** rows of kinds one above the other, on one scale and with bars of one width: as wide as the two closest names of any row ask for. L: the kinds of each row, o: what seatStocks reads */
+export function seatRows(L, W, H, o) {
+  const u = o.u || 1,
+    seat = (x) => L.map((l) => seatStocks(l, W, H, { ...o, ...x }));
+  let S = seat(),
+    k = Math.min(...S.map((s) => s.sw)) / u;
+  for (let i = 0; i < 4; i++) {
+    k = Math.max(k, ...S.map((s) => s.need / u));
+    S = seat({ step: k, most: k });
+    if (S.every((s) => s.need <= s.sw + 0.01)) break;
+  }
+  return seat({ step: k, most: k, unit: Math.min(...S.map((s) => s.unit)) });
 }
 /** a figure written as zero belongs to neither side: it has no colour */
 export const nought = (says) => !/[1-9]/.test(says);
