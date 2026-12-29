@@ -3,6 +3,7 @@
 import { getJSON, num } from '../util.mjs';
 import { rest, ask, squid, GRVT, XT, NADO } from './rest.mjs';
 import { hl } from './hl.mjs';
+import { poolRate } from './lists.mjs';
 
 const H = 3600,
   sec = () => Math.floor(Date.now() / 1000),
@@ -102,13 +103,16 @@ const FUND = {
       { funding_rate_history: { product_id: m.id, limit: Math.min(500, Math.ceil((sec() - from) / H)) } },
       prio,
     ).then((d) => d.funding_rates.map((x) => [+x.timestamp, x.funding_rate_x18 / 1e18])),
-  // the rate runs all the time, and is written down every hour for each pool: the one of the pool that holds the most of this coin. There, a minus is what longs pay
+  // the rate runs all the time, and is written down every hour for each pool: the one of the pool that holds the most of this coin. There, a minus is what a side pays
   gmx: (m, from, prio) =>
     squid(
-      `{ fundingRateSnapshots(limit: 1000, orderBy: snapshotTimestamp_DESC, where: { marketAddress_eq: "${m.id}", snapshotTimestamp_gte: ${Math.max(from, sec() - 990 * H)} }) { snapshotTimestamp fundingFactorPerSecondLong } }`,
+      `{ fundingRateSnapshots(limit: 1000, orderBy: snapshotTimestamp_DESC, where: { marketAddress_eq: "${m.id}", snapshotTimestamp_gte: ${Math.max(from, sec() - 990 * H)} }) { snapshotTimestamp fundingFactorPerSecondLong fundingFactorPerSecondShort } }`,
       prio,
     ).then((d) =>
-      d.fundingRateSnapshots.map((x) => [x.snapshotTimestamp, (-Number(x.fundingFactorPerSecondLong) / 1e30) * H]),
+      d.fundingRateSnapshots.map((x) => [
+        x.snapshotTimestamp,
+        (poolRate(-Number(x.fundingFactorPerSecondLong), -Number(x.fundingFactorPerSecondShort)) / 1e30) * H,
+      ]),
     ),
 };
 /** Settlements → a rate for every hour: Map(start of the hour → what a position paid during it). The period now running takes the rate the exchange announces for it.

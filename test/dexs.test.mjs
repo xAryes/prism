@@ -82,6 +82,32 @@ test('GMX asks less for gold or SPY while their own market is open', () => {
   assert.deepEqual(['GOLD', 'NATGAS', 'SPCX', 'SPY', 'BTC'].map(at(false)), [0.0006, 0.0008, 0.0008, 0.0006, 0.0006]);
   assert.equal(gmxFee('GOLD'), 0.0006); // the calendar is not here: the dearer one
 });
+test('GMX: funding is the rate of the side that pays, even when a pool holds almost nobody on the other', () => {
+  const E30 = 10n ** 30n,
+    wei = (x) => String((BigInt(Math.round(x * 1e6)) * E30) / 1_000_000n),
+    pool = (long, short, fl, fs) => ({
+      name: 'X/USD',
+      marketToken: '0xpool' + long,
+      indexToken: '0xindex',
+      isListed: true,
+      openInterestLong: wei(long),
+      openInterestShort: wei(short),
+      fundingRateLong: wei(fl),
+      fundingRateShort: wei(fs),
+    }),
+    a = (...pools) =>
+      parse.gmx({
+        info: { markets: pools },
+        ticks: [
+          { tokenAddress: '0xindex', tokenSymbol: 'X', minPrice: String(10n ** 14n), maxPrice: String(10n ** 14n) },
+        ],
+        tokens: { tokens: [{ address: '0xindex', decimals: 18 }] },
+      })[0],
+    year = (x) => x.f1h * 8760;
+  assert.ok(Math.abs(year(a(pool(200, 100, 0.1, -0.2))) - 0.1) < 1e-9); // longs pay
+  assert.ok(Math.abs(year(a(pool(100, 200, -0.2, 0.1))) + 0.1) < 1e-9); // shorts pay
+  assert.ok(Math.abs(year(a(pool(1.14, 3854, -790.04, 0.2348))) + 0.2348) < 1e-9); // one dollar of longs takes what all the shorts pay
+});
 test('Aster asks less for stocks and commodities, more for the coins of its group B', () => {
   assert.equal(feeAt('aster', 'BTCUSDT', 'BTC'), 0.0004);
   assert.deepEqual([feeAt('aster', 'TSLAUSDT', 'TSLA'), feeAt('aster', 'XAUUSDT', 'GOLD')], [0.000125, 0.000125]);

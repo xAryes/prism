@@ -18,6 +18,9 @@ const STABLE = /^(USDT|USDC|USD1|USD|U|FDUSD|BUSD)$/,
   E30 = 1e30,
   big = (v) => Number(v || 0) / E30;
 
+/** What longs pay shorts in a pool, below zero when shorts pay: the rate of the side that pays. The other side shares what it receives, and one dollar of longs against $3,854 of shorts would read as 9% an hour */
+export const poolRate = (long, short) => (long > 0 ? long : short > 0 ? -short : 0);
+
 export const parse = {
   // main: the exchange's own list; dexes: { xyz: [meta, ctx], … }, lists run by others on the same chain, mostly stocks and commodities.
   // Those cost the exchange's fee times one plus their own scale, a tenth of it in "growth mode"
@@ -322,7 +325,7 @@ export const parse = {
       a.l += l;
       a.s += s;
       a.vol += big(vol?.get(m.marketToken.toLowerCase()));
-      a.f += big(m.fundingRateLong) * (l + s);
+      a.f += poolRate(big(m.fundingRateLong), big(m.fundingRateShort)) * (l + s);
       a.b += big(m.borrowingRateLong) * (l + s);
       a.w += l + s;
       a.pools.push([m.marketToken, l + s]);
