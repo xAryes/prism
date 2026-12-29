@@ -13,21 +13,11 @@ fs.mkdirSync('.cache');
 fs.cpSync(W, `${D}/server`, { recursive: true });
 fs.symlinkSync(path.join(W, '../public'), `${D}/public`); // the server shares a few files with the page
 fs.copyFileSync(path.join(W, '../package.json'), `${D}/package.json`);
-const PORT = 3899,
-  id = 'pacifica';
+const id = 'pacifica';
 let list = ['SOL', 'BTC', 'ETH', 'OLD'],
   cut = false;
 const asked = [];
 const got = [];
-const f = `${D}/server/venues/pacifica.mjs`;
-fs.writeFileSync(
-  f,
-  fs
-    .readFileSync(f, 'utf8')
-    .replaceAll('https://api.pacifica.fi/api/v1', `http://localhost:${PORT}`)
-    .replaceAll('wss://ws.pacifica.fi/ws', `ws://localhost:${PORT}/ws`)
-    .replace('5 * 60_000', '1500'),
-);
 const srv = http.createServer((q, r) => {
   asked.push(q.url);
   const l = cut ? ['SOL'] : list;
@@ -81,7 +71,17 @@ srv.on('upgrade', (q, s) => {
     }
   });
 });
-await new Promise((r) => srv.listen(PORT, r));
+await new Promise((r) => srv.listen(0, r)); // any free port
+const at = `localhost:${srv.address().port}`;
+const f = `${D}/server/venues/pacifica.mjs`;
+fs.writeFileSync(
+  f,
+  fs
+    .readFileSync(f, 'utf8')
+    .replaceAll('https://api.pacifica.fi/api/v1', `http://${at}`)
+    .replaceAll('wss://ws.pacifica.fi/ws', `ws://${at}/ws`)
+    .replace('5 * 60_000', '1500'),
+);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0;
 const ok = (n, c, x = '') => {
