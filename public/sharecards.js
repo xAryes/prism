@@ -193,7 +193,7 @@ export function oddsCard(cards, tall, { logo, price, change, tone }) {
     const img = q.createImageData(w, h),
       px = new Uint32Array(img.data.buffer),
       left = 34 * u, // the room of "50%"
-      { xs, slot, line: at, lab } = seats(k.ribs, k.s, k.p, cw, 84 * u, left),
+      { xs, slot, line: at, lab } = seats(k.ribs, k.s, k.p, cw, 84 * u, left, (price(k.p).length * 4.5 + 30) * u),
       tallest = h - Math.ceil((24 * u) / cell),
       half = Math.round(tallest / 2);
     for (let a = Math.ceil(left / cell); a < w; a += 4) px[(h - half) * w + a] = inks.hold[1];

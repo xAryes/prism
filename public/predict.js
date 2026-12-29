@@ -98,8 +98,8 @@ function line(P, w, h, a, b, y, M, inside) {
   }
 }
 /** where the bars of a question stand in W px, at most `most` px each, after `left` px: the middle of each one, the line of the price between the two
- *  strikes around it (or inside the range it is in), and the middle of the space left for its label */
-export function seats(ribs, s, p, W, most, left = 0) {
+ *  strikes around it (or inside the range it is in), and its label: under the line, no nearer than `keep` px to the middle of a bar beside it */
+export function seats(ribs, s, p, W, most, left = 0, keep = Infinity) {
   const groups = 1 + Math.max(0, ...ribs.map((r) => r.g)),
     gap = s.gap == null ? 0 : 1.25,
     units = ribs.length + gap + (groups - 1) * 0.7,
@@ -113,7 +113,9 @@ export function seats(ribs, s, p, W, most, left = 0) {
       b = s.near[1],
       f = a != null && b != null ? clamp((p - a) / (b - a)) : 0.5;
     line = x0 + slot * (s.gap + 0.1 + f * (gap - 0.2));
-    lab = x0 + slot * (s.gap + gap / 2);
+    const mid = x0 + slot * (s.gap + gap / 2),
+      free = Math.max(0, slot * (gap / 2 + 0.5) - keep);
+    lab = mid + Math.max(-free, Math.min(free, line - mid));
   } else {
     const i = s.one && p > 0 ? ribs.findIndex((x) => x.side === 'mid') : -1,
       r = ribs[i];
@@ -490,7 +492,15 @@ export function createPredictions(el, o) {
       });
       return;
     }
-    const { xs, slot, line, lab } = seats(k.ribs, k.s, k.p, W, k.c.meets ? 60 : 84, LEFT * CELL),
+    const { xs, slot, line, lab } = seats(
+        k.ribs,
+        k.s,
+        k.p,
+        W,
+        k.c.meets ? 60 : 84,
+        LEFT * CELL,
+        px(k.p).length * 3.2 + 24,
+      ),
       room = h - HEAD;
     k.slot = slot;
     k.ribs.forEach((r, i) => {
@@ -1133,7 +1143,7 @@ export function createPredictions(el, o) {
       : '';
     put(
       o.band,
-      `<div class="sm-h">${a ? `<h1>${esc(st.title)}</h1><p>That is ${far(a)[1]} and ${far(a)[0]} from here, read between the bars below. Odds from Polymarket, ${hm(st.at || Date.now())} UTC.</p>` : `<h1>What people bet, next to the price</h1><p>Odds from Polymarket, ${hm(st.at || Date.now())} UTC.</p>`}</div>${out.join('')}`,
+      `<div class="sm-h">${a ? `<h1>${esc(st.title)}</h1><p>That is ${far(a)[1].slice(1)} above its price now and ${far(a)[0].slice(1)} below. Odds from Polymarket, ${hm(st.at || Date.now())} UTC.</p>` : `<h1>What people bet, next to the price</h1><p>Odds from Polymarket, ${hm(st.at || Date.now())} UTC.</p>`}</div>${out.join('')}`,
     );
   }
   o.band?.addEventListener('click', (e) => {
