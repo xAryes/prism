@@ -1,7 +1,7 @@
 // Two studies of stock perps against the listed share (Nasdaq daily prices, public; perp prices from the venue's own hourly candles):
 //  - earnings: how much of the share's move the perp had already made overnight, while the share market was shut
-//  - weekends: what the perp's weekend move said about Monday's open, and how close it came
-// Recomputed every 6 hours, and every hour while the open of this week is waited for. Times are New York market times (16:00 close, 09:00 for the perp's pre-open read).
+//  - weekends: where the perp stood the evening before the open, when no share had traded since the close, and how close that came
+// Recomputed every 6 hours, and every hour while the open of this week is waited for. Times are New York market times: 16:00 for the close, 09:00 for the perp after a report, 20:00 the evening before for a weekend call.
 import fs from 'node:fs';
 import { inData } from './config.mjs';
 
@@ -44,6 +44,8 @@ function nyTime(dateISO, hh, mm) {
     off = (hh * 60 + mm - (h * 60 + m)) * 60;
   return guess + off;
 }
+/** When a weekend call is read, in UTC seconds: 20:00 in New York the evening before the open, the hour shares begin to trade again overnight. Later than that the perp has the share itself to follow, and calls nothing */
+export const callTime = (open) => nyTime(new Date(Date.parse(open) - 86400_000).toISOString().slice(0, 10), 20, 0);
 async function daily(ticker) {
   const to = new Date().toISOString().slice(0, 10),
     from = new Date(Date.now() - 75 * 86400_000).toISOString().slice(0, 10);
@@ -67,10 +69,11 @@ function priceAt(cs, t) {
 
 // kept in .cache/studies.json: a restart shows the last round at once
 const FILE = inData('studies.json'),
-  S = { at: 0, earnings: [], weekends: [], summary: null };
+  READ = 'evening', // how a weekend call is read: a round kept from another rule is not shown
+  S = { at: 0, read: READ, earnings: [], weekends: [], summary: null };
 try {
   const d = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-  if (Date.now() - d.at < 4 * 86400_000 && d.summary) Object.assign(S, d);
+  if (Date.now() - d.at < 4 * 86400_000 && d.summary && d.read === READ) Object.assign(S, d);
 } catch {
   /* the first round fills it */
 }
@@ -131,7 +134,7 @@ export async function runStudies(rows, getCandles) {
           b = d[i];
         if ((Date.parse(b.date) - Date.parse(a.date)) / 86400_000 < 3) continue;
         const t0 = nyTime(a.date, 16, 0),
-          t1 = nyTime(b.date, 9, 0);
+          t1 = callTime(b.date);
         if (t0 < first || t1 > cs[cs.length - 1].time) continue;
         const p0 = priceAt(cs, t0),
           p1 = priceAt(cs, t1);

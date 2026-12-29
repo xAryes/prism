@@ -223,7 +223,7 @@ export function createStocks(o) {
       right = study?.summary?.rightWay,
       p = !R.length
         ? ''
-        : `${most > 0.55 ? `${Math.max(up, dn)} of ${own.length} stocks trade ${where} their last close` : 'As many stocks trade above their last close as below it'}.${most > 0.55 ? also : ''}${!open && shut > 40 && right != null && weeks > 1 ? ` Over the last ${weeks} weekends, perps called the direction of the next open right ${Math.round(right * 100)}% of the time.` : ''}`;
+        : `${most > 0.55 ? `${Math.max(up, dn)} of ${own.length} stocks trade ${where} their last close` : 'As many stocks trade above their last close as below it'}.${most > 0.55 ? also : ''}${!open && shut > 40 && right != null && weeks > 1 ? ` Over the last ${weeks} weekends, perps had the direction of the next open right ${Math.round(right * 100)}% of the time by Sunday evening.` : ''}`;
     const move = (l, r) =>
       figure(
         l,

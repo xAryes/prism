@@ -3,7 +3,7 @@ import './offline.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { usualOf, daysOf, wholeMonth, dayVols, readOf, whenOf, sameSide } from '../server/usual.mjs';
-import { nextRound } from '../server/stockstudies.mjs';
+import { callTime, nextRound } from '../server/stockstudies.mjs';
 import { headline, band, wordX, readCell } from '../public/insight.js';
 import { middle } from '../public/format.js';
 import { payHead, seatPay } from '../public/payers.js';
@@ -121,6 +121,13 @@ test('a week is cut at the midnights of whoever reads it', () => {
   assert.equal(most(w.week), 0);
   assert.equal(most(w.local), 1);
   assert.equal(whenOf(ms).local, undefined);
+});
+test('a weekend call is read the evening before the open, when shares begin to trade again overnight', () => {
+  const when = (open) => new Date(callTime(open) * 1000).toISOString().slice(0, 16);
+  assert.equal(when('2026-12-28'), '2026-12-28T01:00'); // Sunday 20:00 in New York, in winter
+  assert.equal(when('2026-07-06'), '2026-07-06T00:00'); // and in summer
+  assert.equal(when('2027-01-19'), '2027-01-19T01:00'); // the Monday was a holiday: that evening
+  assert.equal(when('2027-03-15'), '2027-03-15T00:00'); // the clocks changed that Sunday
 });
 test('the open of the week is asked for each hour from the evening of New York until it is there', () => {
   const at = (iso) => Date.parse(iso),

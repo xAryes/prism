@@ -5016,8 +5016,12 @@ async function shareLeaders() {
     '/signals',
   );
 }
-/** the weekend calls that count: under 0.1% the share opened where it had closed, there was nothing to call (as in stockstudies.mjs) */
-const callsOf = (d) => d.weekends.filter((w) => Math.abs(w.was) >= 0.001).length;
+/** a weekend call: right, wrong, or null when the share opened where it had closed, for there was nothing to call. Under 0.1% nothing moved (as in stockstudies.mjs) */
+const rightCall = (w) => {
+    const way = (x) => (Math.abs(x) < 0.001 ? 0 : Math.sign(x));
+    return way(w.was) ? way(w.said) === way(w.was) : null;
+  },
+  callsOf = (d) => d.weekends.filter((w) => rightCall(w) != null).length;
 async function shareWeekends() {
   const d = STU.d;
   if (!d?.weekends?.length) return;
@@ -5036,16 +5040,16 @@ async function shareWeekends() {
         ['Miss', 19],
         ['Right way', 19],
       ],
-      wk.map((w) => [
-        [w.base],
-        [pct(w.said), tone(w.said)],
-        [pct(w.was), tone(w.was)],
-        [pct(Math.abs(w.miss)).replace('+', '')],
-        [
-          Math.sign(w.said) === Math.sign(w.was) ? 'yes' : 'no',
-          Math.sign(w.said) === Math.sign(w.was) ? '#42e05e' : '#ff5f5f',
-        ],
-      ]),
+      wk.map((w) => {
+        const ok = rightCall(w);
+        return [
+          [w.base],
+          [pct(w.said), tone(w.said)],
+          [pct(w.was), tone(w.was)],
+          [pct(Math.abs(w.miss)).replace('+', '')],
+          ok == null ? ['flat', '#8f8f96'] : ok ? ['yes', '#42e05e'] : ['no', '#ff5f5f'],
+        ];
+      }),
       tallCard(),
       drawLogo,
     );
@@ -5054,11 +5058,11 @@ async function shareWeekends() {
       shareFrame(
         t(),
         `${Math.round(sm.rightWay * 100)}% of the time,`,
-        `${n} calls · typical miss ${(sm.medianMiss * 100).toFixed(2)}% · Friday 16:00 to Monday 09:00 New York · below: last weekend, ${dayName(last)}`,
-        { hero: true, heroSub: 'the perp called the open', heroCol: '#8f8f96' },
+        `${n} calls · typical miss ${(sm.medianMiss * 100).toFixed(2)}% · read at 20:00 in New York the evening before · below: last weekend, ${dayName(last)}`,
+        { hero: true, heroSub: 'Sunday’s perp called the open', heroCol: '#8f8f96' },
       ),
     'weekends',
-    `Stock perps trade all weekend. ${Math.round(sm.rightWay * 100)}% of the time they called Monday's open the right way (${n} calls).`,
+    `Stock perps trade all weekend. By Sunday evening they had the direction of Monday's open right ${Math.round(sm.rightWay * 100)}% of the time (${n} calls).`,
   );
 }
 // ------------------------------------------------------------------ the daily card: the market today in one image
@@ -8149,12 +8153,12 @@ function renderStudies() {
       .join('') ||
     `<tr class="empty"><td colspan="7">${none || "No report yet inside the perps' price history."}</td></tr>`;
   $('#stuWkSub').textContent =
-    `The perp from Friday’s close to half an hour before the next open, against where the share opened.${sm.rightWay != null ? ` ${(sm.rightWay * 100).toFixed(0)}% of ${callsOf(d)} calls in the right direction.` : ''}`;
+    `The perp at 20:00 in New York the evening before the open, when no share trades yet, against where the share opened.${sm.rightWay != null ? ` ${(sm.rightWay * 100).toFixed(0)}% of ${callsOf(d)} calls in the right direction.` : ''}`;
   $('#stuWkBody').innerHTML =
     d.weekends
       .filter(hit)
       .map((w) => {
-        const ok = Math.abs(w.was) < 0.001 ? null : Math.sign(w.said) === Math.sign(w.was);
+        const ok = rightCall(w);
         return `<tr><td>${nm(w.base)}</td><td class="w">${dayName(w.fri)} → ${dayName(w.mon)}</td><td class="r ${cls(w.said)}">${pct(w.said)}</td><td class="r ${cls(w.was)}">${pct(w.was)}</td><td class="r">${pct(Math.abs(w.miss)).replace('+', '')}</td><td>${ok == null ? '<span class="nil w">flat</span>' : ok ? '<span class="up w">yes</span>' : '<span class="dn w">no</span>'}</td></tr>`;
       })
       .join('') ||
@@ -8227,10 +8231,8 @@ function renderWeeks() {
     return;
   }
   const by = new Map();
-  for (const w of W) if (Math.abs(w.was) >= 0.001) by.set(w.mon, [...(by.get(w.mon) || []), w]);
-  // under 0.1% nothing moved: such an open is neither counted nor drawn, such a call is a wrong one (as in stockstudies.mjs)
-  const way = (x) => (Math.abs(x) < 0.001 ? 0 : Math.sign(x)),
-    how = (w) => (way(w.said) === way(w.was) ? 0 : 1),
+  for (const w of W) if (rightCall(w) != null) by.set(w.mon, [...(by.get(w.mon) || []), w]);
+  const how = (w) => (rightCall(w) ? 0 : 1),
     most = Math.max(...[...by.values()].map((l) => l.length)),
     sm = d.summary,
     short = (x) => new Date(`${x}T12:00:00Z`).toUTCString().slice(5, 11).replace(/^0/, ''),
@@ -8256,7 +8258,7 @@ function renderWeeks() {
   if (due) rows.unshift(`<div class="sk-w"><span>${short(monday)}</span><em>counted after the close</em></div>`);
   putIn(
     el,
-    `<div class="sk-c"><b>Weekend perps called Monday</b><span><b>${Math.round(sm.rightWay * 100)}% right</b></span></div>${rows.join('')}<p>One mark a stock, hollow when its perp had the direction of the open wrong. A typical share opens ${pct(sm.medianGap).replace('+', '')} away from Friday’s close, ${pct(sm.medianMiss).replace('+', '')} away from its perp.</p>`,
+    `<div class="sk-c"><b>Sunday’s perps called Monday</b><span><b>${Math.round(sm.rightWay * 100)}% right</b></span></div>${rows.join('')}<p>Read on Sunday at 20:00 in New York, when no share trades yet. A hollow mark is a stock its perp had wrong. A typical share opened ${pct(sm.medianGap).replace('+', '')} away from its last close, ${pct(sm.medianMiss).replace('+', '')} away from its perp.</p>`,
   );
 }
 /** the price of a share at home, and what the perp beside it is: "1,178,000 KRW in Seoul, closed" */
