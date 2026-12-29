@@ -47,12 +47,16 @@ test('the others are looked at again, each in its turn', async () => {
   const { on, n, L } = made();
   L.want([], true);
   for (const s of [...on]) L.came(s);
-  for (let i = 0; i < 90; i++) {
+  const from = performance.now(),
+    past = () => performance.now() - from;
+  while (past() < 900) {
     await wait(10);
     assert.ok(on.size <= 2, 'not all at once');
     for (const s of [...on]) L.came(s);
   }
-  for (const s of ['A', 'B', 'C', 'D']) assert.ok(n.get(s) >= 2 && n.get(s) <= 4, `${s}: ${n.get(s)}`);
+  /* counted against the time that went by: a wait of 10 ms lasts longer on Windows, or on a busy machine */
+  const most = 2 + past() / 400;
+  for (const s of ['A', 'B', 'C', 'D']) assert.ok(n.get(s) >= 2 && n.get(s) <= most, `${s}: ${n.get(s)}`);
 });
 test('a book no page shows is followed a little longer, then no more; one that never comes is let go', async () => {
   const { on, L } = made({ every: 60_000 });
