@@ -252,7 +252,7 @@ export function createPositions(o) {
       box,
       EDGES.map((p) => {
         const v = p ? goneBy(lv, p) : 0;
-        return `<span style="left:${((((1 + p) * mid - lv.lo) / (lv.hi - lv.lo)) * 100).toFixed(2)}%" class="${p === 0 ? 'z' : Math.abs(p) === 0.05 ? 'm' : ''}"><i></i><b>${p === 0 ? 'now' : pct(p, 0)}</b><u>${px(mid * (1 + p))}</u>${p ? `<em class="${v ? (p < 0 ? 'up' : 'dn') : ''}">${v ? usd(v) : 'none'}</em>` : '<small>liquidated</small>'}</span>`;
+        return `<span style="left:${((((1 + p) * mid - lv.lo) / (lv.hi - lv.lo)) * 100).toFixed(2)}%" class="${p === 0 ? 'z' : Math.abs(p) === 0.05 ? 'm' : ''}"><i></i><b>${p === 0 ? 'now' : pct(p, 0)}</b><u>${px(mid * (1 + p))}</u>${p ? `<em class="${v ? (p < 0 ? 'up' : 'dn') : ''}">${v ? usd(v) : 'none'}</em>` : '<small>← liquidated →</small>'}</span>`;
       }).join(''),
     );
   }
