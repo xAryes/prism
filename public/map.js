@@ -90,8 +90,9 @@ export function squarify(items, x, y, w, h) {
 }
 
 // ---------- what it says ----------
-const WHEN = { ch5: 'the last five minutes', ch1h: 'the last hour', ch24: '24 hours' };
-/** what each group did: its assets weighted by the money in them; of amounts, the sum */
+const WHEN = { ch5: 'the last five minutes', ch1h: 'the last hour', ch24: 'the last 24 hours' };
+/** What each group did. Of a price: what its assets are worth now against before the move, as an index counts it. Weighted by the money of now, a coin that
+ *  doubles would count twice. Of a rate, the average weighted by the money; of amounts, the sum */
 const moves = (gl, k) =>
   gl
     .map((g) => {
@@ -101,7 +102,13 @@ const moves = (gl, k) =>
         g: g.g,
         n: l.length,
         s,
-        v: !s ? null : k === 'net' ? l.reduce((a, x) => a + x[0], 0) : l.reduce((a, x) => a + x[0] * x[1], 0) / s,
+        v: !s
+          ? null
+          : k === 'net'
+            ? l.reduce((a, x) => a + x[0], 0)
+            : WHEN[k]
+              ? s / l.reduce((a, x) => a + x[1] / Math.max(0.01, 1 + x[0]), 0) - 1
+              : l.reduce((a, x) => a + x[0] * x[1], 0) / s,
         l,
       };
     })
@@ -155,7 +162,7 @@ export function readMap(gl, shown, tot, k, size) {
           : best.v > 0
             ? `${all(dn.length)} rises, ${b} the most.`
             : `${all(up.length)} falls, ${z} the most.`;
-      text = `In ${WHEN[k]} ${up.length} assets rise and ${dn.length} fall. Those that rise hold ${p}% of the ${money}.`;
+      text = `In ${WHEN[k]}, ${up.length} assets rose and ${dn.length} fell. Those that rose hold ${p}% of the ${money}.`;
     }
   }
   return { title, text, V, up, dn, hi, lo, p, far, one, best, last, main, money, lead };
@@ -508,7 +515,8 @@ export function createMap(o) {
         say = brief(valueOf(r, p.color), p.color);
       if (t.v && t.v.textContent !== say) t.v.textContent = say;
       if (t.m) {
-        const s = t.w > 168 ? `${px(r.mid)}, ${usd(r.v)}` : usd(r.v);
+        const s =
+          t.w > 168 ? `${px(r.mid)}, ${usd(r.v)}${t.w > 214 ? (p.size === 'oi' ? ' open' : ' traded') : ''}` : usd(r.v);
         if (t.m.textContent !== s) t.m.textContent = s;
       }
     }
