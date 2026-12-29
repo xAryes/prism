@@ -222,9 +222,11 @@ export function createStocks(o) {
     const W = box.clientWidth,
       H = box.clientHeight;
     if (!W || H < 90 || !R.length) return;
-    // a phone has no room for the kinds: one list, from the best to the worst
+    // a phone has no room for the kinds: one list, from the best to the worst. Without its kind, a name before its IPO would pass for a share: it is left to the table
     const small = W < 700,
-      L = small ? seatStocks([{ name: '', rows: R }], W, H, { step: 44 }) : seatStocks(kinds(R, W < 1240), W, H);
+      L = small
+        ? seatStocks([{ name: '', rows: R.filter((r) => r.listed) }], W, H, { step: 44 })
+        : seatStocks(kinds(R, W < 1240), W, H);
     st.bars = L.bars;
     st.w = L.w;
     st.sw = L.sw;
