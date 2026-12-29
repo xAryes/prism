@@ -2572,6 +2572,9 @@ button.py-n {
   #vCmp :is(.c-fund, .c-go, .fr) {
     display: none;
   }
+  #vCmp .c-fee {
+    padding-right: 16px;
+  }
 }
 @container dxl (max-width: 420px) {
   #vCmp :is(th, td) {
@@ -3110,6 +3113,9 @@ button.py-n {
   #vCmp :is(th, td) {
     padding: 0 5px;
   }
+  #vCmp .kf {
+    padding-right: 16px;
+  }
   .dx-two {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 8px;
@@ -3460,6 +3466,12 @@ button.py-n {
   }
   #stkTable > * > tr:not(.xrow, .empty) > :nth-child(n + 2) {
     padding-left: 4px;
+  }
+}
+/* on a phone the fifth column is the last: it stops as far from the edge as the names start */
+@media (max-width: 760px) {
+  #stkTable > * > tr:not(.xrow, .empty) > :nth-child(5) {
+    padding-right: 16px;
   }
 }
 @media (max-width: 1560px) {
