@@ -10,8 +10,8 @@ const port = +(process.argv[2] || 3800),
   PHONE = { w: 390, h: 844, scale: 2, touch: true },
   ALL = [
     ['markets', DESK, '/markets'],
-    ['chart', DESK, '/chart?m=hyperliquid:BTC'],
-    ['asset', DESK, '/coin/SOL'],
+    ['chart', DESK, '/coin/BTC'], // what "Chart" opens: one asset, its chart and what the DEXs say about it
+    ['fullchart', DESK, '/chart?c=hyperliquid:BTC~1h'],
     ['positions', DESK, '/positions'],
     ['funding', DESK, '/funding'],
     ['stocks', DESK, '/stocks'],

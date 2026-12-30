@@ -817,7 +817,6 @@
               ></button>
             </div>
             <div id="wlBody" class="wl-body"></div>
-            <div id="wlVenues" class="wl-venues"></div>
           </aside>
           <div class="tv-main card flush">
             <div class="tv-bar">
@@ -862,6 +861,13 @@
                 <i data-ic="bell"></i><b></b>
               </button>
               <span class="grow"></span
+              ><button
+                type="button"
+                class="pillbtn tb"
+                id="tvOverview"
+                data-tip="Everything on this asset: where it trades, its funding, the large accounts"
+              >
+                <i data-ic="shrink"></i><span>Overview</span></button
               ><button
                 type="button"
                 class="pillbtn tb"
@@ -1042,6 +1048,19 @@
       </section>
 
       <section class="view" id="view-coin" hidden>
+        <!-- the assets, beside the page of one of them: the same list as beside the large chart, in a window wide enough for it -->
+        <aside class="wl card flush coin-rail" id="coinRail">
+          <div class="wl-h">
+            <input id="crSearch" class="field full" type="search" placeholder="Symbol or DEX" autocomplete="off" /><button
+              type="button"
+              class="iconbtn"
+              id="crHide"
+              aria-label="Hide the list of assets"
+              data-tip="Hide this list"
+            ></button>
+          </div>
+          <div id="crBody" class="wl-body"></div>
+        </aside>
         <div class="page coin-page">
           <div class="coin-hero">
             <div class="ch-w" id="coinHero"></div>
@@ -1493,7 +1512,7 @@
             <div class="kg">Search</div>
             <div class="kr"><kbd>↑</kbd><kbd>↓</kbd><span>Move</span></div>
             <div class="kr"><kbd>Return</kbd><span>Open under its row</span></div>
-            <div class="kr"><kbd>⇧Return</kbd><span>Open in Chart</span></div>
+            <div class="kr"><kbd>⇧Return</kbd><span>Open the large chart</span></div>
             <div class="kr"><kbd>sol 4h</kbd><span>Chart at a timeframe</span></div>
             <div class="kr"><kbd>btc 50k</kbd><span>Alert at a price</span></div>
             <div class="kr"><kbd>long sol 10k</kbd><span>What the trade costs</span></div>

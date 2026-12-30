@@ -34,19 +34,19 @@ With Docker, on a server or at an address of your own: [docs/hosting.md](docs/ho
 
 <table>
 <tr>
-<td width="50%"><b>Chart</b><br><img alt="The order book, the trades and the estimated liquidations" src="docs/pictures/chart.webp"></td>
+<td width="50%"><b>Chart</b><br><img alt="One asset: its chart, where it trades, what the large accounts hold and what a move would liquidate" src="docs/pictures/chart.webp"></td>
 <td><b>Positions</b><br><img alt="What the large accounts hold, and what a move would liquidate" src="docs/pictures/positions.webp"></td>
 </tr>
 <tr>
 <td><b>Funding</b><br><img alt="Who pays whom, asset by asset, then hour by hour" src="docs/pictures/funding.webp"></td>
-<td><b>An asset</b><br><img alt="The page of SOL" src="docs/pictures/asset.webp"></td>
+<td><b>The large chart</b><br><img alt="The order book, the trades and the estimated liquidations" src="docs/pictures/fullchart.webp"></td>
 </tr>
 </table>
 
 | Key | Page | What it tells |
 |---|---|---|
 | `1` | Markets | What kind of day it is, then every asset, perps or spot: volume and funding against their usual, what the large accounts hold, where it trades |
-| `2` | Chart | One to four charts in 11 timeframes, indicators and drawings, the order book, the trades, and where liquidations are expected |
+| `2` | Chart | One asset: its chart, what each DEX holds of it, its funding, what the large accounts hold and what a move would liquidate. **Full chart** makes it large: one to four charts in 11 timeframes, indicators and drawings, the order book, the trades |
 | `3` | Positions | What the Hyperliquid accounts with $500K open or more hold, where they came in, and what a fall or a rise would liquidate |
 | `4` | Funding | Which side pays on each asset and how much a day, then the same hour by hour |
 | `5` | Stocks | The perps against the shares: where Wall Street should open, how often that was right, the next reports |
@@ -58,7 +58,7 @@ With Docker, on a server or at an address of your own: [docs/hosting.md](docs/ho
 | `S` | Signals | The assets far from their own normal, and what happened the last times |
 | `P` | Predictions | The odds of Polymarket, next to the price |
 
-Each asset has a page of its own, `/coin/SOL`. `/` searches, and `?` lists every shortcut. It works on a phone too.
+A click on an asset anywhere opens that same page, `/coin/SOL`. `/` searches, and `?` lists every shortcut. It works on a phone too.
 
 ![Markets, SOL and When on a phone](docs/pictures/phones.webp)
 

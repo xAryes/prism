@@ -588,9 +588,15 @@ td .rd,
 .ch-f u {
   text-decoration: none;
 }
-/* four pictures side by side on a small screen: the colours alone say which side is which */
-@media (min-width: 900px) and (max-width: 1370px) {
+/* four pictures side by side where each has under 390 px: the colours alone say which side is which (at 1440 px the foot of this one ran into the next) */
+@media (min-width: 900px) and (max-width: 1560px) {
   .coin-hist [data-id='net'] .ch-f u {
+    display: none;
+  }
+}
+/* the same when the list of assets stands beside the page and takes 240 px of the window */
+@media (min-width: 1680px) and (max-width: 1800px) {
+  #view-coin:not(.norail) .coin-hist [data-id='net'] .ch-f u {
     display: none;
   }
 }

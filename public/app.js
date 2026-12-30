@@ -1178,7 +1178,7 @@ $('#sum').addEventListener('click', (e) => {
     S.tapeF.side = 'liq';
     S.tapeF.min = 0;
     setView('flow');
-  } else setView(to);
+  } else goView(to);
 });
 function canvas2d(c) {
   const dpr = window.devicePixelRatio || 1,
@@ -1837,7 +1837,7 @@ function openXp(k, { toggle = true, after = null, cols = colsNow().length, stock
       <span class="xp-px" id="xMid">--</span><span id="xCh"></span>
       <span class="grow"></span>
       <div class="seg small" id="xTf">${MAIN_TFS.map((t) => `<button data-tf="${t}" class="${t === xp.tf ? 'on' : ''}">${t}</button>`).join('')}</div>${layerTools()}
-      <button class="pillbtn tb" id="xChart" data-tip="Open in Chart">${ic('expand')}<span>Full chart</span></button><button class="pillbtn tb" id="xCoin" data-tip="${esc(r.base)} on every DEX: books, costs, history">${ic('assets')}<span><span class="wd">${esc(r.base)} </span>page</span></button><button class="pillbtn tb" id="xAlert" data-alerts data-tip="Alert me about ${esc(r.base)}">${ic('bellplus')}<span>Alert</span></button>
+      <button class="pillbtn tb" id="xChart" data-tip="The large chart: order book, trades, up to four charts">${ic('expand')}<span>Full chart</span></button><button class="pillbtn tb" id="xCoin" data-tip="${esc(r.base)} on every DEX: books, costs, history">${ic('assets')}<span><span class="wd">${esc(r.base)} </span>page</span></button><button class="pillbtn tb" id="xAlert" data-alerts data-tip="Alert me about ${esc(r.base)}">${ic('bellplus')}<span>Alert</span></button>
       ${tradeBtn(r, VN(r.venue), `Trade<span class="on-v"> on ${VN(r.venue)}</span>`)}
       <button class="ticon" id="xClose" aria-label="Close" data-tip="Close (Esc)">${ic('x')}</button>
     </div>
@@ -5678,61 +5678,50 @@ const venueGap = (r, head, unit = ' bps') => {
   const d = gapBy(r, head);
   return `<span${d?.far ? ' class="far"' : ''}${d?.tip ? ` data-tip="${esc(d.tip)}"` : ''}>${gapText(d?.g, unit)}</span>`;
 };
-// The list, and under it the coin on the chart venue by venue with how far each price is from the chart's. The block sits at the foot so nothing moves under the pointer.
+// The assets beside a chart, the largest first. Beside the large chart a row is a market and a click charts it; beside the page of an asset a click opens
+// that asset's page. Each DEX's own price of the asset on the chart stood under this list until 30 December 2026: a second list in the same column read as
+// clutter, and those prices are on the asset's page, in "Where it trades" and "On each DEX"
 let wlOf = 0,
-  wlAll = false; // how many markets the list was drawn from: the others arrive a moment after those of Solana · every venue, or the largest
+  crOf = 0; // how many markets each list was drawn from: the others arrive a moment after those of Solana
+const listRow = (r, on) =>
+    `<div class="wl-row${on ? ' on' : ''}" data-k="${esc(r.k)}" data-coin="${esc(r.base)}"><span class="mks">${mk(r, { name: false })}${star(r.base)}</span><span class="px"><b>${px(r.mid)}</b><span class="${cls(r.ch24, 1)}">${pct(r.ch24, 1)}</span></span></div>`,
+  listTick = (body) => {
+    for (const el of body.children) {
+      if (!dirty.rows.has(el.dataset.k)) continue;
+      const r = S.rows.get(el.dataset.k);
+      if (!r) continue;
+      const [p, c] = el.querySelector('.px').children;
+      p.textContent = px(r.mid);
+      c.textContent = pct(r.ch24, 1);
+      c.className = cls(r.ch24, 1);
+    }
+  };
 function renderWatchlist(full) {
-  const body = $('#wlBody'),
-    foot = $('#wlVenues'),
-    cur = S.rows.get(S.chartSel);
+  const body = $('#wlBody');
   if (full || wlOf !== S.rows.size || !body.children.length) {
     wlOf = S.rows.size;
     body.innerHTML =
       chartCoins($('#wlSearch').value)
-        .map(
-          ({ r }) =>
-            `<div class="wl-row${r.k === S.chartSel ? ' on' : ''}" data-k="${esc(r.k)}" data-coin="${esc(r.base)}"><span class="mks">${mk(r, { name: false })}${star(r.base)}</span><span class="px"><b>${px(r.mid)}</b><span class="${cls(r.ch24, 1)}">${pct(r.ch24, 1)}</span></span></div>`,
-        )
+        .map(({ r }) => listRow(r, r.k === S.chartSel))
         .join('') || '<div class="note">No market matches this search.</div>';
-    const vs = cur
-      ? oiRows()
-          .filter((r) => r.base === cur.base)
-          .sort((a, b) => openSize(b) - openSize(a))
-      : [];
-    // the largest ones: the list above keeps the room. The one on the chart is always there
-    const few = Math.max(8, Math.round(innerHeight / 90)),
-      cut = !wlAll && vs.length > few + 2,
-      here = cut ? vs.filter((r, i) => i < few || r === cur) : vs;
-    foot.innerHTML =
-      vs.length > 1
-        ? `<div class="wl-vh"><b>${esc(cur.base)} on ${vs.length} DEXs</b><span data-tip="How far each price is from the one on the chart, in bps (0.01%).\nBright: further than most markets of that DEX">gap, bps</span></div>${here.map((r) => `<button type="button" class="wl-row sub${r === cur ? ' on' : ''}" data-k="${esc(r.k)}" aria-pressed="${r === cur}"><span class="mks">${vdot(r.venue)}${VN(r.venue)}</span><span class="px"><b${oldPx(r) ? ' class="was"' : ''}>${px(priceBy(r, cur))}</b>${r === cur ? '<span class="w">chart</span>' : venueGap(r, cur, '')}</span></button>`).join('')}${cut || (wlAll && vs.length > few + 2) ? `<button type="button" class="wl-more" aria-expanded="${wlAll}">${wlAll ? 'Show fewer' : `Show all ${vs.length}`}${ic('down')}</button>` : ''}`
-        : '';
     return;
   }
-  for (const el of body.children) {
-    if (!dirty.rows.has(el.dataset.k)) continue;
-    const r = S.rows.get(el.dataset.k);
-    if (!r) continue;
-    const [p, c] = el.querySelector('.px').children;
-    p.textContent = px(r.mid);
-    c.textContent = pct(r.ch24, 1);
-    c.className = cls(r.ch24, 1);
+  listTick(body);
+}
+/** the same list beside the page of an asset, in a window wide enough for it */
+function renderCoinRail(full) {
+  const body = $('#crBody');
+  if (!body.offsetParent) return; // a narrow window, or the list put away
+  if (full || crOf !== S.rows.size || !body.children.length) {
+    crOf = S.rows.size;
+    body.innerHTML =
+      chartCoins($('#crSearch').value)
+        .map(({ r }) => listRow(r, r.base === COIN.base))
+        .join('') || '<div class="note">No asset matches this search.</div>';
+    body.querySelector('.wl-row.on')?.scrollIntoView({ block: 'nearest' });
+    return;
   }
-  if (cur)
-    for (const el of foot.querySelectorAll('[data-k]')) {
-      const r = S.rows.get(el.dataset.k);
-      if (!r || (!dirty.rows.has(r.k) && !dirty.rows.has(cur.k))) continue;
-      const [p, c] = el.querySelector('.px').children;
-      p.textContent = px(priceBy(r, cur));
-      if (r !== cur) {
-        const d = gapBy(r, cur),
-          t = gapText(d?.g, '');
-        if (c.textContent !== t) c.textContent = t;
-        c.classList.toggle('far', !!d?.far);
-        if (d?.tip) c.dataset.tip = d.tip;
-        else delete c.dataset.tip;
-      }
-    }
+  listTick(body);
 }
 
 // The active pane's market picker stays available in chart-only Fit, with asset-kind filters and search.
@@ -5923,11 +5912,39 @@ $('#tvPeek').onclick = () => peek();
 // the list of markets can be put away: the chart takes its place, and the name above the chart still picks a market
 function listShown(on) {
   $('.tv').classList.toggle('nolist', !on);
+  $('#view-coin').classList.toggle('norail', !on); // one setting for the list beside the large chart and beside the page of an asset
   keepUI('list', on);
   $('#wlShow').hidden = on;
+  $('#crShow').hidden = on;
+  if (on) renderCoinRail(true);
 }
 $('#wlHide').innerHTML = ic('right');
 $('#wlHide').onclick = () => listShown(false);
+$('#crHide').innerHTML = ic('right');
+$('#crHide').onclick = () => listShown(false);
+$('.coin-hero').prepend(
+  Object.assign(document.createElement('button'), {
+    type: 'button',
+    id: 'crShow',
+    className: 'iconbtn',
+    hidden: true,
+    ariaLabel: 'Show the list of assets',
+    innerHTML: ic('menu'),
+    onclick: () => listShown(true),
+  }),
+);
+$('#crSearch').oninput = () => renderCoinRail(true);
+$('#crBody').onclick = (e) => {
+  const row = e.target.closest('.wl-row');
+  if (row && row.dataset.coin !== COIN.base) openCoin(row.dataset.coin);
+};
+// back from the large chart to the page of its asset, where "Chart" in the menu opens again from then on
+$('#tvOverview').onclick = () => {
+  const b = S.rows.get(S.chartSel)?.base;
+  if (!b) return;
+  keepUI('chart', 'asset');
+  openCoin(b);
+};
 $('.tv-bar').prepend(
   Object.assign(document.createElement('button'), {
     type: 'button',
@@ -6072,6 +6089,16 @@ function openChart(k) {
   S.chartSel = k;
   setView('chart');
 }
+/** "Chart" in the menu is one asset: its chart with everything the DEXs say about it, the page a click on an asset opens anywhere.
+ *  The large chart, with the order book and the trades beside it and up to four charts at once, is one click further (Full chart).
+ *  It opens first again when that is where one left it */
+function openAsset() {
+  const base = COIN.last || S.rows.get(S.chartSel)?.base || localStorage.getItem('sl:lastCoin') || 'BTC';
+  if (UI.chart === 'full' || !coinRows(base).length) return setView('chart');
+  openCoin(base);
+}
+/** a page by its name in the menu */
+const goView = (v) => (v === 'chart' ? openAsset() : setView(v));
 // every venue's order book as one: the coin page's picture and trade cost, and "All venues" on Chart
 const SPOTS = createSpot({
   perpsOf,
@@ -6273,6 +6300,8 @@ function openCoin(base) {
   if (same) NAV.restoring = true;
   const other = COIN.base !== base;
   COIN.base = base;
+  COIN.last = base; // the asset last looked at, here or on the large chart: "Chart" in the menu opens it again
+  localStorage.setItem('sl:lastCoin', base);
   setView('coin');
   if (other) $('.coin-page').scrollTop = 0;
   NAV.restoring = was;
@@ -6288,6 +6317,8 @@ function openCoin(base) {
     COIN.fit = null;
     BOOKS.open(base);
     sendFocus();
+    $$('#crBody .wl-row').forEach((el) => el.classList.toggle('on', el.dataset.coin === base));
+    $('#crBody .wl-row.on')?.scrollIntoView({ block: 'nearest' });
   }
   const top = coinRows(base)[0];
   if (!top) return;
@@ -6356,6 +6387,7 @@ setInterval(() => {
 function coinFrame() {
   const r = COIN.src?.base === COIN.base && dirty.rows.has(COIN.src?.k) && S.rows.get(COIN.src.k);
   if (r) COIN.chart.tick(r);
+  renderCoinRail(false);
 }
 const coinRows = (base) => marketsOf(base).sort((a, b) => (b.oi || 0) - (a.oi || 0) || (b.vol24 || 0) - (a.vol24 || 0));
 function renderCoin() {
@@ -6408,7 +6440,7 @@ function renderCoin() {
   if (COIN.actFor !== base) {
     COIN.actFor = base;
     $('#coinAct').innerHTML =
-      `<div class="seg small" id="coinTf">${MAIN_TFS.map((t) => `<button data-tf="${t}" class="${t === COIN.tf ? 'on' : ''}">${t}</button>`).join('')}</div><span class="grow"></span>${layerTools()}<button class="pillbtn tb" id="coinAlert" data-alerts data-tip="Tell me when it gets to a price">${ic('bellplus')}<span>Alert</span></button><button class="pillbtn tb" id="coinChartBtn" data-tip="The Chart page: order book, trades, more panes">${ic('expand')}<span>Full chart</span></button><span id="coinTrade"></span>`;
+      `<div class="seg small" id="coinTf">${MAIN_TFS.map((t) => `<button data-tf="${t}" class="${t === COIN.tf ? 'on' : ''}">${t}</button>`).join('')}</div><span class="grow"></span>${layerTools()}<button class="pillbtn tb" id="coinAlert" data-alerts data-tip="Tell me when it gets to a price">${ic('bellplus')}<span>Alert</span></button><button class="pillbtn tb" id="coinChartBtn" data-tip="The large chart: order book, trades, up to four charts">${ic('expand')}<span>Full chart</span></button><span id="coinTrade"></span>`;
     $('#coinTf').onclick = (e) => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -6418,8 +6450,10 @@ function renderCoin() {
       loadCoinChart(COIN.base);
     };
     $('#coinAlert').onclick = (e) => AL.toggle(e.currentTarget);
-    $('#coinChartBtn').onclick = () =>
+    $('#coinChartBtn').onclick = () => {
+      keepUI('chart', 'full'); // "Chart" in the menu opens the large chart from now on, until Overview is asked for there
       openChart((COIN.src?.base === COIN.base ? COIN.src : lead(coinRows(COIN.base), talks) || L).k);
+    };
   }
   // the page can open before every venue has said its markets, or while the leading one is slow: the chart goes to it once it can
   if (COIN.src?.base === base && COIN.src.k !== L.k && COIN.fit !== base && settled()) {
@@ -7175,7 +7209,7 @@ function pickPalette(chart) {
   if (!r) return;
   closePalette();
   if (r.cmd) return runCommand(r.cmd);
-  if (r.page) return r.page === 'alerts' ? AL.open() : setView(r.page);
+  if (r.page) return r.page === 'alerts' ? AL.open() : goView(r.page);
   if (r.coin) return chart ? openChart(r.r.k) : openCoin(r.coin);
   if (chart || S.view === 'chart') openChart(r.k);
   else {
@@ -7294,12 +7328,20 @@ function setView(v) {
   }
   document.documentElement.dataset.view = v;
   if (S.view && S.view !== v) keepScroll(S.view);
-  if (S.view === 'chart' && v !== 'chart') tv.left = Date.now();
+  if (S.view === 'chart' && v !== 'chart') {
+    tv.left = Date.now();
+    const b = S.rows.get(S.chartSel)?.base;
+    if (b) {
+      COIN.last = b;
+      localStorage.setItem('sl:lastCoin', b);
+    }
+  }
   if (xp.el && !xp.el.closest(`#view-${v}`)) closeXp();
   S.view = v;
   setPath(v);
   credit(v);
-  $$('.nav button').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+  // the page of an asset is what "Chart" opens: it is lit in the menu there too
+  $$('.nav button').forEach((b) => b.classList.toggle('on', b.dataset.view === v || (v === 'coin' && b.dataset.view === 'chart')));
   {
     const n = $('.nav'),
       on = $('.nav button.on');
@@ -7567,14 +7609,7 @@ for (const id of ['#carryBody', '#tapeBody'])
     const el = e.target.closest('[data-k]');
     if (el) coinOf(el.dataset.k);
   });
-$('#wlBody').onclick = $('#wlVenues').onclick = (e) => {
-  if (e.target.closest('.wl-more')) {
-    wlAll = !wlAll;
-    renderWatchlist(true);
-    $('#wlVenues').scrollTop = 0;
-    $('#wlVenues .wl-more')?.focus({ preventScroll: true });
-    return;
-  }
+$('#wlBody').onclick = (e) => {
   const row = e.target.closest('.wl-row');
   if (row && row.dataset.k !== S.chartSel) {
     S.chartSel = row.dataset.k;
@@ -7582,7 +7617,7 @@ $('#wlBody').onclick = $('#wlVenues').onclick = (e) => {
     $('.wl-body .wl-row.on')?.scrollIntoView({ block: 'nearest' });
   }
 };
-$$('.nav button').forEach((b) => (b.onclick = () => setView(b.dataset.view)));
+$$('.nav button').forEach((b) => (b.onclick = () => goView(b.dataset.view)));
 // ⌘-click, ctrl-click or a middle click on a page name or a coin opens it in a new tab, like a link
 function newTabTarget(e) {
   const nb = e.target.closest('.nav button[data-view]');
@@ -7591,7 +7626,7 @@ function newTabTarget(e) {
     '#rsiMap [data-b], #rsChart [data-b], #scrBody [data-b], #pmBody [data-b], #fdLists [data-b]',
   );
   const kr = e.target.closest(
-      '#carryBody [data-k], #tapeBody [data-k], #bigTrades [data-k], #liqList [data-k], #map [data-k], #mktBody tr.mrow[data-k], #assetBody tr.mrow[data-k], #wlBody [data-k], #coinVenBody [data-k]',
+      '#carryBody [data-k], #tapeBody [data-k], #bigTrades [data-k], #liqList [data-k], #map [data-k], #mktBody tr.mrow[data-k], #assetBody tr.mrow[data-k], #wlBody [data-k], #crBody [data-k], #coinVenBody [data-k]',
     ),
     kb = kr && S.rows.get(kr.dataset.k)?.base;
   if (kb) return `/coin/${encodeURIComponent(kb)}`;
@@ -7673,7 +7708,7 @@ $$('[data-goto]').forEach(
   (a) =>
     (a.onclick = (e) => {
       e.preventDefault();
-      setView(a.dataset.goto);
+      goView(a.dataset.goto);
     }),
 );
 
@@ -7844,7 +7879,7 @@ document.addEventListener('keydown', (e) => {
     return;
   const views = ['markets', 'chart', 'positions', 'carry', 'stocks', 'when', 'map', 'flow', 'assets', 'network'];
   if (/^[0-9]$/.test(e.key)) {
-    setView(views[(+e.key + 9) % 10]);
+    goView(views[(+e.key + 9) % 10]);
     e.preventDefault();
   } else if (e.key === 's' || e.key === 'S') setView('screener');
   else if (e.key === 'p' || e.key === 'P') setView('predictions');
@@ -7929,6 +7964,12 @@ document.addEventListener('keydown', (e) => {
       activate(tv.panes.indexOf(p));
       if (!p.chart.addLine()) toast('Point at the chart first, then press H');
     }
+  } else if ((e.key === 'j' || e.key === 'k') && S.view === 'coin') {
+    // the next asset of the list, as beside the large chart (the arrows scroll this page)
+    const l = chartCoins($('#crSearch').value),
+      i = l.findIndex((c) => c.r.base === COIN.base),
+      n = l[Math.max(0, Math.min(l.length - 1, i + (e.key === 'j' ? 1 : -1)))];
+    if (n && n.r.base !== COIN.base) openCoin(n.r.base);
   } else if (
     (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'j' || e.key === 'k') &&
     (S.view === 'markets' || S.view === 'chart')
@@ -8726,6 +8767,10 @@ if (initial === null) {
     if (last.startsWith('coin/')) history.replaceState(null, '', `/${last}`);
   }
 }
+// "Chart" opened by its plain address is the page of the asset last looked at. An address that names its markets,
+// or the large chart when that is where it was left, opens the large chart
+if (initial === 'chart' && !chartOf && !/[?&]c=/.test(location.search) && UI.chart !== 'full')
+  initial = `coin/${localStorage.getItem('sl:lastCoin') || 'BTC'}`;
 if (VIEWS.includes(initial)) setView(initial);
 else drawKind();
 // a coin link waits for that coin's first prices (saying so), and gives up with a message if no venue lists it
