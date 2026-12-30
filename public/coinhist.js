@@ -104,10 +104,11 @@ export function createHist(o) {
       net: {
         title: `Bought minus sold${d.net?.venues.length === 1 ? ` <small>on ${esc(d.net.on)}</small>` : ''}`,
         tip: 'What is bought beyond what is sold by those who take the price on offer: every trade has two sides, theirs is the one in a hurry',
-        fig:
-          d.net?.day != null
-            ? `<span class="${d.net.day > 0 ? 'up' : 'dn'}">${usd(d.net.day, { sign: true })}</span> <small>in 24h</small>`
-            : '',
+        // the figure beside the asset's name counts the 24 hours up to now; the hours of this picture are read every few minutes. One page showed both,
+        // $62M apart during a fast hour: the title takes the same figure as the name, and the picture's own total only while that one is not known
+        fig: ((v) => (v != null ? `<span class="${v > 0 ? 'up' : 'dn'}">${usd(v, { sign: true })}</span> <small>in 24h</small>` : ''))(
+          c?.cvd24 ?? d.net?.day,
+        ),
         pic: heard < 0.05 ? null : netPic(d.net),
         none:
           heard < 0.05
