@@ -1553,6 +1553,23 @@ html[data-id='c'] .top .nav .hd-more {
   right: 0;
   min-width: 224px;
 }
+/* who made the pieces Prism carries: small print under the menu, not a mark on the charts */
+.hd-menu .hd-made {
+  max-width: 236px;
+  margin: 6px 4px 2px;
+  padding: 8px 6px 4px;
+  border-top: 1px solid var(--line2);
+  font: 400 11px/1.45 var(--sans);
+  color: var(--muted);
+}
+.hd-menu .hd-made a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.hd-menu .hd-made a:is(:hover, :focus-visible) {
+  color: var(--fg);
+}
 html[data-id='c'] .top .hd-menu > :is(button, a) {
   display: grid;
   grid-template-columns: 20px 1fr auto auto;

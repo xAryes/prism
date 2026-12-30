@@ -1,4 +1,4 @@
-// The local TradingView: candles + volume, overlays (EMA, Bollinger, VWAP), RSI / MACD panes,
+// The chart: candles + volume, overlays (EMA, Bollinger, VWAP), RSI / MACD panes,
 // other venues overlaid on the same scale, horizontal lines, and live updates from the trade stream.
 import {
   createChart,
@@ -37,6 +37,7 @@ function baseOptions() {
       fontFamily: "'Geist Mono', ui-monospace, monospace",
       fontSize: 11,
       panes: { separatorColor: css('--line2') || '#2a2a2a', separatorHoverColor: '#444', enableResize: true },
+      attributionLogo: false, // no mark on the charts: the line and the link the library's licence asks for are in the menu (index.html, .hd-made)
     },
     grid: { vertLines: { color: css('--line') || '#1c2128' }, horzLines: { color: css('--line') || '#1c2128' } },
     rightPriceScale: { borderColor: css('--line2') || '#2a2a2a', entireTextOnly: true }, // a price that would be cut at an edge is left out
