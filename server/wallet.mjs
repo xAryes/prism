@@ -2,7 +2,7 @@
 // traded. All of it is Hyperliquid's own count. Only the accounts whales.mjs follows are answered, so that a page cannot have Prism look up anybody.
 import { xm } from './store.mjs';
 import { hl } from './exchanges/hl.mjs';
-import { followed } from './whales.mjs';
+import { followed, isWallet } from './whales.mjs';
 import { num } from './util.mjs';
 
 const MINUTE = 60_000,
@@ -87,7 +87,7 @@ export function tell(a, states, book, fills, market) {
 /** null: not one of the accounts that are followed */
 export function walletOf(address) {
   const a = String(address || '').toLowerCase();
-  if (!/^0x[0-9a-f]{40}$/.test(a) || !followed(a)) return null;
+  if (!isWallet(a) || !followed(a)) return null;
   const was = memo.get(a);
   if (was && Date.now() - was.at < MINUTE) return was.v;
   const v = Promise.all([

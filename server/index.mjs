@@ -72,7 +72,7 @@ import { nextRound, runStudies, studies } from './stockstudies.mjs';
 import { startAnalytics, liqTotals } from './analytics.mjs';
 import { startRecord, recordState } from './record.mjs';
 import { startDexHist, dexHist } from './dexhist.mjs';
-import { knownOf, startWhales, whales, whalesOf, whaleState } from './whales.mjs';
+import { isWallet, knownOf, starsOf, startWhales, whales, whalesOf, whaleState } from './whales.mjs';
 import { walletOf } from './wallet.mjs';
 import {
   startCombined,
@@ -1304,6 +1304,8 @@ const handler = async (req, res) => {
     if (u.pathname === '/api/head') return json(res, 200, headOf(String(q.venue || '')));
     if (u.pathname === '/api/coinhist') return json(res, 200, await assetHist(String(q.base || ''), q.want));
     if (u.pathname === '/api/studies') return json(res, 200, studies());
+    if (u.pathname === '/api/whales' && q.f != null)
+      return json(res, 200, starsOf(String(q.f).toLowerCase().split(',').filter(isWallet).slice(0, 40)));
     if (u.pathname === '/api/whales') return json(res, 200, q.base ? whalesOf(String(q.base)) : whales());
     if (u.pathname === '/api/wallet') {
       const w = await walletOf(q.a);

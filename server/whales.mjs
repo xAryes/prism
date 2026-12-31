@@ -18,10 +18,12 @@ const FOLLOW = 500_000,
   MOST = 8000; // dollars open for an account to be followed, for a position to be counted, for a change to be told · accounts looked at
 const day = 86_400_000,
   W = new Map(),
+  STAR = new Map(), // address → when a page or a chat last asked for it: the accounts somebody follows by hand
   SEEN = new Map(); // address → { av, at, x: also has stocks, p: Map(market → [coins (minus when short), entry, liquidation price or null, leverage]) } · address → when it was last looked at
 let list = [],
   listAt = 0,
   moves = [],
+  small = [], // the lesser changes of the accounts somebody follows: in a list of their own, so that they push nothing out of the other
   hist = {},
   looks = () => 0;
 try {
@@ -31,7 +33,9 @@ try {
   list = d.list || [];
   listAt = d.listAt || 0;
   moves = d.moves || [];
+  small = d.small || [];
   hist = d.hist || {};
+  for (const [a, t] of d.star || []) STAR.set(a, t);
 } catch {
   /* first start */
 }
@@ -42,7 +46,9 @@ const text = () =>
     list,
     listAt,
     moves: moves.slice(0, 400),
+    small,
     hist,
+    star: [...STAR],
   });
 const save = async () => {
   try {
@@ -92,10 +98,20 @@ function urgent(w, t) {
   }
   return false;
 }
-/** What one account holds now. */
+/** What one account holds now. One reading of an account at a time: two would tell the same change twice. */
+const busy = new Set();
 async function look(a, prio) {
+  if (busy.has(a)) return;
+  busy.add(a);
+  try {
+    await readOne(a, prio);
+  } finally {
+    busy.delete(a);
+  }
+}
+async function readOne(a, prio) {
   const was = W.get(a),
-    all = !was || Date.now() - (SEEN.get(a) || 0) > day / 2,
+    all = !was || STAR.has(a) || Date.now() - (SEEN.get(a) || 0) > day / 2,
     ask = async (dex) => hl({ type: 'clearinghouseState', user: a, ...(dex ? { dex } : {}) }, prio),
     l = [await ask(''), ...(all || was.x ? [await ask('xyz')] : [])],
     p = new Map();
@@ -114,12 +130,12 @@ async function look(a, prio) {
   let sum = 0;
   for (const [k, v] of p) sum += usdOf(k, v);
   if (was) changes(a, was, p, t);
-  if (sum >= (was ? FOLLOW * 0.6 : FOLLOW))
+  if (sum >= (was ? FOLLOW * 0.6 : FOLLOW) || STAR.has(a))
     W.set(a, { av, at: t, x: [...p.keys()].some((k) => k.startsWith('xyz:')), p });
   else W.delete(a);
 }
-/** What a followed account did since it was last read: the changes of half a million dollars and more. */
-function changes(a, was, p, t) {
+/** What an account did since it was last read: the changes of half a million dollars and more that are a twentieth of the position at least, and every one of a hundred thousand for an account somebody follows. */
+export function changes(a, was, p, t) {
   for (const k of new Set([...was.p.keys(), ...p.keys()])) {
     const m = xm.get(`hyperliquid:${k}`),
       px = priceOf(k);
@@ -127,8 +143,9 @@ function changes(a, was, p, t) {
     const x = was.p.get(k)?.[0] || 0,
       y = p.get(k)?.[0] || 0,
       usd = Math.abs(y - x) * px;
-    if (usd < MOVE || usd < Math.abs(x) * px * 0.05) continue;
-    moves.unshift({
+    const minor = usd < MOVE || usd < Math.abs(x) * px * 0.05;
+    if (minor && !(STAR.has(a) && usd >= COUNT)) continue;
+    (minor ? small : moves).unshift({
       t,
       since: was.at,
       a,
@@ -142,7 +159,31 @@ function changes(a, was, p, t) {
     });
   }
   if (moves.length > 400) moves.length = 400;
+  if (small.length > 400) small.length = 400;
 }
+// ---------- the accounts somebody follows by hand ----------
+const DAY7 = 7 * day,
+  MOST_STARS = 200;
+export const isWallet = (a) => /^0x[0-9a-f]{40}$/.test(a);
+/** These are followed by somebody: read every minute, kept while they are asked for, even with little open. Only accounts that are already known: a page cannot have Prism look up anybody. */
+export function star(l) {
+  const t = Date.now();
+  for (const a of l) if (STAR.has(a) || (W.has(a) && STAR.size < MOST_STARS)) STAR.set(a, t);
+}
+async function starred() {
+  const t = Date.now();
+  for (const [a, at] of STAR) if (t - at > DAY7) STAR.delete(a);
+  const due = [...STAR.keys()]
+    .filter((a) => t - (W.get(a)?.at || 0) > 55_000)
+    .sort((a, b) => (W.get(a)?.at || 0) - (W.get(b)?.at || 0))
+    .slice(0, 40);
+  for (const a of due) await look(a, 2).catch(() => {});
+}
+/** What these accounts have done since a time, the newest first. */
+export const movesOf = (l, since = 0) => {
+  const set = new Set(l);
+  return [...moves, ...small].filter((m) => m.t > since && set.has(m.a)).sort((a, b) => b.t - a.t);
+};
 let state = { left: 0 };
 /** Round and round: the large accounts are read again every quarter of an hour while somebody looks (every hour when nobody does), the rest of the list twice a day. */
 async function run() {
@@ -358,6 +399,37 @@ export function whalesOf(base) {
       }
     : { base };
 }
+/** Accounts in words the pages read: what each has open in all, what that makes, and its largest position. */
+function people(l) {
+  const by = new Map(l?.map((a) => [a, []]));
+  for (const x of sums().all) {
+    const had = by.get(x[0]);
+    if (had) had.push(x);
+    else if (!l) by.set(x[0], [x]);
+  }
+  return [...by]
+    .map(([a, p]) => {
+      const w = W.get(a),
+        o = { a, n: short(a), usd: 0, pnl: 0, n1: p.length, av: w ? Math.round(w.av) : null, at: w?.at };
+      let top = null;
+      for (const x of p) {
+        const [, k, v, , usd] = x;
+        o.usd += usd;
+        o.pnl += v[0] * ((priceOf(k) || v[1]) - v[1]);
+        if (!top || usd > top[4]) top = x;
+      }
+      return { ...o, usd: Math.round(o.usd), pnl: Math.round(o.pnl), top };
+    })
+    .sort((x, y) => (y.top?.[4] || 0) - (x.top?.[4] || 0)) // by the largest single bet: by all it has open, those with forty positions on both sides would come first
+    .slice(0, l ? 200 : 60)
+    .map(({ top, ...o }) => ({ ...o, p: top ? told(top[0], top[1], top[2], top[3]) : null }));
+}
+/** The accounts asked for by name, and what they did in the last week. */
+export function starsOf(l) {
+  star(l);
+  const known = l.filter((a) => STAR.has(a));
+  return { at: Date.now(), list: people(known), moves: movesOf(known, Date.now() - DAY7).slice(0, 100) };
+}
 /** Every asset, the largest positions of all, those the nearest to their liquidation price, and the last moves. */
 export function whales() {
   const { by, all } = sums(),
@@ -376,6 +448,7 @@ export function whales() {
     rows: [...by.values()]
       .map((o) => ({ ...brief(o), was: change(o.base) }))
       .sort((x, y) => y.long.usd + y.short.usd - x.long.usd - x.short.usd),
+    who: people(),
     top: l.slice(0, 40).map((x) => told(x.a, x.k, x.v, x.m)),
     near: near.slice(0, 30).map((x) => told(x.a, x.k, x.v, x.m)),
     moves: moves.slice(0, 60),
@@ -397,6 +470,13 @@ function note() {
 export function startWhales(viewers) {
   looks = viewers;
   setTimeout(run, 60_000);
+  let on = false;
+  setInterval(async () => {
+    if (on) return;
+    on = true;
+    await starred().catch(() => {});
+    on = false;
+  }, 15_000);
   setInterval(note, 600_000);
   setInterval(save, 600_000);
 }
