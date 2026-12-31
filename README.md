@@ -35,7 +35,7 @@ With Docker, on a server or at an address of your own: [docs/hosting.md](docs/ho
 <table>
 <tr>
 <td width="50%"><b>Chart</b><br><img alt="One asset: its chart, where it trades, what the large accounts hold and what a move would liquidate" src="docs/pictures/chart.webp"></td>
-<td><b>Positions</b><br><img alt="What the large accounts hold, and what a move would liquidate" src="docs/pictures/positions.webp"></td>
+<td><b>Whales</b><br><img alt="The largest accounts of Hyperliquid, and one of them opened: its profit since its first day and what it holds" src="docs/pictures/whales.webp"></td>
 </tr>
 <tr>
 <td><b>Funding</b><br><img alt="Who pays whom, asset by asset, then hour by hour" src="docs/pictures/funding.webp"></td>
@@ -47,7 +47,7 @@ With Docker, on a server or at an address of your own: [docs/hosting.md](docs/ho
 |---|---|---|
 | `1` | Markets | What kind of day it is, then every asset, perps or spot: volume and funding against their usual, what the large accounts hold, where it trades |
 | `2` | Chart | One asset: its chart, what each DEX holds of it, its funding, what the large accounts hold and what a move would liquidate. **Full chart** makes it large: one to four charts in 11 timeframes, indicators and drawings, the order book, the trades |
-| `3` | Positions | What the Hyperliquid accounts with $500K open or more hold, where they came in, and what a fall or a rise would liquidate |
+| `3` | Whales | The largest accounts of Hyperliquid: what each holds, its profit, how far its liquidation is, what it has just done. A click opens one, its star follows it. **By asset** adds up what they hold of each, and what a fall or a rise would liquidate |
 | `4` | Funding | Which side pays on each asset and how much a day, then the same hour by hour |
 | `5` | Stocks | The perps against the shares: where Wall Street should open, how often that was right, the next reports |
 | `6` | When | The hours and the days at which an asset moves, and what is coming up |
@@ -74,7 +74,7 @@ Where each one comes from, DEX by DEX: [docs/data.md](docs/data.md).
 
 ## Alerts
 
-The bell, or a right click on a chart: a price, a move, a funding rate, open interest or a liquidation. It rings in the page and on your desktop. Connect Telegram and it reaches you there with the page closed: make a bot with [BotFather](https://t.me/BotFather), then paste its token under the bell.
+The bell, or a right click on a chart: a price, a move, a funding rate, open interest or a liquidation. The star of a whale: it rings when that account opens, adds, cuts or closes $100K or more. It rings in the page and on your desktop. Connect Telegram and it reaches you there with the page closed: make a bot with [BotFather](https://t.me/BotFather), then paste its token under the bell.
 
 ## Links to the DEXs
 
