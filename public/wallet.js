@@ -69,7 +69,7 @@ export const sayOf = (w) => {
     : 'Nothing open now';
 };
 
-/** o: { $, putIn, ink(name), mark(base), pick(base): back to that asset, moved(address or ''): the address of the page changes with it } */
+/** o: { $, putIn, ink(name), mark(base), pick(base): back to that asset, moved(address or ''): the address of the page changes with it, shown(): it was opened or closed, follows(address), follow(address): its star } */
 export function createWallet(o) {
   const { $, putIn } = o,
     st = { a: '', d: null, at: 0, sheet: null, raf: 0, grow: 0, hot: -1 };
@@ -121,6 +121,7 @@ export function createWallet(o) {
     const w = st.d;
     putIn($('#pwName'), `<b>${esc(short(st.a))}</b>`);
     $('#pwOut').href = EXPLORER + st.a;
+    starred();
     if (!w) {
       putIn($('#pwSay'), '<h2>Reading this wallet…</h2><p>&nbsp;</p>');
       for (const id of ['#pwFig', '#pwRows', '#pwMarks', '#pwDays']) putIn($(id), '');
@@ -172,6 +173,13 @@ export function createWallet(o) {
         .join('')}${w.n1 > 12 ? `<div class="sub">and ${w.n1 - 12} smaller</div>` : ''}`,
     );
   }
+  function starred() {
+    const on = !!st.a && o.follows(st.a),
+      b = $('#pwFollow');
+    b.setAttribute('aria-pressed', on);
+    b.classList.toggle('on', on);
+    b.querySelector('span').textContent = on ? 'Following' : 'Follow';
+  }
   function hover(e) {
     const w = st.d,
       out = $('#pwHover'),
@@ -211,16 +219,21 @@ export function createWallet(o) {
     marks();
     wake();
   }
-  function open(a) {
+  /** quiet: nobody pressed it, so the address of the page stays */
+  function open(a, quiet) {
     a = a.toLowerCase();
-    if (st.a === a) return;
+    if (st.a === a) {
+      if (!quiet) o.moved(a);
+      return;
+    }
     Object.assign(st, { a, d: null, at: 0, hot: -1, grow: 0 });
     $('#psAsset').hidden = true;
     $('#psWallet').hidden = false;
     $('#pwHover').textContent = '';
     words();
     wake();
-    o.moved(a);
+    if (!quiet) o.moved(a);
+    o.shown();
     load();
     if ($('#psWallet').getBoundingClientRect().top < 0) $('#psWallet').scrollIntoView({ block: 'start' });
   }
@@ -230,9 +243,11 @@ export function createWallet(o) {
     $('#psWallet').hidden = true;
     $('#psAsset').hidden = false;
     if (tell) o.moved('');
+    o.shown();
   }
 
   $('#pwBack').addEventListener('click', () => close());
+  $('#pwFollow').addEventListener('click', () => st.a && o.follow(st.a));
   $('#pwRows').addEventListener('click', (e) => {
     const b = e.target.closest('[data-b]')?.dataset.b;
     if (b) o.pick(b);
@@ -249,6 +264,7 @@ export function createWallet(o) {
   return {
     open,
     close,
+    starred,
     again: () => {
       if (st.a && Date.now() - st.at > (st.d ? 60_000 : 8000)) load();
     },

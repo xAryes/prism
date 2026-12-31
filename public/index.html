@@ -71,7 +71,7 @@
       <nav class="nav" aria-label="Pages">
         <button data-view="markets" class="on">Markets</button>
         <button data-view="chart">Chart</button>
-        <button data-view="positions">Positions</button>
+        <button data-view="positions">Whales</button>
         <button data-view="carry">Funding</button>
         <button data-view="stocks">Stocks</button>
         <button data-view="when">When</button>
@@ -968,6 +968,17 @@
           <div class="ps-m">
             <div class="ps-l">
               <div class="filters">
+                <div class="seg" id="psView" role="group" aria-label="What to show">
+                  <button type="button" data-v="whales">Whales</button
+                  ><button type="button" data-v="assets">By asset</button>
+                </div>
+                <span class="wr-sep"></span>
+                <div class="seg" id="psList" role="group" aria-label="Which whales">
+                  <button type="button" data-v="top">Biggest</button
+                  ><button type="button" data-v="near">Near liquidation</button
+                  ><button type="button" data-v="moves">Just moved</button
+                  ><button type="button" data-v="mine">Following <b></b></button>
+                </div>
                 <div class="seg" id="psGroup" role="group" aria-label="Kind of asset">
                   <button type="button" data-v="">All</button><button type="button" data-v="Crypto">Crypto</button
                   ><button type="button" data-v="Stocks">Stocks</button
@@ -975,6 +986,7 @@
                   ><button type="button" data-v="FX">FX</button>
                 </div>
               </div>
+              <div id="psWhales"></div>
               <div class="tablecard">
                 <table class="grid" id="psTable">
                   <thead>
@@ -1030,19 +1042,9 @@
                 <div id="psMarks"></div>
                 <div id="psAxis"></div>
               </div>
-              <div class="ps-two">
-                <div>
-                  <div class="ps-t" id="psBigT"></div>
-                  <div id="psBig"></div>
-                </div>
-                <div>
-                  <div class="ps-t seg small" id="psLow" role="group" aria-label="Which positions">
-                    <button type="button" data-v="big" class="slim">Largest</button
-                    ><button type="button" data-v="near">Closest to liquidation</button
-                    ><button type="button" data-v="moves">Just moved</button>
-                  </div>
-                  <div id="psOther"></div>
-                </div>
+              <div class="ps-big">
+                <div class="ps-t" id="psBigT"></div>
+                <div id="psBig"></div>
               </div>
             </div>
             <div class="ps-d pw" id="psWallet" hidden>
@@ -1052,6 +1054,8 @@
                 </button>
                 <div id="pwName"></div>
                 <span class="grow"></span><span id="pwHover" class="ps-hv"></span
+                ><button type="button" class="pillbtn" id="pwFollow" aria-pressed="false">
+                  <i data-ic="star"></i><span>Follow</span></button
                 ><a class="pillbtn" id="pwOut" target="_blank" rel="noopener">On Hyperliquid<i data-ic="right"></i></a>
               </div>
               <div class="ps-say" id="pwSay"></div>
@@ -1210,6 +1214,8 @@
             <aside class="sg-d" id="sgOne" hidden>
               <div class="ps-h">
                 <span class="sg-nm" id="sgName"></span><span class="grow"></span
+                ><button type="button" class="pillbtn" data-do="whale" id="sgWhale" hidden>
+                  <i data-ic="users"></i>See the whale</button
                 ><button type="button" class="pillbtn" data-do="open">Its page</button
                 ><button type="button" class="pillbtn" data-do="chart">Chart</button
                 ><button type="button" class="pillbtn" data-do="alert" data-alerts-for>Alert</button>
@@ -1514,7 +1520,7 @@
             <div class="kg">Pages</div>
             <div class="kr"><kbd>1</kbd><span>Markets</span></div>
             <div class="kr"><kbd>2</kbd><span>Chart</span></div>
-            <div class="kr"><kbd>3</kbd><span>Positions</span></div>
+            <div class="kr"><kbd>3</kbd><span>Whales</span></div>
             <div class="kr"><kbd>4</kbd><span>Funding</span></div>
             <div class="kr"><kbd>5</kbd><span>Stocks</span></div>
             <div class="kr"><kbd>6</kbd><span>When</span></div>

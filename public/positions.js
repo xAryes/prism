@@ -1,15 +1,18 @@
-// The Positions page: what the largest accounts of Hyperliquid hold on each asset, the price they entered at, and what a fall or a rise would close by force.
+// The Whales page (/positions): the largest accounts of Hyperliquid, one by one with what they hold, make and risk (whalelist.js), or asset by asset: the price they
+// entered at, and what a fall or a rise would close by force.
 // Their positions are public; server/whales.mjs reads them. A picture for the asset picked: the price from left to right, and over each price the dollars liquidated there.
-import { esc, usd, px, pct, cls, hm } from './format.js';
+import { esc, usd, px, pct, cls } from './format.js';
 import { sides, lean, figure, waiting } from './insight.js';
 import { createWallet, isWallet } from './wallet.js';
+import { listOf } from './whalelist.js';
 import { BAYER, cells as sheet, flute, rgb, shades, still } from './light.js';
 
 const CELL = 3,
   STEPS = [2, 5, 10],
   plain = (v, d = 1) => pct(Math.abs(v), d).replace(/^[+−]/, ''),
   all = (r) => r.long.usd + r.short.usd,
-  away = (v) => (Math.abs(v) < 0.001 ? '&lt;0.1%' : plain(v));
+  away = (v) => (Math.abs(v) < 0.001 ? '&lt;0.1%' : plain(v)),
+  wide = () => innerWidth > 1099; // the list and the whale side by side
 /** What is liquidated once the price has gone that far. p: −0.05 for a fall of 5% · lv: { lo, hi, step, longs: [$], shorts: [$] }, a bar for each step of the price */
 export const goneBy = (lv, p) => {
   const mid = (lv.lo + lv.hi) / 2,
@@ -88,7 +91,7 @@ const SORT = {
   up: (r) => r.short.r[1] || null,
 };
 
-/** o: { $, groupOf(base), name(base) → html of an asset, mark(base) → its logo, price(base) → the price now, openCoin, moved(wallet or ''): the address of the page, UI, keepUI, sortHead, sortMark, sortBy, putIn, ink(name) → hex of a CSS colour } */
+/** o: { $, groupOf(base), name(base) → html of an asset, mark(base) → its logo, price(base) → the price now, openCoin, moved(wallet or ''): the address of the page, whales: the wallets somebody follows (alerts.js), UI, keepUI, sortHead, sortMark, sortBy, putIn, ink(name) → hex of a CSS colour } */
 export function createPositions(o) {
   const { $, putIn } = o,
     st = {
@@ -98,14 +101,16 @@ export function createPositions(o) {
       oneAt: 0,
       base: o.UI.ps?.base || 'BTC',
       group: o.UI.ps?.group || '',
-      low: o.UI.ps?.low || 'near',
+      view: o.UI.ps?.view || 'whales',
+      list: o.UI.ps?.list || 'top',
+      own: false, // the whale beside the list was picked: it is not only the first one
       sort: { key: 'all', dir: -1, ...o.UI.pssort },
       sheet: null,
       hot: -1,
       raf: 0,
       grow: 0,
     };
-  const keep = () => o.keepUI('ps', { base: st.base, group: st.group, low: st.low });
+  const keep = () => o.keepUI('ps', { base: st.base, group: st.group, view: st.view, list: st.list });
   const get = (u) =>
     fetch(u)
       .then((r) => r.json())
@@ -370,60 +375,61 @@ export function createPositions(o) {
     };
   }
 
-  // ---------- the two lists ----------
-  const who = (p) => `<button type="button" class="ps-a">${esc(p.n).replace(/…(.*)$/, '<i>…$1</i>')}</button>`,
+  // ---------- the largest on the asset picked ----------
+  const who = (p) => `<button type="button" class="ps-a">${esc(p.n)}</button>`,
     side = (p) => `<b class="${p.side === 'long' ? 'up' : 'dn'}">${p.side}</b>`;
-  const slim = () => innerWidth <= 1560 && innerWidth > 1099; // one list there, with a third choice for it
   function lists() {
-    const d = st.d,
-      w = st.one?.base === st.base ? st.one : null,
-      low = st.low === 'big' && !slim() ? 'near' : st.low;
-    const big = !w
-      ? ''
-      : (w.list || [])
-          .slice(0, 12)
-          .map((p) => {
-            const g = p.side === 'long' ? w.px / p.e - 1 : 1 - w.px / p.e;
-            return `<div class="ps-r" data-a="${esc(p.a)}">${side(p)}<b>${usd(p.usd)}</b><b class="q">${px(p.e)}</b><b class="${cls(g, 1)}">${pct(g, 1)}</b><b class="q"${p.past ? ` data-tip="The price went past ${px(p.liq)} after this account was last read. It is read again within minutes"` : ''}>${p.past ? 'passed' : p.liq ? px(p.liq) : 'far'}</b>${who(p)}</div>`;
-          })
-          .join('')
-          .replace(
-            /^(?=.)/,
-            '<div class="ps-r hd"><span>Side</span><span>Size</span><span><i class="lg">Entered at</i><i class="sm">Entry</i></span><span>Profit</span><span><i class="lg">Liquidation</i><i class="sm">Liq. at</i></span><span>Account</span></div>',
-          ) || '<div class="sub">None of $100K or more.</div>';
+    const w = st.one?.base === st.base ? st.one : null;
     putIn($('#psBigT'), `Largest on ${esc(st.base)}`);
-    putIn($('#psBig'), big);
-    for (const b of document.querySelectorAll('#psLow button')) {
-      b.classList.toggle('on', b.dataset.v === low);
-      b.setAttribute('aria-pressed', b.dataset.v === low);
-    }
     putIn(
-      $('#psOther'),
-      low === 'big'
-        ? big
-        : !d
-          ? ''
-          : low === 'near'
-            ? (d.near || [])
-                .slice(0, 12)
-                .map(
-                  (p) =>
-                    `<div class="ps-r n" data-a="${esc(p.a)}"><span class="nm">${o.mark(p.base)}<b>${esc(p.base)}</b></span>${side(p)}<b>${usd(p.usd)}</b><b class="q">${px(p.liq)}</b><b>${away(p.off)}</b></div>`,
-                )
-                .join('')
-                .replace(
-                  /^(?=.)/,
-                  '<div class="ps-r n hd"><span>Asset</span><span>Side</span><span>Size</span><span>Liq. at</span><span>Away</span></div>',
-                )
-            : (d.moves || [])
-                .slice(0, 12)
-                .map(
-                  (m) =>
-                    `<div class="ps-r m" data-a="${esc(m.a)}"><span>${hm(m.t)}</span><span class="nm">${o.mark(m.base)}<b>${esc(m.base)}</b></span><span>${m.kind} ${side(m)}</span><b>${usd(m.usd)}</b><b class="q">${m.left ? `${usd(m.left)} left` : ''}</b></div>`,
-                )
-                .join('') ||
-              '<div class="sub">Nothing yet. A change of $500K or more shows here once an account has been read twice.</div>',
+      $('#psBig'),
+      !w
+        ? ''
+        : (w.list || [])
+            .slice(0, 25)
+            .map((p) => {
+              const g = p.side === 'long' ? w.px / p.e - 1 : 1 - w.px / p.e;
+              return `<div class="ps-r" data-a="${esc(p.a)}">${side(p)}<b>${usd(p.usd)}</b><b class="q">${px(p.e)}</b><b class="${cls(g, 1)}">${pct(g, 1)}</b><b class="q"${p.past ? ` data-tip="The price went past ${px(p.liq)} after this account was last read. It is read again in a moment"` : ''}>${p.past ? 'passed' : p.liq ? px(p.liq) : 'far'}</b>${who(p)}</div>`;
+            })
+            .join('')
+            .replace(
+              /^(?=.)/,
+              '<div class="ps-r hd"><span>Side</span><span>Size</span><span>Entered at</span><span>Profit</span><span>Liq. at</span><span>Wallet</span></div>',
+            ) || '<div class="sub">None of $100K or more.</div>',
     );
+  }
+
+  // ---------- the whales, one by one ----------
+  function whales() {
+    const box = $('#psWhales'),
+      l = listOf(st.list, st.d, o.whales),
+      n = o.whales.wallets.length,
+      at = box.contains(document.activeElement) && document.activeElement;
+    // beside the list there is always one: the first, until another is picked
+    if (wide() && l.rows.length && !st.own && wallet.a !== l.rows[0].a) return wallet.open(l.rows[0].a, true); // which draws the list again
+    putIn(box, l.html({ mark: o.mark, on: wide() ? wallet.a : '', follows: o.whales.follows }));
+    if (at && !at.isConnected)
+      box
+        .querySelector(`[data-a="${at.closest('[data-a]')?.dataset.a}"] .${at.classList[0]}`)
+        ?.focus({ preventScroll: true });
+    putIn($('#psList [data-v="mine"] b'), n ? String(n) : '');
+    wallet.starred();
+  }
+  /** what is shown: the whales or the assets, and beside them a whale or an asset */
+  function shape() {
+    const page = $('#view-positions .page');
+    page.dataset.v = st.view;
+    page.classList.toggle('one', !!wallet.a);
+    $('#psAsset').hidden = st.view === 'whales' || !!wallet.a;
+    for (const [id, v] of [
+      ['#psView', st.view],
+      ['#psList', st.list],
+      ['#psGroup', st.group],
+    ])
+      for (const x of $(id).children) {
+        x.classList.toggle('on', x.dataset.v === v);
+        x.setAttribute('aria-pressed', x.dataset.v === v);
+      }
   }
 
   async function one(base, soft) {
@@ -459,6 +465,10 @@ export function createPositions(o) {
       const d = await get('/api/whales');
       if (d?.rows) st.d = d;
     }
+    if (st.view === 'whales') {
+      band();
+      return whales();
+    }
     if (st.d?.rows?.length && !st.d.rows.some((r) => r.base === st.base)) st.base = st.d.rows[0].base;
     draw();
     if (st.one?.base !== st.base || Date.now() - st.oneAt > 30_000) one(st.base, true);
@@ -485,35 +495,64 @@ export function createPositions(o) {
     putIn,
     ink: o.ink,
     mark: o.mark,
-    moved: o.moved,
+    moved: (a) => {
+      st.own = !!a;
+      o.moved(a);
+    },
+    shown: () => {
+      if (!wallet.a) st.own = false;
+      shape();
+      if (st.view === 'whales' && st.d) whales();
+    },
+    follows: (a) => o.whales.follows(a),
+    follow: (a) => o.whales.follow(a),
     pick: (b) => {
-      wallet.close();
+      show('assets');
       one(b);
     },
   });
-  for (const id of ['#psBig', '#psOther'])
-    $(id).addEventListener('click', (e) => {
-      const a = e.target.closest('[data-a]')?.dataset.a;
-      if (isWallet(a)) wallet.open(a);
-    });
-  $('#psGo').addEventListener('click', () => o.openCoin(st.base));
-  $('#psLow').addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (b) {
-      st.low = b.dataset.v;
-      keep();
-      lists();
-    }
-  });
-  $('#psGroup').addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    st.group = b.dataset.v;
+  function show(v) {
+    if (v === st.view) return wallet.close();
+    st.view = v;
     keep();
-    for (const x of $('#psGroup').children) x.classList.toggle('on', x === b);
+    wallet.close();
+    shape();
+    load();
+  }
+  const press = (id, f) =>
+    $(id).addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-v]');
+      if (b) f(b.dataset.v);
+    });
+  press('#psView', (v) => v !== st.view && show(v));
+  press('#psList', (v) => {
+    if (v === st.list) return;
+    st.list = v;
+    if (st.own) o.moved('');
+    st.own = false;
+    keep();
+    shape();
+    whales();
+    $('#psWhales').scrollTop = 0;
+  });
+  press('#psGroup', (v) => {
+    st.group = v;
+    keep();
+    shape();
     table();
   });
-  for (const x of $('#psGroup').children) x.classList.toggle('on', x.dataset.v === st.group);
+  $('#psWhales').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (!isWallet(a)) return;
+    if (e.target.closest('.star')) return o.whales.follow(a);
+    wallet.open(a);
+    whales();
+  });
+  $('#psBig').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (isWallet(a)) wallet.open(a);
+  });
+  $('#psGo').addEventListener('click', () => o.openCoin(st.base));
   air().addEventListener('pointermove', (e) => {
     const n = st.one?.levels?.longs.length;
     if (!n) return;
@@ -530,12 +569,29 @@ export function createPositions(o) {
   }).observe(air());
   new MutationObserver(wake).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   o.sortHead('#psTable', st.sort, 'pssort', table);
+  let two = wide();
+  addEventListener('resize', () => {
+    if (wide() === two) return;
+    two = wide();
+    if (!two && !st.own && st.view === 'whales') wallet.close(false);
+    if (st.view === 'whales' && st.d) whales();
+  });
+  shape();
   return {
     load,
     told,
     wallet,
+    /** a star was given or taken, or the server said more of the wallets followed */
+    whales: () => {
+      wallet.starred();
+      if (st.view === 'whales' && st.d) whales();
+    },
+    /** a whale somebody picked, not only the first of the list */
+    get own() {
+      return st.own;
+    },
     pick: (b) => {
-      wallet.close();
+      show('assets');
       st.base = b;
       keep();
       st.one = null;

@@ -2813,6 +2813,7 @@ const SIG = createSignals({
   ink: (n) => cv(n),
   openCoin: (b) => openCoin(b),
   openChart: (k) => openChart(k),
+  openWallet: (w) => openWallet(w),
   alert: (k, el) => AL.openFor(k, el),
   past: (b, kind, ch1) => {
     const id = `${b}|${kind}`,
@@ -3505,6 +3506,8 @@ const AL = createAlerts({
   vdot,
   VN,
   openChart: (k) => openChart(k),
+  openWallet: (w) => openWallet(w),
+  whales: () => S.onWhales?.(),
   context: () =>
     (S.view === 'chart'
       ? S.rows.get(tv.panes[tv.active]?.k || S.chartSel)
@@ -6827,6 +6830,7 @@ const POS = createPositions({
   openCoin,
   moved: (a) => goUrl2(`/positions${a ? `?w=${a}` : ''}`),
   ink: (n) => cv(n),
+  whales: AL.followed,
   groupOf: (b) => marketsOf(b)[0]?.group || COINS.m.get(b)?.group || '',
   price: (b) => one(lead(marketsOf(b), talks)),
   mark: (b) => {
@@ -6840,6 +6844,12 @@ const POS = createPositions({
       : `<span class="mk">${monogram(b)}<span class="t"><b>${esc(b)}</b></span></span>`;
   },
 });
+S.onWhales = () => S.view === 'positions' && POS.whales();
+/** one of the whales, from anywhere */
+function openWallet(w) {
+  if (S.view !== 'positions') setView('positions');
+  POS.wallet.open(w);
+}
 setInterval(() => {
   if (S.view === 'positions' && !document.hidden && !S.paused) POS.load();
 }, 10_000);
@@ -7090,7 +7100,7 @@ const PAGES = [
   ['markets', 'Markets', 'perps table', '1'],
   ['spot', 'Spot', 'coins shares tokens', ''],
   ['chart', 'Chart', 'candles', '2'],
-  ['positions', 'Positions', 'large accounts whales liquidations long short', '3'],
+  ['positions', 'Whales', 'positions large accounts wallets liquidations long short', '3'],
   ['carry', 'Funding', 'carry rates', '4'],
   ['stocks', 'Stocks', 'earnings weekend shares', '5'],
   ['when', 'When', 'hours sessions calendar events zones weekday', '6'],
@@ -7303,7 +7313,7 @@ function putScroll(v) {
 }
 const PAGE_TITLE = {
   map: 'Map',
-  positions: 'Positions',
+  positions: 'Whales',
   assets: 'Compare',
   carry: 'Funding',
   stocks: 'Stocks',
@@ -7384,7 +7394,7 @@ function setView(v) {
       q.delete('l');
     }
     if (v !== 'positions') q.delete('w');
-    else if (POS.wallet.a && !NAV.restoring) q.set('w', POS.wallet.a);
+    else if (POS.wallet.a && POS.own && !NAV.restoring) q.set('w', POS.wallet.a);
     const qs = q.toString();
     goUrl2(pathOf(v) + (qs ? `?${qs.replace(/%3A/g, ':').replace(/%2C/g, ',').replace(/%7E/g, '~')}` : ''));
   }
@@ -7407,7 +7417,7 @@ function setView(v) {
   if (v === 'positions') {
     const w = new URLSearchParams(location.search).get('w');
     if (/^0x[0-9a-f]{40}$/i.test(w || '')) POS.wallet.open(w);
-    else if (NAV.restoring) POS.wallet.close(false);
+    else if (NAV.restoring && POS.own) POS.wallet.close(false);
     POS.load();
   }
   if (v === 'when') paintWhen();

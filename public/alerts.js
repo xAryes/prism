@@ -1,11 +1,24 @@
 // Alerts: kept in this browser, checked against the live stream while a Prism tab is open. One panel for every page.
 // With Telegram connected (telegram.js) the same list is also checked by the server, and rings in the chat when Prism is closed.
-// Five kinds: a price level, a move of X% in a window, a funding rate, open interest, and single liquidations over a size.
+// Six kinds: a wallet somebody follows (its star on Whales; it rings on what that wallet does), a price level, a move of X% in a window, a funding rate, open interest, and single liquidations over a size.
 // Several tabs share one list (localStorage): a change in one shows in the others, and only one tab rings per crossing.
 import { px, usd, pct, pxDecimals, FUNIT, FUNIT_LABEL, stored as read } from '/format.js';
 import { ic } from '/icons.js';
 import { keptOne } from '/unit.js';
-import { WINS, COOL, LIQ_COOL, parseLevel, valueOf as val, met, level, sayAlert, told } from '/alertwords.js';
+import {
+  WINS,
+  COOL,
+  LIQ_COOL,
+  parseLevel,
+  valueOf as val,
+  met,
+  level,
+  sayAlert,
+  sayMove,
+  shortOf,
+  told,
+  walletIn,
+} from '/alertwords.js';
 import { createTelegram } from '/telegram.js';
 
 const KEY = 'sl:alerts',
@@ -19,7 +32,19 @@ const KEY = 'sl:alerts',
   ];
 const fUnit = () => (FUNIT.u === '8h' ? 8 : FUNIT.u === 'yr' ? 8760 : 1);
 
-export function createAlerts({ S, matches, esc, logo, vdot, VN, context, openChart, charts }) {
+export function createAlerts({
+  S,
+  matches,
+  esc,
+  logo,
+  vdot,
+  VN,
+  context,
+  openChart,
+  openWallet,
+  charts,
+  whales = () => {},
+}) {
   const el = (h) => {
     const t = document.createElement('template');
     t.innerHTML = h.trim();
@@ -39,6 +64,8 @@ export function createAlerts({ S, matches, esc, logo, vdot, VN, context, openCha
     timer: 0,
     frame: 0,
     anchor: null,
+    wh: null, // the wallets followed, as the server last told them: { at, list, moves }
+    whAt: 0,
   };
   for (const a of st.list) if (Number.isFinite(a.last) && !st.last.has(a.id)) st.last.set(a.id, a.last); // alerts made before the last values moved to their own key
   const F = { k: null, metric: 'price', win: 'ch1h', scope: 'coin', repeat: false, text: '', edit: null, q: null };
@@ -209,8 +236,60 @@ export function createAlerts({ S, matches, esc, logo, vdot, VN, context, openCha
             if (!(a.firedAt && Date.now() - a.firedAt < LIQ_COOL)) fire(a, r || row(a), { t });
         }
   }
+  // ---------- the wallets somebody follows ----------
+  const HEAR = 100_000,
+    followed = () => st.list.filter((a) => a.metric === 'whale'),
+    whale = (w) => followed().find((a) => walletIn(a) === w);
+  /** what they hold and what they did, asked every 45 seconds while there is one; the server reads each of them every minute */
+  async function hear() {
+    const l = followed();
+    if (!l.length) {
+      st.wh = null;
+      return;
+    }
+    st.whAt = Date.now();
+    const d = await fetch(`/api/whales?f=${l.map(walletIn).join(',')}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    if (!d?.list) return;
+    st.wh = d;
+    const skew = Date.now() - d.at; // the clock of the server and the one of this browser
+    if (!TG.held)
+      for (const a of followed()) {
+        const from = Math.max(st.last.get(a.id) || 0, a.firedAt || 0, a.createdAt || 0),
+          news = d.moves.filter((m) => m.a === walletIn(a) && m.t + skew > from);
+        if (!news.length || (a.firedAt && Date.now() - a.firedAt < COOL)) continue;
+        st.last.set(a.id, Math.max(...news.map((m) => m.t)) + skew);
+        fire(a, null, { moves: news, away: Date.now() - (news[0].t + skew) > 300_000 });
+      }
+    whales();
+  }
+  setInterval(() => {
+    if (Date.now() - st.whAt > 45_000) hear();
+  }, 5000);
+  /** the star of a wallet: on, off */
+  function follow(w) {
+    const had = whale(w);
+    if (had) return remove(had.id);
+    if (followed().length >= 40) return note('Forty wallets at most.');
+    st.list.unshift({
+      id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      k: `wallet:${w}`,
+      metric: 'whale',
+      value: HEAR,
+      repeat: true,
+      active: true,
+      createdAt: Date.now(),
+    });
+    save();
+    prime();
+    play('set');
+    note(`Following ${shortOf(w)}. It rings when this whale moves $100K or more.`);
+    hear();
+  }
+
   // another tab may have rung first, or removed the alert: the stored copy decides
-  function fire(a, r, { v, t, away } = {}) {
+  function fire(a, r, { v, t, away, moves } = {}) {
     const kept = read(KEY, []).find((x) => x.id === a.id);
     if (!kept || (kept.firedAt && kept.firedAt !== a.firedAt && Date.now() - kept.firedAt < 10_000)) {
       st.list = load();
@@ -222,7 +301,7 @@ export function createAlerts({ S, matches, esc, logo, vdot, VN, context, openCha
     a.fires = (a.fires || 0) + 1;
     a.unseen = true;
     if (!a.repeat) a.active = false;
-    a.said = told(a, r, { v, t, away });
+    a.said = told(a, r, { v, t, away, moves });
     save();
     saveLast();
     announce(
@@ -241,7 +320,8 @@ export function createAlerts({ S, matches, esc, logo, vdot, VN, context, openCha
         const n = new Notification(title, { body: a.said, tag: a.id, icon: '/prism.svg' });
         n.onclick = () => {
           window.focus();
-          if (r) openChart(r.k);
+          if (a.metric === 'whale') openWallet(walletIn(a));
+          else if (r) openChart(r.k);
           n.close();
         };
       } catch {
@@ -268,10 +348,11 @@ export function createAlerts({ S, matches, esc, logo, vdot, VN, context, openCha
   function card(a, r, title) {
     stack.querySelector(`[data-id="${a.id}"]`)?.remove();
     const c = el(
-      `<div class="al-card" data-id="${esc(a.id)}">${r ? logo(r) : ''}<div class="al-ct"><b>${esc(title)}</b><span>${esc(a.said)}</span></div><button class="al-x" type="button" aria-label="Dismiss">${ic('x')}</button><div class="al-ca"><button class="pillbtn accent" type="button" data-go>Open chart</button>${a.repeat ? '' : '<button class="pillbtn" type="button" data-again>Set again</button>'}</div></div>`,
+      `<div class="al-card" data-id="${esc(a.id)}">${r ? logo(r) : ''}<div class="al-ct"><b>${esc(title)}</b><span>${esc(a.said)}</span></div><button class="al-x" type="button" aria-label="Dismiss">${ic('x')}</button><div class="al-ca"><button class="pillbtn accent" type="button" data-go>${a.metric === 'whale' ? 'See this whale' : 'Open chart'}</button>${a.repeat ? '' : '<button class="pillbtn" type="button" data-again>Set again</button>'}</div></div>`,
     );
     c.onclick = (e) => {
-      if (e.target.closest('[data-go]') && r) openChart(r.k);
+      if (e.target.closest('[data-go]') && a.metric === 'whale') openWallet(walletIn(a));
+      else if (e.target.closest('[data-go]') && r) openChart(r.k);
       else if (e.target.closest('[data-again]')) rearm(a.id);
       else if (!e.target.closest('.al-x')) return;
       seen(a.id);
@@ -635,6 +716,10 @@ export function createAlerts({ S, matches, esc, logo, vdot, VN, context, openCha
           : `${Math.round(m / 1440)} d ago`;
   };
   function far(a) {
+    if (a.metric === 'whale') {
+      const m = st.wh?.moves.find((x) => x.a === walletIn(a));
+      return m ? `${sayMove(m)} · ${ago(m.t)}` : 'Rings when it moves $100K or more';
+    }
     if (!a.active) return `Rang ${ago(a.firedAt || a.createdAt)}${a.said ? ` · ${a.said}` : ''}`;
     const again =
       a.repeat && a.fires
@@ -649,6 +734,7 @@ export function createAlerts({ S, matches, esc, logo, vdot, VN, context, openCha
     return `Now ${level(a, v)}${a.metric === 'price' || a.metric === 'oi' ? ` · ${(Math.abs(a.value / v - 1) * 100).toFixed(2)}% away` : ''}${again}`;
   }
   function paint() {
+    whales();
     const on = st.list.filter((a) => a.active).length,
       un = st.list.filter((a) => a.unseen).length;
     for (const b of document.querySelectorAll('[data-alerts] b')) {
@@ -658,7 +744,7 @@ export function createAlerts({ S, matches, esc, logo, vdot, VN, context, openCha
     }
     if (!isOpen()) return;
     const item = (a) =>
-      `<div class="al-row${a.active ? '' : ' off'}${a.unseen ? ' new' : ''}" data-id="${esc(a.id)}"><button type="button" class="al-go" data-go aria-label="Open ${esc(name(a))} on the chart">${row(a) && a.scope !== 'any' ? logo(row(a)) : '<span class="al-any"></span>'}<span class="al-tx"><b>${esc(say(a))}${a.metric !== 'liq' && row(a) ? ` <span>${VN(row(a).venue)}</span>` : ''}</b><span class="al-far">${esc(far(a))}</span></span></button>${a.active ? '<button type="button" data-edit>Edit</button>' : '<button type="button" data-again>Set again</button>'}<button type="button" class="al-x" data-rm aria-label="Remove: ${esc(say(a))}">${ic('x')}</button></div>`;
+      `<div class="al-row${a.active ? '' : ' off'}${a.unseen ? ' new' : ''}" data-id="${esc(a.id)}"><button type="button" class="al-go" data-go aria-label="Open ${esc(a.metric === 'whale' ? say(a) : `${name(a)} on the chart`)}">${a.metric === 'whale' ? `<span class="al-any al-wh">${ic('star')}</span>` : row(a) && a.scope !== 'any' ? logo(row(a)) : '<span class="al-any"></span>'}<span class="al-tx"><b>${esc(say(a))}${a.metric !== 'liq' && row(a) ? ` <span>${VN(row(a).venue)}</span>` : ''}</b><span class="al-far">${esc(far(a))}</span></span></button>${a.metric === 'whale' ? '' : a.active ? '<button type="button" data-edit>Edit</button>' : '<button type="button" data-again>Set again</button>'}<button type="button" class="al-x" data-rm aria-label="Remove: ${esc(say(a))}">${ic('x')}</button></div>`;
     const act = st.list.filter((a) => a.active),
       off = st.list.filter((a) => !a.active).sort((a, b) => (b.firedAt || 0) - (a.firedAt || 0)),
       l = q('#alList'),
@@ -799,7 +885,8 @@ export function createAlerts({ S, matches, esc, logo, vdot, VN, context, openCha
       q('#alValue').select();
     } else if (a && at('[data-go]')) {
       close();
-      if (a.scope !== 'any' && row(a)) openChart(a.k);
+      if (a.metric === 'whale') openWallet(walletIn(a));
+      else if (a.scope !== 'any' && row(a)) openChart(a.k);
     } else if (at('#alSound')) {
       st.sound = !st.sound;
       localStorage.setItem('sl:alertSound', st.sound ? '1' : '0');
@@ -836,9 +923,21 @@ export function createAlerts({ S, matches, esc, logo, vdot, VN, context, openCha
     st.anchor = anchor || null;
     open({ k });
   }
+  hear();
   return {
     note,
     tell,
+    /** the wallets somebody follows. said: { list, moves } of them, null before the first answer; wallets: their addresses */
+    followed: {
+      follow,
+      follows: (w) => !!whale(w),
+      get said() {
+        return st.wh;
+      },
+      get wallets() {
+        return followed().map(walletIn);
+      },
+    },
     check,
     trades,
     addPrice,

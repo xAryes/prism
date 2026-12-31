@@ -1046,29 +1046,11 @@ div.sm-c:hover {
 #psAxis em.up {
   color: var(--up);
 }
-.ps-two {
-  flex: none;
-  display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-  border-top: 1px solid var(--line2);
-}
-.ps-two > div {
-  min-width: 0;
-  padding: 10px 16px 10px;
-}
-.ps-two > div + div {
-  border-left: 1px solid var(--line2);
-}
 .ps-t {
   height: 26px;
   margin-bottom: 3px;
   font: 600 14px/26px var(--sans);
   letter-spacing: -0.02em;
-}
-.ps-t.seg {
-  font-weight: 400;
-  margin-left: -8px;
-  width: max-content;
 }
 .ps-r.hd span {
   font: 400 12px var(--sans);
@@ -1077,22 +1059,16 @@ div.sm-c:hover {
 .ps-r.hd span:first-child {
   text-align: left;
 }
-.ps-r.hd i {
-  font-style: normal;
-}
-.ps-r.hd .sm {
-  display: none;
-}
 .ps-r b.q {
   font-weight: 400;
   color: var(--fg2);
 }
 .ps-r {
   display: grid;
-  grid-template-columns: 38px 62px minmax(0, 1fr) 54px minmax(0, 1fr) 76px;
+  grid-template-columns: 40px 66px minmax(0, 1fr) 58px minmax(0, 1fr) 92px;
   align-items: center;
   column-gap: 9px;
-  height: 23px;
+  height: 30px;
   font: 400 13px var(--sans);
   letter-spacing: -0.008em;
   white-space: nowrap;
@@ -1117,9 +1093,7 @@ div.sm-c:hover {
 .ps-r span b.dn {
   color: var(--dn);
 }
-.ps-r > b:is(.up, .dn):first-child,
-.ps-r span b:is(.up, .dn),
-.ps-r.n > b:is(.up, .dn) {
+.ps-r > b:is(.up, .dn):first-child {
   font: 500 13px var(--sans);
   text-align: left;
 }
@@ -1137,89 +1111,304 @@ div.sm-c:hover {
 .ps-r[data-a]:hover .ps-a {
   color: var(--fg);
 }
-.ps-r.n {
-  grid-template-columns: minmax(92px, 1.1fr) 38px 62px minmax(52px, 1fr) 44px;
-}
-.ps-r.n.hd span:nth-child(2) {
-  text-align: left;
-}
-.ps-r.m {
-  grid-template-columns: 38px minmax(88px, 1fr) minmax(80px, 1.1fr) 58px minmax(70px, 0.9fr);
-}
-.ps-r .ps-a i {
-  font-style: normal;
-}
-/* a narrow list: shorter heads, the start of an address, and what is left of a position gives way */
-.ps-two > div,
-#psOther {
-  container: psr / inline-size;
-}
-@container psr (max-width: 400px) {
-  .ps-r.hd .lg,
-  .ps-r .ps-a i,
-  .ps-r.m > :last-child {
-    display: none;
-  }
-  .ps-r.hd .sm {
-    display: inline;
-  }
-  .ps-r:not(.n, .m) {
-    grid-template-columns: 34px 58px minmax(0, 1fr) 50px minmax(0, 1fr) 49px;
-    column-gap: 8px;
-  }
-  .ps-r.n {
-    grid-template-columns: minmax(86px, 1fr) 34px 58px minmax(50px, 0.7fr) 37px;
-    column-gap: 8px;
-  }
-  .ps-r.m {
-    grid-template-columns: 36px minmax(88px, 1fr) minmax(80px, 1fr) 58px;
-  }
-}
 .ps-r[data-a] {
   cursor: pointer;
 }
 .ps-r[data-a]:hover {
   background: var(--hover);
 }
-.ps-r .nm {
+/* the largest on one asset: a press opens the wallet */
+.ps-big {
+  flex: none;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line2);
+}
+#psBig {
+  height: 212px;
+  overflow: auto;
+}
+.ps-r .ps-a {
+  color: var(--fg2);
+  text-decoration: underline;
+  text-decoration-color: var(--line2);
+  text-underline-offset: 3px;
+}
+/* the whales one by one (whalelist.js): a row is a wallet */
+.page.ps[data-v='whales'] :is(#psGroup, .ps-l .tablecard),
+.page.ps[data-v='assets'] :is(#psList, #psWhales) {
+  display: none;
+}
+.wr-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--line2);
+  flex: none;
+}
+#psList b {
+  font: 500 12.5px var(--mono);
+  color: var(--muted);
+}
+#psList b:empty {
+  display: none;
+}
+#psWhales {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.wr {
+  display: grid;
+  grid-template-columns: 28px 102px minmax(186px, 1.7fr) minmax(74px, 1fr) minmax(74px, 1fr) minmax(86px, 1fr) 14px;
+  align-items: center;
+  column-gap: 10px;
+  height: 40px;
+  padding: 0 14px 0 10px;
+  border-bottom: 1px solid var(--line);
+  font: 400 13px var(--sans);
+  letter-spacing: -0.008em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.wr.hd {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 34px;
+  background: var(--bg);
+  border-bottom-color: var(--line2);
+  cursor: default;
+}
+.wr.hd span {
+  font: 400 12.5px var(--sans);
+  color: var(--muted);
+  text-align: right;
+}
+.wr.hd span:nth-child(-n + 3) {
+  text-align: left;
+}
+.wr:not(.hd):hover {
+  background: var(--hover);
+}
+.wr.on {
+  background: var(--bg3);
+  box-shadow: inset 2px 0 0 var(--fg);
+}
+.wr .star {
+  opacity: 1;
+  color: var(--dim);
+}
+.wr .star:hover,
+.wr .star.on {
+  color: var(--fg);
+}
+.wr-a {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: 500 13px var(--mono);
+  letter-spacing: -0.03em;
+  color: var(--fg);
+}
+.wr > b {
+  font: 500 13px var(--mono);
+  letter-spacing: -0.03em;
+  text-align: right;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wr > b.q {
+  font-weight: 400;
+  color: var(--fg2);
+}
+.wr > b.up {
+  color: var(--up);
+}
+.wr > b.dn {
+  color: var(--dn);
+}
+.wr > .ic {
+  width: 14px;
+  height: 14px;
+  color: var(--dim);
+}
+.wr:is(:hover, .on) > .ic {
+  color: var(--fg);
+}
+.wr-p {
   display: flex;
   align-items: center;
   gap: 7px;
-}
-.ps-r .nm :is(.logo, .mono) {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  font-size: 6px;
-}
-.ps-r .nm b {
-  font: 500 13px var(--sans);
-  letter-spacing: -0.02em;
-}
-#psLow .slim {
-  display: none;
-}
-@media (min-width: 1100px) and (max-width: 1560px) {
-  #psLow .slim {
-    display: inline-flex;
-  }
-  .ps .ps-two {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ps-two > div:first-child {
-    display: none;
-  }
-  .ps-two > div + div {
-    border-left: 0;
-  }
-}
-#psBig,
-#psOther {
-  height: 184px;
+  min-width: 0;
   overflow: hidden;
 }
-#psOther .ps-r:last-child:nth-child(n + 9) {
+.wr-p :is(.logo, .mono) {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  font-size: 7px;
+}
+.wr-p b {
+  font: 600 13.5px var(--sans);
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+.wr-p b.n {
+  font: 500 13px var(--mono);
+  letter-spacing: -0.03em;
+}
+.wr-p i {
+  font-style: normal;
+  font-weight: 500;
+}
+.wr-p i.up {
+  color: var(--up);
+}
+.wr-p i.dn {
+  color: var(--dn);
+}
+.wr-p em {
+  font-style: normal;
+  color: var(--muted);
+}
+.wr-p small {
+  font: 400 12px var(--mono);
+  color: var(--muted);
+}
+.wr-no {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 380px;
+  margin: 64px auto;
+  padding: 0 20px;
+  text-align: center;
+  font: 400 13.5px/1.45 var(--sans);
+  color: var(--muted);
+  text-wrap: balance;
+}
+.wr-no b {
+  font: 600 17px var(--sans);
+  letter-spacing: -0.03em;
+  color: var(--fg);
+}
+#pwFollow .ic {
+  width: 14px;
+  height: 14px;
+}
+#pwFollow.on .ic {
+  fill: currentColor;
+}
+.page.ps[data-v='whales'] #pwBack {
   display: none;
+}
+.page.ps[data-v='whales'] #pwName {
+  margin-left: 0;
+}
+@container psl (max-width: 700px) {
+  .wr {
+    grid-template-columns: 28px 100px minmax(150px, 1.5fr) minmax(70px, 1fr) minmax(80px, 1fr) 14px;
+    column-gap: 8px;
+  }
+  .wr > :nth-child(4) {
+    display: none;
+  }
+}
+/* a phone: two lines for each wallet, large enough for a thumb; the wallet pressed takes the place of the list */
+@container psl (max-width: 560px) {
+  .wr:not(.hd) {
+    grid-template: 24px 22px / 40px minmax(0, 1fr) auto 14px;
+    align-content: center;
+    column-gap: 8px;
+    height: 66px;
+    padding: 0 14px 0 6px;
+  }
+  .wr.hd {
+    display: none;
+  }
+  .wr .star {
+    grid-area: 1 / 1 / 3 / 2;
+    display: grid;
+    width: 40px;
+    height: 48px;
+  }
+  .wr .star .ic {
+    width: 18px;
+    height: 18px;
+  }
+  .wr-p {
+    grid-area: 1 / 2;
+  }
+  .wr-p small {
+    display: none;
+  }
+  .wr.mv > :nth-child(4) {
+    grid-area: 1 / 3;
+    display: block;
+  }
+  .wr.mv > :nth-child(5) {
+    display: none;
+  }
+  .wr.mv > .ago::after {
+    content: ' ago';
+  }
+  .wr-a {
+    grid-area: 2 / 2;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .wr > :nth-child(5) {
+    grid-area: 1 / 3;
+  }
+  .wr > :nth-child(6) {
+    grid-area: 2 / 3;
+    font-size: 12.5px;
+  }
+  .wr:not(.mv) > :nth-child(6)::after {
+    content: ' to liquidation';
+    font: 400 12.5px var(--sans);
+    letter-spacing: -0.008em;
+    color: var(--muted);
+  }
+  .wr > .ic {
+    grid-area: 1 / 4 / 3 / 5;
+  }
+}
+@media (max-width: 1099px) {
+  .page.ps[data-v='whales']:not(.one) .ps-d,
+  .page.ps[data-v='whales'].one .ps-l {
+    display: none;
+  }
+  .page.ps[data-v='whales'] #psWhales {
+    border-top: 0;
+  }
+  .page.ps[data-v='whales'] #pwBack {
+    display: grid;
+  }
+  #psWhales {
+    overflow: visible;
+  }
+}
+@media (max-width: 760px) {
+  .page.ps[data-v='whales'] .sm .sm-c,
+  .page.ps[data-v='whales'].one .sm {
+    display: none;
+  }
+  .ps-l .filters {
+    flex-wrap: wrap;
+  }
+  .wr-sep {
+    display: none;
+  }
+  #pwOut {
+    font-size: 0;
+    gap: 0;
+  }
 }
 /* one of the large accounts, in the place of the asset (wallet.js) */
 .ps-d[hidden] {
@@ -1406,9 +1595,8 @@ div.sm-c:hover {
   }
 }
 @media (min-width: 1100px) and (max-height: 820px) {
-  #psBig,
-  #psOther {
-    height: 92px;
+  #psBig {
+    height: 122px;
   }
   .ps-pic {
     min-height: 190px;
@@ -1467,15 +1655,6 @@ div.sm-c:hover {
     grid-template-columns: 24px 60px;
   }
 }
-@media (max-width: 900px) {
-  .ps-two {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ps-two > div + div {
-    border-left: 0;
-    border-top: 1px solid var(--line2);
-  }
-}
 @media (max-width: 1099px) {
   #view-positions .page {
     height: auto;
@@ -1484,15 +1663,20 @@ div.sm-c:hover {
   .ps-m {
     flex: none;
     display: flex;
-    flex-direction: column-reverse;
+    flex-direction: column;
+    container: psl / inline-size;
   }
-  .ps-l,
+  /* the choice of what is shown stays first, then the asset picked, then the table */
+  .ps-l {
+    display: contents;
+    container: none;
+  }
+  .ps-l :is(.tablecard, #psWhales) {
+    order: 2;
+    border-top: 1px solid var(--line2);
+  }
   .ps-d {
     flex: none;
-  }
-  .ps-l {
-    border-right: 0;
-    border-top: 1px solid var(--line2);
   }
   .ps-l .tablecard {
     overflow: visible;
@@ -1544,9 +1728,9 @@ div.sm-c:hover {
   #psAxis .m {
     display: none;
   }
-  #psBig,
-  #psOther {
+  #psBig {
     height: auto;
+    max-height: none;
   }
 }
 
@@ -6176,9 +6360,12 @@ button:is(.tp-r1, .tp-r2):hover {
     font-size: 11px;
     letter-spacing: -0.06em;
   }
-  .ps-r:not(.n, .m) {
-    grid-template-columns: 34px 56px minmax(0, 1fr) 46px minmax(0, 1fr) 48px;
-    column-gap: 5px;
+  .ps-r {
+    grid-template-columns: 34px 58px minmax(0, 1fr) 50px 0 84px;
+    column-gap: 6px;
+  }
+  .ps-r > :nth-child(5) {
+    visibility: hidden;
   }
   .fd-t:not(.g),
   .fd-row:not(.g) {

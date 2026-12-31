@@ -252,6 +252,8 @@ export function createSignals(o) {
     pane.dataset.k = s.k || '';
     pane.dataset.b = b || '';
     pane.dataset.kind = s.kind;
+    pane.dataset.a = s.wallet || '';
+    $('#sgWhale').hidden = !s.wallet;
     pane.classList.toggle('bare', !b);
     putIn(
       $('#sgSays'),
@@ -435,7 +437,7 @@ export function createSignals(o) {
   // ---------- what can be clicked ----------
   function pick(id, sid = '') {
     st.pick = narrow() && st.pick === id && !sid ? '' : id;
-    st.sid = sid;
+    st.sid = sid || st.L.find((l) => l.id === id)?.s.id || ''; // the one opened stays, even once another of the same asset is stronger
     list();
     if (st.pick) host.querySelector('.sgl.on')?.scrollIntoView({ block: 'nearest' });
   }
@@ -487,7 +489,8 @@ export function createSignals(o) {
       return one();
     }
     if (!a) return;
-    const { k, b } = pane.dataset;
+    const { k, b, a: w } = pane.dataset;
+    if (a.dataset.do === 'whale' && w) o.openWallet(w);
     if (a.dataset.do === 'open' && b) o.openCoin(b);
     if (a.dataset.do === 'chart' && k) o.openChart(k);
     if (a.dataset.do === 'alert' && k) {
