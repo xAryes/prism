@@ -3,6 +3,7 @@
 // GET /api/stream  the live stream: Server-Sent Events, or the same texts by a WebSocket (pagesocket.mjs)
 // GET /api/candles?venue=&sym=&tf=&limit=   GET /api/book?venue=&sym=   GET /api/trades?venue=&sym=
 // GET /api/news?base=SOL   recent headlines about that asset, with its price when each came out · ?all=1   those of the largest assets as one feed
+// GET /api/wallet?a=0x…   one of the large accounts: its profit since its first day, its positions, what they have cost
 import './node.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -72,6 +73,7 @@ import { startAnalytics, liqTotals } from './analytics.mjs';
 import { startRecord, recordState } from './record.mjs';
 import { startDexHist, dexHist } from './dexhist.mjs';
 import { knownOf, startWhales, whales, whalesOf, whaleState } from './whales.mjs';
+import { walletOf } from './wallet.mjs';
 import {
   startCombined,
   askCandles,
@@ -1303,6 +1305,10 @@ const handler = async (req, res) => {
     if (u.pathname === '/api/coinhist') return json(res, 200, await assetHist(String(q.base || ''), q.want));
     if (u.pathname === '/api/studies') return json(res, 200, studies());
     if (u.pathname === '/api/whales') return json(res, 200, q.base ? whalesOf(String(q.base)) : whales());
+    if (u.pathname === '/api/wallet') {
+      const w = await walletOf(q.a);
+      return w ? json(res, 200, w) : json(res, 404, { error: 'not one of the large accounts followed' });
+    }
     if (u.pathname === '/api/dexhist') return json(res, 200, dexHist());
     if (u.pathname === '/api/fundflips') return json(res, 200, fundFlips());
     if (u.pathname === '/api/fundhist')

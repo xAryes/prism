@@ -13,7 +13,9 @@ const cost = (b) =>
       ? 20 + Math.ceil(Math.min(5000, (b.req.endTime - b.req.startTime) / STEP[b.req.interval]) / 60)
       : b.type === 'fundingHistory'
         ? 20 + Math.ceil(Math.min(500, (Date.now() - b.startTime) / 3600_000) / 20)
-        : 20;
+        : b.type === 'userFills'
+          ? 120
+          : 20;
 const STEP = { '1m': 60e3, '5m': 300e3, '15m': 900e3, '30m': 1800e3, '1h': 3600e3, '4h': 14400e3, '1d': 86400e3 };
 let left = FULL,
   at = Date.now(),

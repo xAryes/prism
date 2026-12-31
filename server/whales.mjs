@@ -381,6 +381,8 @@ export function whales() {
     moves: moves.slice(0, 60),
   };
 }
+/** one of those followed now */
+export const followed = (a) => W.has(a);
 export const whaleState = () => ({ followed: W.size, ...state, list: list.length });
 /** both sides of each asset, once an hour for eight days */
 function note() {
