@@ -464,6 +464,12 @@ export function createPositions(o) {
       st.at = Date.now();
       const d = await get('/api/whales');
       if (d?.rows) st.d = d;
+      if (!st.d?.who?.length) {
+        // no answer, or the server has just started: again in two seconds, not at the next round
+        st.at = 0;
+        clearTimeout(st.soon);
+        st.soon = setTimeout(() => !document.hidden && $('#view-positions').offsetParent && load(), 2000);
+      }
     }
     if (st.view === 'whales') {
       band();
