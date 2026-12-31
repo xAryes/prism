@@ -48,8 +48,31 @@ export const level = (a, v = a.value, u = FUNIT.u) =>
       : a.metric === 'move'
         ? `${+(Math.abs(v) * 100).toFixed(2)}%`
         : usd(v);
+/** A wallet somebody follows is an alert too: metric 'whale', k 'wallet:0x…'. It rings on what that wallet does, not on a level */
+export const walletIn = (a) => (a.metric === 'whale' ? a.k.slice(7) : ''),
+  shortOf = (w) => `${w.slice(0, 6)}…${w.slice(-4)}`;
+/** what a wallet did, in one sentence. m: a move of server/whales.mjs */
+export function sayMove(m) {
+  const it = `${m.base} ${m.side}`,
+    left = m.left ? `, ${usd(m.left)} now` : '';
+  return m.kind === 'opened'
+    ? `Opened a ${usd(m.usd)} ${it}`
+    : m.kind === 'closed'
+      ? `Closed its ${usd(m.usd)} ${it}${m.pnl == null ? '' : `, ${m.pnl < 0 ? 'lost' : 'made'} ${usd(Math.abs(m.pnl))}`}`
+      : m.kind === 'turned'
+        ? `Turned ${m.side} on ${m.base}${left}`
+        : m.kind === 'added'
+          ? `Added ${usd(m.usd)} to its ${it}${left}`
+          : `Cut ${usd(m.usd)} of its ${it}${left}`;
+}
+/** the largest of what it did since the last ring, and how many more */
+export const sayMoves = (l) => {
+  const top = [...l].sort((a, b) => b.usd - a.usd)[0];
+  return `${sayMove(top)}${l.length > 1 ? ` · ${l.length - 1} more change${l.length > 2 ? 's' : ''}` : ''}`;
+};
 /** "SOL above 65.000", "NVDA moves 3% in 1 hour", "Any liquidation over $500K" */
 export function sayAlert(a, name, verb = '', u) {
+  if (a.metric === 'whale') return `Whale ${shortOf(walletIn(a))}`;
   if (a.metric === 'funding' && a.value === 0)
     return `${name} funding turns ${a.op === 'above' ? 'positive' : 'negative'}`;
   if (a.metric === 'move') return `${name} moves ${level(a)} in ${WINS[a.win]}`;
@@ -60,7 +83,8 @@ export function sayAlert(a, name, verb = '', u) {
   return `${name}${{ price: '', funding: ' funding', oi: ' open interest' }[a.metric]} ${verb}${a.op} ${level(a, a.value, u)}`;
 }
 /** what happened once it rang: the figure or the trade t, and where; r: the market's row */
-export function told(a, r, { v, t, away } = {}, u) {
+export function told(a, r, { v, t, away, moves } = {}, u) {
+  if (moves) return `${sayMoves(moves)}${away ? ' · while Prism was closed' : ''}`;
   const on = (id) => VENUE_SHORT[id] || id,
     s = t
       ? `${t.side === 'sell' ? 'Long' : 'Short'} liquidated on ${on(t.venue)} · ${usd(t.usd)} at ${px(t.p)}`

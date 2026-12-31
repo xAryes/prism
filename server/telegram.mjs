@@ -10,10 +10,22 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { markets, find, row, leadOf, quoted, isFresh, onTrade } from './store.mjs';
 import { nameOf, classify } from './taxonomy.mjs';
+import { movesOf, star } from './whales.mjs';
 import { assetStats } from './combined.mjs';
 import { pricePicture } from './alertpic.mjs';
 import { px, usd, pct, rateIn, pxDecimals, esc, FUNIT_LABEL } from '../public/format.js';
-import { WINS, COOL, LIQ_COOL, parseLevel, valueOf, met, sayAlert, told, bare } from '../public/alertwords.js';
+import {
+  WINS,
+  COOL,
+  LIQ_COOL,
+  parseLevel,
+  valueOf,
+  met,
+  sayAlert,
+  told,
+  bare,
+  walletIn,
+} from '../public/alertwords.js';
 import { rowOne, tradeOne } from '../public/unit.js';
 import { ROOT, inData } from './config.mjs';
 
@@ -261,7 +273,7 @@ function clean(a) {
     !a ||
     !/^[\w-]{6,40}$/.test(a.id) ||
     typeof a.k !== 'string' ||
-    !/^[a-z]{2,20}:[\w./-]{1,40}$/i.test(a.k) ||
+    !(a.metric === 'whale' ? /^wallet:0x[0-9a-f]{40}$/ : /^[a-z]{2,20}:[\w./-]{1,40}$/i).test(a.k) ||
     !Number.isFinite(a.value)
   )
     return null;
@@ -270,16 +282,16 @@ function clean(a) {
       ? !WINS[a.win]
       : a.metric === 'liq'
         ? !['any', 'coin', 'market'].includes(a.scope)
-        : !['price', 'funding', 'oi'].includes(a.metric) || !['above', 'below'].includes(a.op)
+        : a.metric !== 'whale' && (!['price', 'funding', 'oi'].includes(a.metric) || !['above', 'below'].includes(a.op))
   )
     return null;
   const n = (v) => (Number.isFinite(v) ? v : undefined);
   return bare({
     ...a,
-    op: ['move', 'liq'].includes(a.metric) ? undefined : a.op,
+    op: ['move', 'liq', 'whale'].includes(a.metric) ? undefined : a.op,
     win: a.metric === 'move' ? a.win : undefined,
     scope: a.metric === 'liq' ? a.scope : undefined,
-    repeat: !!a.repeat,
+    repeat: a.metric === 'whale' || !!a.repeat,
     active: a.active !== false,
     createdAt: n(a.createdAt),
     firedAt: n(a.firedAt),
@@ -368,12 +380,24 @@ const page = (base) => {
 /** checked: what an alert watches, now and the last time it was looked at */
 function round() {
   const t = Date.now(),
-    rows = new Map();
+    rows = new Map(),
+    stars = new Set();
   let any = false;
   for (const c of Object.values(S.chats)) {
     const rang = [];
     for (const a of c.list) {
       if (a.metric === 'liq') continue;
+      if (a.metric === 'whale') {
+        const w = walletIn(a),
+          l =
+            a.active && !(a.firedAt && t - a.firedAt < COOL) ? movesOf([w], c.last[a.id]?.[0] ?? a.createdAt ?? t) : [];
+        stars.add(w);
+        if (l.length) {
+          c.last[a.id] = [l[0].t, t];
+          rang.push([a, null, { moves: l }]);
+        }
+        continue;
+      }
       if (!rows.has(a.k)) {
         const m = find(a.k);
         rows.set(a.k, m && isFresh(m) ? rowOf(a.k) : null);
@@ -389,6 +413,7 @@ function round() {
     }
     if (rang.length) ring(c, rang);
   }
+  star(stars);
   if (any && t - (S.at || 0) > 60_000) {
     S.at = t;
     save();
@@ -427,9 +452,15 @@ function ring(c, rang) {
 }
 const again = (a) =>
   a.repeat
-    ? { text: 'Stop this alert', callback_data: `r:${a.id}` }
+    ? { text: a.metric === 'whale' ? 'Stop following' : 'Stop this alert', callback_data: `r:${a.id}` }
     : { text: 'Set again', callback_data: `a:${a.id}` };
 async function tell(c, a, r, x = {}) {
+  if (a.metric === 'whale') {
+    const l = link();
+    return void send(c.id, `<b>${esc(say(a, c))}</b>\n${esc(a.said || '')}`, {
+      keys: [[again(a), ...(l ? [{ text: 'See this whale', url: `${l}/positions?w=${walletIn(a)}` }] : [])]],
+    });
+  }
   const m = find(r?.k || a.k),
     head = x.t ? `${x.t.base || title(a)} liquidation, ${usd(x.t.usd)}` : say(a, c),
     up = x.t ? x.t.side !== 'sell' : a.metric === 'move' ? !(x.v < 0) : a.op !== 'below';
@@ -960,6 +991,7 @@ export async function telegram({ act, d, ...b } = {}, { here = false, ip = '' } 
       moved = true;
       // it rang in the page before it was seen here (ages by the page's own clock): the message still leaves, once, in the words of this server
       if (
+        a.metric !== 'whale' /* this server hears of it first, and has told it */ &&
         (a.fires || 0) > (was?.fires || 0) &&
         b.now - a.firedAt < 60_000 &&
         c.on &&
