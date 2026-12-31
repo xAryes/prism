@@ -2,6 +2,7 @@
 // Their positions are public; server/whales.mjs reads them. A picture for the asset picked: the price from left to right, and over each price the dollars liquidated there.
 import { esc, usd, px, pct, cls, hm } from './format.js';
 import { sides, lean, figure, waiting } from './insight.js';
+import { createWallet, isWallet } from './wallet.js';
 import { BAYER, cells as sheet, flute, rgb, shades, still } from './light.js';
 
 const CELL = 3,
@@ -86,9 +87,8 @@ const SORT = {
   dn: (r) => r.long.r[1] || null,
   up: (r) => r.short.r[1] || null,
 };
-const EXPLORER = 'https://app.hyperliquid.xyz/explorer/address/';
 
-/** o: { $, groupOf(base), name(base) → html of an asset, mark(base) → its logo, price(base) → the price now, openCoin, UI, keepUI, sortHead, sortMark, sortBy, putIn, ink(name) → hex of a CSS colour } */
+/** o: { $, groupOf(base), name(base) → html of an asset, mark(base) → its logo, price(base) → the price now, openCoin, moved(wallet or ''): the address of the page, UI, keepUI, sortHead, sortMark, sortBy, putIn, ink(name) → hex of a CSS colour } */
 export function createPositions(o) {
   const { $, putIn } = o,
     st = {
@@ -371,8 +371,7 @@ export function createPositions(o) {
   }
 
   // ---------- the two lists ----------
-  const who = (p) =>
-      `<a href="${EXPLORER}${esc(p.a)}" target="_blank" rel="noopener" data-tip="Its account on Hyperliquid's explorer">${esc(p.n).replace(/…(.*)$/, '<i>…$1</i>')}</a>`,
+  const who = (p) => `<button type="button" class="ps-a">${esc(p.n).replace(/…(.*)$/, '<i>…$1</i>')}</button>`,
     side = (p) => `<b class="${p.side === 'long' ? 'up' : 'dn'}">${p.side}</b>`;
   const slim = () => innerWidth <= 1560 && innerWidth > 1099; // one list there, with a third choice for it
   function lists() {
@@ -385,7 +384,7 @@ export function createPositions(o) {
           .slice(0, 12)
           .map((p) => {
             const g = p.side === 'long' ? w.px / p.e - 1 : 1 - w.px / p.e;
-            return `<div class="ps-r">${side(p)}<b>${usd(p.usd)}</b><b class="q">${px(p.e)}</b><b class="${cls(g, 1)}">${pct(g, 1)}</b><b class="q"${p.past ? ` data-tip="The price went past ${px(p.liq)} after this account was last read. It is read again within minutes"` : ''}>${p.past ? 'passed' : p.liq ? px(p.liq) : 'far'}</b>${who(p)}</div>`;
+            return `<div class="ps-r" data-a="${esc(p.a)}">${side(p)}<b>${usd(p.usd)}</b><b class="q">${px(p.e)}</b><b class="${cls(g, 1)}">${pct(g, 1)}</b><b class="q"${p.past ? ` data-tip="The price went past ${px(p.liq)} after this account was last read. It is read again within minutes"` : ''}>${p.past ? 'passed' : p.liq ? px(p.liq) : 'far'}</b>${who(p)}</div>`;
           })
           .join('')
           .replace(
@@ -409,7 +408,7 @@ export function createPositions(o) {
                 .slice(0, 12)
                 .map(
                   (p) =>
-                    `<div class="ps-r n" data-b="${esc(p.base)}"><span class="nm">${o.mark(p.base)}<b>${esc(p.base)}</b></span>${side(p)}<b>${usd(p.usd)}</b><b class="q">${px(p.liq)}</b><b>${away(p.off)}</b></div>`,
+                    `<div class="ps-r n" data-a="${esc(p.a)}"><span class="nm">${o.mark(p.base)}<b>${esc(p.base)}</b></span>${side(p)}<b>${usd(p.usd)}</b><b class="q">${px(p.liq)}</b><b>${away(p.off)}</b></div>`,
                 )
                 .join('')
                 .replace(
@@ -420,7 +419,7 @@ export function createPositions(o) {
                 .slice(0, 12)
                 .map(
                   (m) =>
-                    `<div class="ps-r m" data-b="${esc(m.base)}"><span>${hm(m.t)}</span><span class="nm">${o.mark(m.base)}<b>${esc(m.base)}</b></span><span>${m.kind} ${side(m)}</span><b>${usd(m.usd)}</b><b class="q">${m.left ? `${usd(m.left)} left` : ''}</b></div>`,
+                    `<div class="ps-r m" data-a="${esc(m.a)}"><span>${hm(m.t)}</span><span class="nm">${o.mark(m.base)}<b>${esc(m.base)}</b></span><span>${m.kind} ${side(m)}</span><b>${usd(m.usd)}</b><b class="q">${m.left ? `${usd(m.left)} left` : ''}</b></div>`,
                 )
                 .join('') ||
               '<div class="sub">Nothing yet. A change of $500K or more shows here once an account has been read twice.</div>',
@@ -453,6 +452,7 @@ export function createPositions(o) {
     wake();
   }
   async function load() {
+    wallet.again();
     if (!st.d) band();
     if (Date.now() - st.at > 20_000) {
       st.at = Date.now();
@@ -476,13 +476,26 @@ export function createPositions(o) {
   $('#psBody').addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-b]');
     if (!tr) return;
-    if (tr.dataset.b === st.base && st.one?.base === st.base) return o.openCoin(st.base);
+    if (wallet.a) wallet.close();
+    else if (tr.dataset.b === st.base && st.one?.base === st.base) return o.openCoin(st.base);
     one(tr.dataset.b);
   });
-  $('#psOther').addEventListener('click', (e) => {
-    const r = e.target.closest('[data-b]');
-    if (r) one(r.dataset.b);
+  const wallet = createWallet({
+    $,
+    putIn,
+    ink: o.ink,
+    mark: o.mark,
+    moved: o.moved,
+    pick: (b) => {
+      wallet.close();
+      one(b);
+    },
   });
+  for (const id of ['#psBig', '#psOther'])
+    $(id).addEventListener('click', (e) => {
+      const a = e.target.closest('[data-a]')?.dataset.a;
+      if (isWallet(a)) wallet.open(a);
+    });
   $('#psGo').addEventListener('click', () => o.openCoin(st.base));
   $('#psLow').addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -520,7 +533,9 @@ export function createPositions(o) {
   return {
     load,
     told,
+    wallet,
     pick: (b) => {
+      wallet.close();
       st.base = b;
       keep();
       st.one = null;

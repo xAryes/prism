@@ -7,6 +7,7 @@ import { kinds, lightBars, nought, seatRows } from './stocks.js';
 import { lanes, lightHour, scaleTape } from './tape.js';
 import { glow, tiles, valueOf } from './map.js';
 import { EDGES, SKY, goneBy, lightEdge, tallest } from './positions.js';
+import { dayOf, heightOf, lightProfit } from './wallet.js';
 import { seat } from './pics.js';
 const SANS = (px, w = 500) => `${w} ${px}px 'Prism Dot', 'Instrument Sans', sans-serif`,
   MONO = (px) => `${px}px 'Geist Mono', monospace`,
@@ -831,6 +832,55 @@ export function clockCard({ hours, days, sess }, tall) {
   };
   name('Hour by hour', 'UTC, the line is an average hour', A.x + 2, tall ? 46 : 32);
   name('Day by day', tall ? 'the line is an average day' : '', x1 + 2, tall ? split + 62 : 32);
+  return c;
+}
+
+/** one large account: its profit from its first day to now, above and below zero. w: /api/wallet */
+export function walletCard({ w, base }, tall, { logo, money, up, dn }) {
+  const [W, H] = room(tall),
+    [c, g] = sheet(W, H, '#000'),
+    cell = tall ? 4 : 3,
+    P = tall ? 40 : 34,
+    F = tall ? 32 : 23,
+    C = lightOn(g, W, H, cell),
+    ox = Math.round(P / cell),
+    n = Math.floor((W - 2 * P) / cell),
+    top = Math.round((tall ? 190 : 122) / cell),
+    h = Math.floor((H - (tall ? 130 : 84)) / cell) - top,
+    at = heightOf(w),
+    [t0, t1] = [w.pnl[0][0], w.pnl.at(-1)[0]],
+    gain = (v) => `${v >= 0 ? '+' : ''}${money(v)}`,
+    b = tall ? 74 : 52;
+  lightProfit(C, [ox, top, n, h], w, { up: shades(rgb(up)), dn: shades(rgb(dn)), mid: shades(rgb(INK)) });
+  C.lay();
+  logo(g, base, P, b - F * 1.2, F * 1.6);
+  g.font = SANS(F * 1.3, 600);
+  g.fillStyle = INK;
+  g.fillText('Its profit in all', P + F * 1.6 + 12, b);
+  g.textAlign = 'right';
+  g.fillStyle = w.made >= 0 ? up : dn;
+  g.font = MONO(F * 1.3);
+  g.fillText(gain(w.made), W - P, b);
+  g.font = SANS(F * 0.95);
+  for (const [[t, v], ink, y] of [
+    ...(w.high[1] > 0 ? [[w.high, up, (top + at(w.high[1]) * h) * cell - 12]] : []),
+    ...(w.low[1] < 0 ? [[w.low, dn, (top + at(w.low[1]) * h) * cell + F * 1.15]] : []),
+  ]) {
+    const [a, z] = [gain(v), `  on ${dayOf(t)}`],
+      wa = g.measureText(a).width,
+      half = (wa + g.measureText(z).width) / 2,
+      x = Math.min(W - P - half, Math.max(P + half, P + ((t - t0) / (t1 - t0)) * n * cell)) - half;
+    g.textAlign = 'left';
+    g.fillStyle = ink;
+    g.fillText(a, x, y);
+    g.fillStyle = 'rgba(255,255,255,.72)';
+    g.fillText(z, x + wa, y);
+  }
+  g.fillStyle = GREY;
+  g.fillText(dayOf(t0), P, H - 18);
+  g.textAlign = 'right';
+  g.fillText(dayOf(t1), W - P, H - 18);
+  g.textAlign = 'left';
   return c;
 }
 

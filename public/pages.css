@@ -1087,9 +1087,6 @@ div.sm-c:hover {
   font-weight: 400;
   color: var(--fg2);
 }
-.ps-r > a {
-  text-align: right;
-}
 .ps-r {
   display: grid;
   grid-template-columns: 38px 62px minmax(0, 1fr) 54px minmax(0, 1fr) 76px;
@@ -1126,13 +1123,18 @@ div.sm-c:hover {
   font: 500 13px var(--sans);
   text-align: left;
 }
-.ps-r a {
+.ps-r .ps-a {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: right;
+  cursor: pointer;
   font: 400 12px var(--mono);
   letter-spacing: -0.03em;
   color: var(--muted);
   text-decoration: none;
 }
-.ps-r a:hover {
+.ps-r[data-a]:hover .ps-a {
   color: var(--fg);
 }
 .ps-r.n {
@@ -1144,7 +1146,7 @@ div.sm-c:hover {
 .ps-r.m {
   grid-template-columns: 38px minmax(88px, 1fr) minmax(80px, 1.1fr) 58px minmax(70px, 0.9fr);
 }
-.ps-r a i {
+.ps-r .ps-a i {
   font-style: normal;
 }
 /* a narrow list: shorter heads, the start of an address, and what is left of a position gives way */
@@ -1154,7 +1156,7 @@ div.sm-c:hover {
 }
 @container psr (max-width: 400px) {
   .ps-r.hd .lg,
-  .ps-r a i,
+  .ps-r .ps-a i,
   .ps-r.m > :last-child {
     display: none;
   }
@@ -1173,10 +1175,10 @@ div.sm-c:hover {
     grid-template-columns: 36px minmax(88px, 1fr) minmax(80px, 1fr) 58px;
   }
 }
-.ps-r[data-b] {
+.ps-r[data-a] {
   cursor: pointer;
 }
-.ps-r[data-b]:hover {
+.ps-r[data-a]:hover {
   background: var(--hover);
 }
 .ps-r .nm {
@@ -1218,6 +1220,185 @@ div.sm-c:hover {
 }
 #psOther .ps-r:last-child:nth-child(n + 9) {
   display: none;
+}
+/* one of the large accounts, in the place of the asset (wallet.js) */
+.ps-d[hidden] {
+  display: none;
+}
+#pwBack {
+  margin-left: -8px;
+}
+#pwName {
+  font: 500 16px var(--mono);
+  letter-spacing: -0.03em;
+}
+#pwName b {
+  font-weight: 500;
+}
+#pwOut {
+  text-decoration: none;
+}
+#pwOut .ic {
+  width: 14px;
+  height: 14px;
+}
+.pw-pic {
+  flex: 1 1 240px;
+  min-height: 200px;
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px;
+}
+#pwAir {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  cursor: crosshair;
+}
+#pwAir canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+#pwMarks span {
+  position: absolute;
+  font: 400 12.5px/16px var(--sans);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--muted);
+  pointer-events: none;
+}
+#pwMarks .hi {
+  top: 2px;
+}
+#pwMarks .lo {
+  bottom: 2px;
+}
+:is(#pwMarks, #pwDays) b {
+  font-weight: 600;
+}
+:is(#pwMarks, #pwDays) .up {
+  color: var(--up);
+}
+:is(#pwMarks, #pwDays) .dn {
+  color: var(--dn);
+}
+#pwDays {
+  display: flex;
+  justify-content: space-between;
+  height: 26px;
+  align-items: center;
+  font: 400 12.5px var(--sans);
+  letter-spacing: -0.01em;
+  color: var(--muted);
+}
+.pw-f {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--line2);
+  border-bottom: 1px solid var(--line2);
+}
+.pw-f:empty {
+  height: 86px;
+}
+.pw-f .sm-c {
+  border-left: 0;
+  gap: 5px;
+  padding: 11px 10px 10px 16px;
+}
+.pw-f .sm-c + .sm-c {
+  border-left: 1px solid var(--line);
+}
+.pw-f .sm-c b {
+  font-size: 22px;
+  line-height: 24px;
+}
+.pw-f .sm-c b.up {
+  color: var(--up);
+}
+.pw-f .sm-c b.dn {
+  color: var(--dn);
+}
+#pwRows {
+  flex: none;
+  min-height: 92px;
+  padding: 8px 16px 12px;
+}
+.pw-r {
+  display: grid;
+  grid-template-columns: minmax(96px, 1.3fr) repeat(5, minmax(54px, 1fr));
+  align-items: center;
+  column-gap: 8px;
+  height: 24px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pw-r:not(.hd):hover {
+  background: var(--hover);
+}
+.pw-r.hd {
+  cursor: default;
+}
+.pw-r.hd span {
+  font: 400 12px var(--sans);
+  text-align: right;
+  color: var(--muted);
+}
+.pw-r.hd span:first-child {
+  text-align: left;
+}
+.pw-r > b {
+  font: 500 12.5px var(--mono);
+  letter-spacing: -0.03em;
+  text-align: right;
+  color: var(--fg);
+}
+.pw-r > b.q {
+  font-weight: 400;
+  color: var(--fg2);
+}
+.pw-r .nm {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font: 500 13px var(--sans);
+  letter-spacing: -0.02em;
+}
+.pw-r .nm :is(.logo, .mono) {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  font-size: 6px;
+}
+.pw-r .nm b {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pw-r .nm i {
+  font-style: normal;
+}
+.pw-r > b.up,
+.pw-r .nm i.up {
+  color: var(--up);
+}
+.pw-r > b.dn,
+.pw-r .nm i.dn {
+  color: var(--dn);
+}
+@media (max-width: 480px) {
+  .pw-f .sm-c {
+    padding-left: 12px;
+  }
+  .pw-r {
+    grid-template-columns: minmax(124px, 1.4fr) repeat(3, minmax(56px, 1fr));
+  }
+  .pw-r > :is(:nth-child(3), :nth-child(5)) {
+    display: none;
+  }
 }
 @media (max-width: 1560px) {
   .ps .sm {

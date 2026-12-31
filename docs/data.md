@@ -41,7 +41,7 @@ contracts down: shorts closing. Both down: longs closing. When the price hardly 
 **Cost of a trade.** The taker fee of the first tier twice, what $10K loses in the order book both ways, and the funding of now for the time it is held. The book is measured again every ten
 minutes or so. Variational has no book: its own quotes for $1K and $100K are read, and the cost lies between the two. "From" or "≥" marks a pool that does not publish its price impact.
 
-**Large accounts.** Real positions with the liquidation price Hyperliquid itself gives. Prism reads them on Hyperliquid only: positions of $100K or more, each account again every quarter of an hour while somebody looks, every hour otherwise.
+**Large accounts.** Real positions with the liquidation price Hyperliquid itself gives. Prism reads them on Hyperliquid only: positions of $100K or more, each account again every quarter of an hour while somebody looks, every hour otherwise. A click on one of them opens the wallet: its profit since its first day, its positions and the funding they have paid, all of it Hyperliquid's own count. "Not bought or sold since" is said only when its last trade leaves exactly what it holds now.
 
 **Liquidations on the chart.** The large accounts stand at their real liquidation price. The rest is a model: what traded at each price, and the leverages the DEXs allow. The two are drawn together,
 so the marks say "est.".

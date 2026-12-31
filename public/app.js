@@ -67,6 +67,7 @@ import {
   stocksCard,
   tapeCard,
   edgeCard,
+  walletCard,
 } from '/sharecards.js';
 import { createNow } from '/now.js';
 import { createSignals } from '/signalpage.js';
@@ -5253,7 +5254,7 @@ const ownShare = () =>
     ],
     stocks: STU.mode === 'wk' ? shareWeekends : STU.mode === 'list' && shareStocks,
     when: shareWhen,
-    positions: !!POS.told() && shareEdge,
+    positions: POS.wallet.a ? !!POS.wallet.told() && shareWallet : !!POS.told() && shareEdge,
     flow: shareTape,
     markets: S.kind === 'spot' && shareSpot,
   })[S.view] || null;
@@ -5468,6 +5469,21 @@ async function shareWhen() {
     'when',
     `${WHEN.base ? `$${who}` : who[0].toUpperCase() + who.slice(1)} ${WHEN.grammar} ${said}. The busiest day is ${WEEKDAY[d]}.`,
     '/when',
+  );
+}
+/** the wallet opened on Positions: what it holds, and its profit since its first day */
+async function shareWallet() {
+  const d = POS.wallet.told();
+  if (!d) return dailyCard();
+  await loadLogos([d.base]);
+  shareCanvas(
+    () =>
+      shareFrame(walletCard(d, tallCard(), { logo: drawLogo, money: usd, up: UPC, dn: DNC }), d.title, d.text, {
+        hero: true,
+      }),
+    'wallet',
+    d.post,
+    `/positions?w=${d.w.a}`,
   );
 }
 /** where the large accounts are liquidated, on the asset picked on Positions */
@@ -6809,6 +6825,7 @@ const POS = createPositions({
   putIn,
   putRows,
   openCoin,
+  moved: (a) => goUrl2(`/positions${a ? `?w=${a}` : ''}`),
   ink: (n) => cv(n),
   groupOf: (b) => marketsOf(b)[0]?.group || COINS.m.get(b)?.group || '',
   price: (b) => one(lead(marketsOf(b), talks)),
@@ -7341,7 +7358,9 @@ function setView(v) {
   setPath(v);
   credit(v);
   // the page of an asset is what "Chart" opens: it is lit in the menu there too
-  $$('.nav button').forEach((b) => b.classList.toggle('on', b.dataset.view === v || (v === 'coin' && b.dataset.view === 'chart')));
+  $$('.nav button').forEach((b) =>
+    b.classList.toggle('on', b.dataset.view === v || (v === 'coin' && b.dataset.view === 'chart')),
+  );
   {
     const n = $('.nav'),
       on = $('.nav button.on');
@@ -7364,6 +7383,8 @@ function setView(v) {
       q.delete('c');
       q.delete('l');
     }
+    if (v !== 'positions') q.delete('w');
+    else if (POS.wallet.a && !NAV.restoring) q.set('w', POS.wallet.a);
     const qs = q.toString();
     goUrl2(pathOf(v) + (qs ? `?${qs.replace(/%3A/g, ':').replace(/%2C/g, ',').replace(/%7E/g, '~')}` : ''));
   }
@@ -7383,7 +7404,12 @@ function setView(v) {
     loadStudies();
   }
   if (v === 'predictions') loadPredictions();
-  if (v === 'positions') POS.load();
+  if (v === 'positions') {
+    const w = new URLSearchParams(location.search).get('w');
+    if (/^0x[0-9a-f]{40}$/i.test(w || '')) POS.wallet.open(w);
+    else if (NAV.restoring) POS.wallet.close(false);
+    POS.load();
+  }
   if (v === 'when') paintWhen();
   if (v === 'carry') {
     $('#carryFee').value = FEE ?? '';

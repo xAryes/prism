@@ -49,6 +49,7 @@ one place.
 | `record.mjs`, `analytics.mjs` | What a DEX no longer says once it has passed, written down as it happens |
 | `costs.mjs` | What $10K pays to the book of each market when it is bought and sold once |
 | `whales.mjs` | The accounts of Hyperliquid with $500K open or more |
+| `wallet.mjs` | One of them, opened: its profit since its first day, its positions, their funding, its last trade |
 | `liqmap.mjs`, `bookcandles.mjs` | The estimated liquidations drawn on the chart, and the volume at each price they start from |
 | `past.mjs`, `dexhist.mjs` | What a price did the last times a signal was there; a year of open interest for each DEX |
 
@@ -88,6 +89,7 @@ The other routes are ordinary GET requests that answer in JSON. The most useful 
 | `/api/coins`, `/api/venues` | Every asset; every DEX |
 | `/api/candles?venue=&sym=&tf=` | Candles, in 11 timeframes |
 | `/api/book`, `/api/trades` | One market |
+| `/api/wallet?a=` | One of the large accounts. Any other address is refused |
 | `/api/whales?base=`, `/api/past?base=`, `/api/when?base=` | The large accounts, the last signals, the hours at which it moves |
 | `/api/health` | Up since when, and the state of each DEX |
 
@@ -103,7 +105,7 @@ They were made for the page and can change from one version to the next.
 | `coins.js` | An asset and all its markets: the figures every page shows for it |
 | `chart.js`, `indicators.js` | The chart: candles, indicators, layers, drawings |
 | `coinbook.js`, `depth.js`, `deep.js` | The merged order book, the cost of a trade on each DEX and split between them |
-| `funding.js` with `payers.js`, `positions.js`, `stocks.js`, `when.js`, `map.js`, `tape.js`, `compare.js`, `dexs.js`, `signals.js`, `predict.js`, `assetpage.js`, `spot.js` | One page each |
+| `funding.js` with `payers.js`, `positions.js` (with `wallet.js`, one large account), `stocks.js`, `when.js`, `map.js`, `tape.js`, `compare.js`, `dexs.js`, `signals.js`, `predict.js`, `assetpage.js`, `spot.js` | One page each |
 | `light.js`, `glow.js` | What every picture made of light shares: square cells, five shades of a colour, an ordered dither between two shades |
 | `start.js`, `startwall.js` | The start screen: Bitcoin's last day through ribbed glass, one rib for each DEX, lit when its feed answers |
 | `alerts.js`, `alertwords.js`, `telegram.js` | Alerts. `alertwords.js` is read by the page and by the server, so both say the same |
