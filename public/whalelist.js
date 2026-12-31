@@ -86,7 +86,7 @@ export function listOf(list, d, f) {
         return `<div class="wr-no">${
           mine
             ? '<b>Follow a whale</b><span>Press the star of a whale. Prism rings when it opens, adds, cuts or closes $100K or more, here and on Telegram.</span>'
-            : !d?.accounts
+            : !d?.accounts || list === 'top'
               ? '<span>Reading the largest accounts…</span>'
               : list === 'moves'
                 ? '<span>Nothing yet. A change of $500K or more shows here once a wallet has been read twice.</span>'
