@@ -14,10 +14,10 @@ export const since = (t, now = Date.now()) => {
 };
 const DID = { opened: 'Opened', closed: 'Closed', added: 'Added to', cut: 'Cut', turned: 'Turned' };
 const HEADS = {
-  top: ['Biggest position', 'All positions', 'Profit', 'To liquidation'],
+  top: ['Biggest position', 'All positions', 'Profit on all', 'To liquidation'],
   near: ['Position', 'Liquidated at', 'Profit', 'To liquidation'],
   moves: ['What it did', 'Size', 'Result', 'Ago'],
-  mine: ['Biggest position', 'Last change', 'Profit', 'To liquidation'],
+  mine: ['Biggest position', 'Last change', 'Profit on all', 'To liquidation'],
   best: ['Biggest position', 'Return, 30 days', 'Profit, 30 days', 'Profit, 7 days'],
   waits: ['Waits to', 'At', 'Size', 'Away'],
 };
