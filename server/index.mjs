@@ -1341,11 +1341,11 @@ const handler = async (req, res) => {
       );
     if (u.pathname === '/api/waits') return json(res, 200, waitsOf(String(q.base || '')));
     if (u.pathname === '/api/wallet') {
-      const w = await walletOf(q.a);
+      const w = await walletOf(q.a, { fills: q.fills === '1' });
       return w === 'wait'
         ? json(res, 429, { error: 'too many wallets in a minute' })
         : w
-          ? json(res, 200, w)
+          ? json(res, 200, { ...w, now: Date.now() })
           : json(res, 404, { error: 'not an address' });
     }
     if (u.pathname === '/api/dexhist') return json(res, 200, dexHist());

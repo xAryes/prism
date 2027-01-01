@@ -921,6 +921,7 @@ export function rowX(m) {
     base: m.base,
     mult: m.mult === 1 ? undefined : m.mult,
     mid: r(px, 8),
+    mark: m.venue === 'hyperliquid' ? r(m.mark, 8) : undefined, // the price it liquidates on: for the positions of an account
     bid: r(m.bid, 8),
     ask: r(m.ask, 8),
     ch5: px && p5 ? r(px / p5 - 1, 3) : null,

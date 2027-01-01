@@ -6,7 +6,7 @@ const URL_ = 'https://api.hyperliquid.xyz/info',
   SPARE = [0, 120, 300, 300]; // what must be left before a question of each order of urgency goes
 const LIGHT = new Set(['l2Book', 'allMids', 'clearinghouseState', 'spotClearinghouseState', 'exchangeStatus']);
 /** what a question costs, its answer's length included */
-const cost = (b) =>
+export const costOf = (b) =>
   LIGHT.has(b.type)
     ? 2
     : b.type === 'candleSnapshot'
@@ -73,7 +73,7 @@ async function go(x) {
 /** prio 0: somebody waits for it · 1: a list · 2: in the background · 3: last, with half of what is left */
 export const hl = (body, prio = 1) =>
   new Promise((ok, no) => {
-    const c = cost(body),
+    const c = costOf(body),
       x = { body, prio, cost: c > 0 ? c : 100, ok, no }; // a cost that is no number would stop the count for good
     let i = wait.length;
     while (i && wait[i - 1].prio > prio) i--;

@@ -156,3 +156,11 @@ test('the lists of the page', () => {
   assert.match(listOf('mine', whales(), { said: null, wallets: [] }).html(o), /Follow a whale/);
   assert.deepEqual([since(0, 1000), since(0, 720_000), since(0, 3 * 3600_000), since(0, 2 * 86_400_000)], ['now', '12 min', '3 h', '2 d']); // prettier-ignore
 });
+test('a liquidation is measured from the mark price, not from the middle of the book', () => {
+  const m = xm.get('hyperliquid:BTC');
+  m.mark = 48_000;
+  assert.equal(whales().who[0].p.off, +(40_000 / 48_000 - 1).toFixed(4));
+  m.mark = 39_999; // the book is still at 50,000
+  assert.deepEqual([whales().who[0].p.past, whales().who[0].p.off], [true, null]);
+  m.mark = 50_000;
+});

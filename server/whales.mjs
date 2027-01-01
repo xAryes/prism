@@ -108,6 +108,8 @@ const priceOf = (k) => {
   const m = xm.get(`hyperliquid:${k}`);
   return m ? (m.mid ?? m.mark) : null;
 };
+/** the price a position is liquidated on: Hyperliquid's mark, not the middle of its book */
+const markOf = (m) => m.mark ?? m.mid;
 const usdOf = (k, v) => Math.abs(v[0]) * (priceOf(k) || v[1]);
 /** the price has gone past the one at which this position is liquidated */
 const passed = (v, px) => !!v[2] && (v[0] > 0 ? v[2] >= px : v[2] <= px);
@@ -116,7 +118,8 @@ function urgent(w, t) {
   const old = t - w.at;
   if (old < 60_000) return false;
   for (const [k, v] of w.p) {
-    const px = v[2] && priceOf(k),
+    const m = v[2] && xm.get(`hyperliquid:${k}`),
+      px = m && markOf(m),
       usd = px ? Math.abs(v[0]) * px : 0;
     if (usd >= COUNT && (passed(v, px) || (old > 300_000 && usd >= 1e6 && Math.abs(v[2] / px - 1) < 0.05))) return true;
   }
@@ -269,7 +272,7 @@ function told(a, k, v, m) {
     [s, e, liq, lev] = v,
     usd = Math.abs(s) * px * m.mult,
     w = W.get(a),
-    past = passed(v, px * m.mult);
+    past = passed(v, markOf(m));
   return {
     a,
     n: short(a),
@@ -278,7 +281,7 @@ function told(a, k, v, m) {
     usd: Math.round(usd),
     e: r3(e / m.mult),
     liq: liq ? r3(liq / m.mult) : null,
-    off: liq && !past ? +(liq / m.mult / px - 1).toFixed(4) : null,
+    off: liq && !past ? +(liq / markOf(m) - 1).toFixed(4) : null,
     past: past || undefined,
     lev,
     pnl: Math.round(s * (px * m.mult - e)),
@@ -329,8 +332,8 @@ function sums() {
       x.cost += q * v[1];
       x.q += q;
       x.pnl += v[0] * (px - v[1]);
-      if (v[2] && !passed(v, px)) {
-        const d = Math.abs(v[2] / px - 1);
+      if (v[2] && !passed(v, markOf(m))) {
+        const d = Math.abs(v[2] / markOf(m) - 1);
         STEPS.forEach((st, i) => {
           if (d <= st) x.r[i] += usd;
         });
@@ -392,7 +395,7 @@ export function levelsOf(base, n = 80) {
     S = Array(n).fill(0);
   let far = [0, 0];
   for (const [, , v, m, usd] of o.p) {
-    if (!v[2] || passed(v, m.mid ?? m.mark)) continue;
+    if (!v[2] || passed(v, markOf(m))) continue;
     const i = Math.floor((v[2] / m.mult - lo) / step);
     if (i < 0 || i >= n) {
       far[v[0] > 0 ? 0 : 1] += usd;
@@ -415,7 +418,7 @@ export function knownOf(base) {
   return {
     all: o ? o.l.usd + o.s.usd : 0,
     list: (o?.p || [])
-      .filter(([, , v, m]) => v[2] && !passed(v, m.mid ?? m.mark))
+      .filter(([, , v, m]) => v[2] && !passed(v, markOf(m)))
       .map(([, , v, m, usd]) => [v[2] / m.mult, usd, v[0] > 0 ? 1 : -1, v[1] / m.mult]),
   };
 }
@@ -503,8 +506,8 @@ export function whales() {
     { by, all } = sums(),
     l = all.map(([a, k, v, m, usd]) => ({ a, k, v, m, usd })).sort((x, y) => y.usd - x.usd),
     near = l
-      .filter((x) => x.v[2] && x.usd >= 1e6 && !passed(x.v, x.m.mid ?? x.m.mark))
-      .map((x) => ({ ...x, d: Math.abs(x.v[2] / (x.m.mid ?? x.m.mark) - 1) }))
+      .filter((x) => x.v[2] && x.usd >= 1e6 && !passed(x.v, markOf(x.m)))
+      .map((x) => ({ ...x, d: Math.abs(x.v[2] / markOf(x.m) - 1) }))
       .filter((x) => x.d < 0.15)
       .sort((x, y) => x.d - y.d);
   return {
@@ -524,8 +527,6 @@ export function whales() {
     best: theBest(),
   };
 }
-/** one of those followed now */
-export const followed = (a) => W.has(a);
 /** the accounts whose orders are read: those somebody follows, then the ones with the most open. x: it has stocks too */
 export function accounts(n) {
   const l = [...W].map(([a, w]) => {
