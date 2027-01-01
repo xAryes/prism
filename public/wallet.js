@@ -211,7 +211,7 @@ export function createWallet(o) {
       never = !p && !w.made && !w.av; // an address Hyperliquid has never seen trade
     putIn(
       $('#pwSay'),
-      `<h2>${never ? 'This wallet has never traded on Hyperliquid' : esc(sayOf(w))}.</h2><p>${
+      `<h2>${never ? 'This wallet has never traded perps on Hyperliquid' : esc(sayOf(w))}.</h2><p>${
         !p
           ? never
             ? 'This lookup covers Hyperliquid.'
@@ -229,7 +229,7 @@ export function createWallet(o) {
         'Profit in all',
         `${much(w.made)}`,
         w.since ? `since ${dayOf(w.since)}` : '',
-        "Everything this account has made or lost, open positions, funding and fees included. Hyperliquid's own count",
+        "Everything this account has made or lost on perps, open positions, funding and fees included. Hyperliquid's own count. Spot coins are not in it",
         cls(w.made),
       ) +
         figure(
@@ -242,14 +242,14 @@ export function createWallet(o) {
           'In the account',
           usd(w.av),
           `${w.n1} position${w.n1 === 1 ? '' : 's'} open`,
-          'Its value on Hyperliquid now',
+          'Its perps account on Hyperliquid now. Spot coins are not counted',
         ),
     );
     const few = w.wait?.length ? 6 : 12; // what it waits for has its place on the screen too
     putIn(
       $('#pwRows'),
       `<div class="pw-r hd"><span>Holds</span><span>Size</span><span>Entry</span><span>Profit</span><span>Funding</span><span>Liq. at</span></div>${w.pos
-        .slice(0, st.all ? 40 : few)
+        .slice(0, st.all ? w.pos.length : few)
         .map(
           (q) =>
             `<div class="pw-r" data-b="${esc(q.base)}"><span class="nm">${o.mark(q.base)}<b>${esc(q.base)}</b><i class="${q.side === 'long' ? 'up' : 'dn'}">${q.side}</i></span><b>${usd(q.usd)}</b><b class="q">${px(q.e)}</b><b class="${cls(q.pnl)}">${much(q.pnl)}</b><b class="q">${much(-q.fund)}</b><b class="q">${q.liq ? px(q.liq) : 'far'}</b></div>`,
@@ -280,7 +280,7 @@ export function createWallet(o) {
     const a = st.a;
     if (!a || st.only) return;
     st.at = Date.now();
-    const r = await fetch(`/api/wallet?a=${a}`).catch(() => null),
+    const r = await fetch(`/api/wallet?a=${a}&fills=1`).catch(() => null),
       d = r?.ok ? await r.json().catch(() => null) : null;
     if (st.a !== a || st.only) return;
     if (!d) {

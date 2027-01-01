@@ -5,14 +5,14 @@ import { px, pct } from './format.js';
 const OVER = new WeakMap(), // the chart's element → its canvas
   FONT = '500 11px "Geist Mono", ui-monospace, monospace',
   HALF = 9;
-/** What to draw. l: [{ side, e, liq, off, past, wallet }] · y(price) → its height on the chart, or null · H: the height of the plot, top: where the words of the chart end → [{ y, text, kind: 'entry' | 'liq', line }], line: false for what is out of sight and only said at the edge */
+/** What to draw. l: [{ side, e, liq, off, past, wallet, ago: "12 min" when it was read long ago }] · y(price) → its height on the chart, or null · H: the height of the plot, top: where the words of the chart end → [{ y, text, kind: 'entry' | 'liq', line }], line: false for what is out of sight and only said at the edge */
 export function marksOf(l, y, H, { top = 8, slim = false } = {}) {
   const out = [];
   for (const p of l.slice(0, 6)) {
     const who = slim ? '' : p.wallet ? `${p.wallet}, ${p.side}: ` : `Your ${p.side}: `,
       e = y(p.e),
       q = p.liq > 0 && !p.past ? y(p.liq) : null,
-      word = (s) => (who ? who + s.toLowerCase() : s);
+      word = (s) => `${who ? who + s.toLowerCase() : s}${p.ago ? `, ${p.ago} ago` : ''}`;
     if (e != null && e > 1 && e < H - 1) out.push({ y: Math.round(e), text: word(`Entry ${px(p.e)}`), kind: 'entry', line: true });
     if (q == null) continue;
     if (q > 1 && q < H - 1) out.push({ y: Math.round(q), text: word(`Liquidated at ${px(p.liq)}`), kind: 'liq', line: true });

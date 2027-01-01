@@ -454,6 +454,15 @@ button.mw-f:hover {
 .mw-more:empty {
   display: none;
 }
+/* not read for minutes: what was held then */
+.mw-p.old > .mw-row,
+.mw.old #mwSum .sm-c,
+.mw.old #mwOrders {
+  opacity: 0.6;
+}
+#mwAge.bad {
+  color: var(--dn);
+}
 /* ---------- the right side ---------- */
 .mw-r {
   overflow: auto;

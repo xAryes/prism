@@ -115,7 +115,7 @@ test('an alert on a liquidation stands where the distance is the one asked for, 
   assert.deepEqual(H.stepsFor(p, [0.2]), [0.2, 0.1, 0.05, 0.02]);
   const kept = { a: { a: A, base: 'ETH', side: 'long', x: 0.1 }, b: { a: A, base: 'SOL', side: 'long', x: 0.1 }, c: { a: B, base: 'BTC', side: 'short', x: 0.1 }, d: { a: A, base: 'ETH', side: 'long', x: 0.05 } }, // prettier-ignore
     l = ['a', 'b', 'c'].map((id) => ({ id, value: 2000, active: true })),
-    r = H.retune(kept, A, [long], l);
+    r = H.retune(kept, { a: A, n1: 1, pos: [long] }, l);
   assert.deepEqual([r.move.map((x) => x[0]), r.gone, r.lost], [['a'], ['b'], ['d']]);
   near(r.move[0][1], 1920 / 0.9);
 });
@@ -142,4 +142,110 @@ test('a position without a liquidation price is never near it', () => {
   assert.equal(H.close({ off: -0.3, days: 2 }), true);
   assert.equal(H.close({ off: -0.3, days: 9 }), false);
   assert.equal(H.close({ off: null, days: null, past: true }), true);
+});
+
+// ---------- what an outside reader found ----------
+const wallet = (a, pos, o) => ({ a, at: 1, n1: pos.length, made: 0, av: 0, pnl: [], pos, ...o }),
+  words = await import('../public/alertwords.js');
+test('a liquidation is measured from the mark price, and so is its alert', () => {
+  const p = H.now(long, { mid: 2000, mark: 1940, rate1h: 0 });
+  near(p.off, 1920 / 1940 - 1);
+  near(p.px, 2000);
+  assert.equal(H.now(long, { mid: 2000, mark: 1919 }).past, true);
+  near(H.now({ ...long, mark: 1950 }, null).off, 1920 / 1950 - 1); // its feed is quiet: the mark it was read at
+  const a = { metric: 'price', op: 'below', value: 1950, on: 'mark' };
+  assert.deepEqual([words.valueOf({ mid: 2000, mark: 1940 }, a), words.valueOf({ mid: 2000 }, a)], [1940, 2000]);
+  assert.equal(words.valueOf({ mid: 2000, mark: 1940 }, { metric: 'price' }), 2000);
+});
+test('no alert goes because a list was cut or a liquidation price is not given', () => {
+  const kept = { a: { a: A, base: 'SOL', side: 'long', x: 0.01 } },
+    l = [{ id: 'a', value: 100, active: true }],
+    some = Array.from({ length: 40 }, (_, i) => ({ base: `C${i}`, side: 'long', liq: 1 })),
+    none = { move: [], gone: [], lost: [] };
+  assert.deepEqual(H.retune(kept, { a: A, n1: 41, pos: some }, l), none);
+  assert.deepEqual(H.retune(kept, { a: A }, l), none);
+  assert.deepEqual(H.retune(kept, { a: A, n1: 1, pos: [{ base: 'SOL', side: 'long', liq: null }] }, l), none);
+  assert.deepEqual(H.retune(kept, { a: A, n1: 40, pos: some }, l).gone, ['a']); // all of it was read: closed
+});
+test('a small position close to its liquidation is said, and hides no large one', () => {
+  const dust = { base: 'DOGE', side: 'long', usd: 12, px: 1, e: 1, liq: 0.99, pnl: 0, a: A },
+    at = (l, mid) => {
+      const W = wallet(A, l),
+        T = H.totals(l.map((p) => H.now(p, { mid: p.base === 'ETH' ? mid : p.px, rate1h: 0 })), W); // prettier-ignore
+      return [T.near.base, ...H.say(T, W)];
+    };
+  const far = at([long, dust], 2600),
+    both = at([long, dust], 2000);
+  assert.deepEqual(far.slice(0, 2), ['DOGE', 'Your small DOGE long ($12) is 1.0% from its liquidation.']);
+  assert.deepEqual(both.slice(0, 2), ['DOGE', 'Your ETH long is 4.0% from its liquidation.']);
+  assert.match(both[2], /Your small DOGE long \(\$12\) is closer, at 1\.0%\./);
+  const free = [{ ...long, liq: null }],
+    W = wallet(A, free);
+  assert.match(H.say(H.totals(free.map((p) => H.now(p, null)), W), W)[1], /gives no liquidation price for what you hold/); // prettier-ignore
+});
+test('a rate that is not known is not counted as the whole', () => {
+  const W = wallet(A, [long, short]),
+    T = H.totals([H.now(long, { mid: 2600, rate1h: 0.00002 }), H.now(short, null)], W);
+  assert.equal(T.fundN, 1);
+  assert.match(H.say(T, W)[1], /Funding costs you \$31 a day on 1 of 2 positions\./);
+});
+test('a profit that is not known makes no sum', () => {
+  assert.equal(H.together([wallet(A, [long], { made: 5 }), wallet(B, [short], { made: null })]).made, null);
+  assert.equal(H.together([wallet(A, [], { orders: null })]).orders.some, true);
+  assert.equal(H.together([wallet(A, [], { orders: null }), wallet(B, [])]).orders.some, true);
+});
+test('an account not read for minutes is told in the past', () => {
+  const W = wallet(A, [long]),
+    T = H.totals([{ ...H.now(long, null), old: true }], W);
+  assert.equal(H.say(T, W)[0], 'Your ETH long was 4.0% from its liquidation when it was last read.');
+  assert.equal(T.fund, null);
+});
+test('Bullet keeps 5% of each funding payment', () => {
+  const p = H.now(long, { mid: 2000, rate1h: 0.00002 }),
+    on = (rate1h) => H.elsewhere(p, [{ venue: 'bullet', rate1h, oi: 1e8 }])[0].fund;
+  near(on(0.00001), -12 * 1.05);
+  near(on(-0.00001), 12 * 0.95);
+});
+test('two wallets with one liquidation price have two alerts', () => {
+  const [p, q] = [A, B].map((a) => ({ ...long, a, k: 'ETH' })),
+    spec = (x) => ({ k: 'hyperliquid:ETH', metric: 'price', op: 'below', value: H.priceAt(x, 0.1), of: H.tagOf(x, 0.1) }); // prettier-ignore
+  assert.equal(words.alike(spec(p), spec(q)), false);
+  assert.equal(words.alike(spec(p), spec({ ...p })), true);
+  assert.equal(words.alike(spec(p), { ...spec(p), of: undefined }), false); // one set by hand at that price
+  assert.equal(words.bare(spec(p)).of, spec(p).of); // it goes to the chat and comes back with it
+  assert.ok(!JSON.stringify(spec(p)).includes(A.slice(2, 12)));
+  const l = [{ id: '1', active: true, ...spec(p) }];
+  assert.deepEqual([H.bellOf(l, {}, p, 0.1)?.id, H.bellOf(l, {}, q, 0.1), H.bellOf(l, {}, p, 0.2)], ['1', undefined, undefined]); // prettier-ignore
+});
+test('an alert turned off, then on again or brought back, shows as on', () => {
+  const p = { ...long, k: 'ETH' },
+    note = { a: A, base: 'ETH', side: 'long', x: 0.1 };
+  // the note of the first one is still there when the second is set
+  assert.equal(H.bellOf([{ id: 'new', active: true }], { old: note, new: note }, p, 0.1).id, 'new');
+  const l = [{ id: 'back', active: true, of: H.tagOf(p, 0.1), value: 1 }],
+    kept = H.adopt(l, {}, wallet(A, [p]), [0.2, 0.1]);
+  assert.deepEqual(kept, { back: { a: A, base: 'ETH', k: 'ETH', side: 'long', x: 0.1 } });
+  assert.deepEqual(
+    H.retune(kept, wallet(A, [p]), l).move.map((x) => x[0]),
+    ['back'],
+  ); // and follows again
+  assert.deepEqual(H.stepsFor({ off: null }, [0.1]), [0.1]); // its liquidation is far now: it can still be taken off
+});
+test('funding turns when its sign changes, not at zero', () => {
+  const rings = (op, l) => {
+    const a = { metric: 'funding', op, value: 0 };
+    let was;
+    return l.map((v) => {
+      const r = was != null && !words.met(a, was) && words.met(a, v);
+      was = words.lastOf(a, was, v);
+      return r ? 1 : 0;
+    });
+  };
+  assert.deepEqual(rings('above', [-1, 0, 1]), [0, 0, 1]);
+  assert.deepEqual(rings('below', [1, 0, 0, -1]), [0, 0, 0, 1]);
+  assert.deepEqual(rings('above', [0, 1]), [0, 1]);
+  assert.deepEqual(rings('above', [1, 0, 1]), [0, 0, 0]); // it never was on the other side
+  assert.deepEqual(rings('below', [0, 1, -1]), [0, 0, 1]);
+  const a = { metric: 'funding', op: 'above', value: 0.01 }; // any other level: reached is enough
+  assert.deepEqual([words.met(a, 0.01), words.lastOf(a, 1, 0)], [true, 0]);
 });

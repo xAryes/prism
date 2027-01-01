@@ -2,20 +2,23 @@
 // /api/wallet gives the account once a minute; between two readings everything follows the live rows. Nothing here touches the page: mywallets.js draws it.
 import { VENUES, usd, pct } from './format.js';
 import { profitAt } from './wallet.js';
+import { fundingCut } from './fees.js';
 
 const plain = (v, d = 1) => pct(Math.abs(v), d).replace(/^[+−]/, '');
 /** p: a position of /api/wallet · r: its market on Hyperliquid, null when its feed is quiet · day: the usual move of the asset in a day, 0.02 for 2%
- *  → q: coins, below zero when short · off: how far the price has to go to its liquidation · past: it went past it since the account was read · days: off in usual days · fund: dollars received in a day, below zero when paid */
+ *  → q: coins, below zero when short · off: how far the mark price, the one Hyperliquid liquidates on, has to go to its liquidation · past: it went past it since the account was read · days: off in usual days · fund: dollars received in a day, below zero when paid */
 export function now(p, r, day) {
   const q = ((p.side === 'long' ? 1 : -1) * p.usd) / p.px,
     at = r?.mid > 0 ? r.mid : p.px,
-    past = p.liq > 0 && (q > 0 ? p.liq >= at : p.liq <= at),
-    off = p.liq > 0 && !past ? p.liq / at - 1 : null,
+    mark = r?.mark > 0 ? r.mark : r?.mid > 0 ? r.mid : p.mark || p.px,
+    past = p.liq > 0 && (q > 0 ? p.liq >= mark : p.liq <= mark),
+    off = p.liq > 0 && !past ? p.liq / mark - 1 : null,
     rate = Number.isFinite(r?.rate1h) ? r.rate1h : null;
   return {
     ...p,
     q,
     px: at,
+    mark,
     usd: Math.abs(q) * at,
     pnl: p.pnl + q * (at - p.px),
     off,
@@ -25,9 +28,11 @@ export function now(p, r, day) {
     fund: rate == null ? null : -q * at * rate * 24,
   };
 }
+/** an account read longer ago than that, in ms, is told as it was then: what it holds may have been closed since */
+export const OLD = 300_000;
 /** enough is open there for this position to be one among others: a million dollars, and ten times its size */
 export const roomFor = (p) => Math.max(1e6, p.usd * 10);
-/** The same position on the other DEXs, at their rates of now, in the order of the menus: nothing is ranked. rows: every market of the asset · fair(r): it has a funding rate, and answers */
+/** The same position on the other DEXs, at their rates of now and with what the DEX keeps of them, in the order of the menus: nothing is ranked. rows: every market of the asset · fair(r): it has a funding rate, and answers */
 export function elsewhere(p, rows, fair = () => true) {
   const by = new Map();
   for (const r of rows) {
@@ -36,7 +41,9 @@ export function elsewhere(p, rows, fair = () => true) {
   }
   return VENUES.flatMap(([venue]) => {
     const r = by.get(venue);
-    return r ? [{ venue, rate: r.rate1h, fund: -p.q * p.px * r.rate1h * 24 }] : [];
+    if (!r) return [];
+    const fund = -p.q * p.px * r.rate1h * 24;
+    return [{ venue, rate: r.rate1h, fund: fund * fundingCut(venue, fund < 0) }];
   });
 }
 /** the one worth a line: at least a dollar a day better, and 1% of the position in a year. null when there is none */
@@ -80,7 +87,7 @@ export function together(ws) {
   return {
     at: Math.min(...ws.map((w) => w.at)),
     since: t[0] ?? null,
-    made: ws.some((w) => w.made != null) ? sum((w) => w.made) : null,
+    made: ws.every((w) => w.made != null) ? sum((w) => w.made) : null, // one that is not known, and the sum is not either
     av: sum((w) => w.av),
     n1: sum((w) => w.n1),
     pnl,
@@ -89,33 +96,43 @@ export function together(ws) {
     pos: ws.flatMap(withA),
     orders: {
       n: O.reduce((s, o) => s + o.n, 0),
+      some: O.some((o) => o.some) || undefined,
       list: O.flatMap((o) => o.list).sort((p, q) => Math.abs(p.off) - Math.abs(q.off)),
     },
   };
 }
-/** its orders. A server of before tells only the large ones */
+/** its orders. some: they could not be read, which is not the same as none. A server of before tells only the large ones */
 const ordersOf = (w) => {
+  if (w.orders === null) return { n: 0, list: [], some: true };
   const o = w.orders || { n: w.waits || 0, list: (w.wait || []).map((x) => ({ ...x, kind: 'limit' })) };
   return { n: o.n, list: o.list.map((x) => ({ ...x, a: w.a })) };
 };
-/** the totals of the positions as they are now. read: the same account as it was read, for what has moved since */
+/** a hundredth of all that is open, or less: said to be small, never left out */
+const small = (p, all) => p.usd < all * 0.01;
+/** The totals of the positions as they are now. read: the same account as it was read, for what has moved since
+ *  → fundN: on how many of them the funding is known · near: the nearest to its liquidation · lead: the one to speak of first, a small one only when no larger one is close */
 export function totals(pos, read) {
   const sum = (f) => pos.reduce((s, p) => s + (f(p) || 0), 0),
     pnl = sum((p) => p.pnl),
     usdAll = sum((p) => p.usd),
-    some = pos.filter((p) => p.fund != null);
+    some = pos.filter((p) => p.fund != null),
+    nearest = (l) =>
+      l
+        .filter((p) => p.off != null || p.past)
+        .sort((a, b) => (a.past ? 0 : Math.abs(a.off)) - (b.past ? 0 : Math.abs(b.off)))[0],
+    near = nearest(pos),
+    big = nearest(pos.filter((p) => !small(p, usdAll)));
   return {
     pnl,
     usd: usdAll,
     long: sum((p) => (p.q > 0 ? p.usd : 0)),
     short: sum((p) => (p.q < 0 ? p.usd : 0)),
     fund: some.length ? sum((p) => p.fund) : pos.length ? null : 0,
+    fundN: some.length,
     made: read.made == null ? null : read.made + pnl - read.pos.reduce((s, p) => s + p.pnl, 0),
     av: read.av + pnl - read.pos.reduce((s, p) => s + p.pnl, 0),
-    // one that is a hundredth of the whole does not speak for it
-    near: pos
-      .filter((p) => (p.off != null || p.past) && p.usd >= usdAll * 0.01)
-      .sort((a, b) => (a.past ? 0 : Math.abs(a.off)) - (b.past ? 0 : Math.abs(b.off)))[0],
+    near,
+    lead: close(big) ? big : near,
   };
 }
 /** close enough to be the first thing said: under 5%, or three usual days */
@@ -133,9 +150,15 @@ export const inDays = (p) =>
 /** What matters, in a sentence, and what stands behind it. T: totals() · W: the account as read · its: an example, somebody else's · on(a): the name of the wallet a position is in, '' when there is only one */
 export function say(T, W, { its = false, on = () => '' } = {}) {
   const n = W.n1,
-    P = T.near,
+    P = T.lead,
     who = its ? 'Its' : 'Your',
-    it = P && `${P.base} ${P.side}${on(P.a) ? ` on ${on(P.a)}` : ''}`,
+    name = (p) =>
+      `${small(p, T.usd) ? 'small ' : ''}${p.base} ${p.side}${small(p, T.usd) ? ` (${usd(p.usd)})` : ''}${on(p.a) ? ` on ${on(p.a)}` : ''}`,
+    it = P && name(P),
+    first =
+      T.near !== P
+        ? ` ${who} ${name(T.near)} is closer${T.near.past ? ', past its own' : `, at ${plain(T.near.off)}`}.`
+        : '',
     flat = Math.abs(T.pnl) < 0.5,
     made = flat
       ? `${its ? 'It is' : 'You are'} level on what ${its ? 'it holds' : 'you hold'}`
@@ -143,7 +166,7 @@ export function say(T, W, { its = false, on = () => '' } = {}) {
     cost =
       T.fund == null || Math.abs(T.fund) < 1
         ? ''
-        : ` Funding ${T.fund < 0 ? 'costs' : 'brings'} ${its ? 'it' : 'you'} ${usd(Math.abs(T.fund))} a day.`;
+        : ` Funding ${T.fund < 0 ? 'costs' : 'brings'} ${its ? 'it' : 'you'} ${usd(Math.abs(T.fund))} a day${T.fundN < n ? ` on ${T.fundN} of ${n} positions` : ''}.`;
   if (!n)
     return !W.made && !W.av
       ? [
@@ -152,15 +175,18 @@ export function say(T, W, { its = false, on = () => '' } = {}) {
         ]
       : ['Nothing open now.', `What ${its ? 'it' : 'you'} open${its ? 's' : ''} shows here within a minute.`];
   if (P?.past)
-    return [`The price went past the liquidation of ${who.toLowerCase()} ${it}.`, 'The account is read again now.'];
+    return [
+      `The price went past the liquidation of ${who.toLowerCase()} ${it}.`,
+      `The account is read again now.${first}`,
+    ];
   if (close(P))
     return [
-      `${who} ${it} is ${plain(P.off)} from its liquidation.`,
-      `${P.days == null ? '' : `That is ${inDays(P)}. `}${made}.${cost}`,
+      `${who} ${it} ${P.old ? 'was' : 'is'} ${plain(P.off)} from its liquidation${P.old ? ' when it was last read' : ''}.`,
+      `${P.days == null ? '' : `That is ${inDays(P)}. `}${made}.${cost}${first}`,
     ];
   return [
     `${made}.`,
-    `${P ? `The nearest liquidation is ${its ? 'its' : 'your'} ${it}, ${Math.abs(P.off) > 2 ? 'far' : plain(P.off)} away.` : 'Nothing can be liquidated at a price Hyperliquid gives.'}${cost}`,
+    `${P ? `The nearest liquidation is ${its ? 'its' : 'your'} ${it}, ${Math.abs(P.off) > 2 ? 'far' : plain(P.off)} away.` : `Hyperliquid gives no liquidation price for what ${its ? 'it holds' : 'you hold'}.`}${cost}`,
   ];
 }
 
@@ -170,28 +196,58 @@ export const priceAt = (p, x) => p.liq / (1 + (p.side === 'long' ? -x : x));
 /** the steps offered: three at most, those the price has not come to yet. on: those that are set already */
 export const stepsFor = (p, on = []) =>
   p.off == null || Math.abs(p.off) > 2
-    ? []
+    ? [...on].sort((a, b) => b - a) // what is set can still be taken off
     : [0.2, 0.1, 0.05, 0.02, 0.01]
         .filter((x) => x < Math.abs(p.off) * 0.95)
         .slice(0, 3)
         .concat(on)
         .filter((x, i, l) => l.indexOf(x) === i)
         .sort((a, b) => b - a);
-/** A liquidation price moves when money is added or the size changes, so the alerts set on it move too. kept: { alert id: { a, base, side, x } } · pos: what the account a holds, just read · alerts: [{ id, value, active }]
- *  → move: [[id, price]], gone: [id] whose position was closed, lost: [id] removed by hand */
-export function retune(kept, a, pos, alerts) {
-  const out = { move: [], gone: [], lost: [] };
+/** the name of a position and a step in the alert itself: two wallets can have their liquidation at the same price. Shortened so that the address is not in it: an alert goes to the server when Telegram is on */
+export function tagOf(p, x) {
+  let a = 0xdeadbeef,
+    b = 0x41c6ce57;
+  for (const c of `${p.a}|${p.k || p.base}|${p.side}|${x}`) {
+    a = Math.imul(a ^ c.charCodeAt(0), 2654435761);
+    b = Math.imul(b ^ c.charCodeAt(0), 1597334677);
+  }
+  return `${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
+}
+const sameOne = (k, p) => k.a === p.a && k.base === p.base && k.side === p.side && (!k.k || !p.k || k.k === p.k);
+/** the alert set at x from the liquidation of p, when there is one that lives. kept: as for retune(), for those set before an alert said whose it was */
+export const bellOf = (alerts, kept, p, x) =>
+  alerts.find(
+    (z) => z.active && (z.of ? z.of === tagOf(p, x) : !!kept[z.id] && kept[z.id].x === x && sameOne(kept[z.id], p)),
+  );
+/** the alerts of this account that lost their note: turned off, then brought back with Undo → { id: what retune() keeps of it } */
+export function adopt(alerts, kept, w, steps) {
+  const out = {},
+    l = alerts.filter((z) => z.active && z.of && !kept[z.id]);
+  if (l.length)
+    for (const p of w.pos.map((q) => ({ ...q, a: w.a })))
+      for (const x of steps) {
+        const z = l.find((y) => y.of === tagOf(p, x));
+        if (z) out[z.id] = { a: w.a, base: p.base, k: p.k, side: p.side, x };
+      }
+  return out;
+}
+/** A liquidation price moves when money is added or the size changes, so the alerts set on it move too. kept: { alert id: { a, base, k, side, x } } · w: an account just read, with all it holds (n1: how many) · alerts: [{ id, value, active }]
+ *  → move: [[id, price]], gone: [id] whose position was closed, lost: [id] removed by hand. Only a position that is no longer there takes its alert away: not a list that was cut, nor a liquidation price that is not given for now */
+export function retune(kept, w, alerts) {
+  const out = { move: [], gone: [], lost: [] },
+    whole = Array.isArray(w.pos) && !(w.n1 > w.pos.length);
   for (const [id, k] of Object.entries(kept)) {
     const al = alerts.find((x) => x.id === id);
     if (!al) {
       out.lost.push(id);
       continue;
     }
-    if (k.a !== a) continue;
-    const p = pos.find((x) => x.base === k.base && x.side === k.side);
-    if (!p || !(p.liq > 0))
-      out[al.active ? 'gone' : 'lost'].push(id); // one that rang stays in the list of what rang
-    else if (al.active && Math.abs(priceAt(p, k.x) / al.value - 1) > 0.001) out.move.push([id, priceAt(p, k.x)]);
+    if (k.a !== w.a) continue;
+    const p = (w.pos || []).find((x) => sameOne(k, { ...x, a: w.a }));
+    if (!p) {
+      if (whole) out[al.active ? 'gone' : 'lost'].push(id); // one that rang stays in the list of what rang
+    } else if (al.active && p.liq > 0 && Math.abs(priceAt(p, k.x) / al.value - 1) > 0.001)
+      out.move.push([id, priceAt(p, k.x)]);
   }
   return out;
 }
