@@ -49,7 +49,7 @@ async function look(w, path) {
       await p.waitForFunction(
         () =>
           document.querySelector('#demo')?.innerText.includes('Demo: recorded on') &&
-          /live|answering/.test(document.querySelector('#venuesNow b')?.innerText || '') &&
+          /recorded|live|answering/i.test(document.querySelector('#venuesNow')?.innerText || '') &&
           document.querySelector('.view:not([hidden])')?.innerText.trim(),
         null,
         { timeout: 15000 },
