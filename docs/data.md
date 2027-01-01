@@ -43,6 +43,12 @@ minutes or so. Variational has no book: its own quotes for $1K and $100K are rea
 
 **Large accounts.** Real positions with the liquidation price Hyperliquid itself gives. Prism reads them on Hyperliquid only: positions of $100K or more, each account again every quarter of an hour while somebody looks, every hour otherwise. One that somebody follows is read about every minute, and its changes of $100K or more are told; for the others, those of $500K or more. A click on one of them opens the wallet: its profit since its first day, its positions and the funding they have paid, all of it Hyperliquid's own count. "Not bought or sold since" is said only when its last trade leaves exactly what it holds now.
 
+**Their orders.** The open orders of the two hundred accounts with the most open, and of those somebody follows, asked again every ten minutes or so. Limit orders only, $100K or more at one price; what one account has left within 2% is added up. An account that renews its prices on both sides every few minutes is a market maker and is left out. An order is told once it has waited five minutes, and no more once the price has gone past it. It can be taken back at any time.
+
+**The best of the month.** From Hyperliquid's own leaderboard, once a day: profit over 30 days. Left out: the accounts that did not trade, and those that made less than 20 cents on each $100 traded, which are market makers.
+
+**Who is behind an order.** Hyperliquid names the account of each trade. For an order of $200K or more, Prism asks what that account holds right after, and takes the order away to know what it held before. Lighter says it with the trade. The other DEXs do not say.
+
 **Liquidations on the chart.** The large accounts stand at their real liquidation price. The rest is a model: what traded at each price, and the leverages the DEXs allow. The two are drawn together,
 so the marks say "est.".
 

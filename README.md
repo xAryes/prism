@@ -46,13 +46,13 @@ With Docker, on a server or at an address of your own: [docs/hosting.md](docs/ho
 | Key | Page | What it tells |
 |---|---|---|
 | `1` | Markets | What kind of day it is, then every asset, perps or spot: volume and funding against their usual, what the large accounts hold, where it trades |
-| `2` | Chart | One asset: its chart, what each DEX holds of it, its funding, what the large accounts hold and what a move would liquidate. **Full chart** makes it large: one to four charts in 11 timeframes, indicators and drawings, the order book, the trades |
-| `3` | Whales | The largest accounts of Hyperliquid: what each holds, its profit, how far its liquidation is, what it has just done. A click opens one, its star follows it. **By asset** adds up what they hold of each, and what a fall or a rise would liquidate |
+| `2` | Chart | One asset: its chart, what each DEX holds of it, its funding, what the large accounts hold, where they wait to buy and sell, and what a move would liquidate. **Full chart** makes it large: one to four charts in 11 timeframes, indicators and drawings, the order book, the trades |
+| `3` | Whales | The largest accounts of Hyperliquid: what each holds, its profit, how far its liquidation is, what it has just done. The best traders of the month, and every large order that waits. A click opens one, its star follows it. Paste any wallet to open it too. **By asset** adds up what they hold of each, and what a fall or a rise would liquidate |
 | `4` | Funding | Which side pays on each asset and how much a day, then the same hour by hour |
 | `5` | Stocks | The perps against the shares: where Wall Street should open, how often that was right, the next reports |
 | `6` | When | The hours and the days at which an asset moves, and what is coming up |
 | `7` | Map | Every asset as a tile, by size |
-| `8` | Tape | Every order of $10K or more, minute by minute |
+| `8` | Tape | Every order of $10K or more, minute by minute, and the wallet behind it where the DEX says it |
 | `9` | Compare | What the same position costs on each DEX, with the order books as they are now |
 | `0` | DEXs | Who holds the open interest, over a year, and what each DEX charges |
 | `S` | Signals | The assets far from their own normal, and what happened the last times |
