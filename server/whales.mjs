@@ -10,6 +10,7 @@ import { hourOf, H } from './record.mjs';
 import { num, sleep } from './util.mjs';
 import { inData } from './config.mjs';
 import { otherWhales, startOtherWhales } from './whales-dex.mjs';
+import { FUNDS, firmOf } from '../public/funds.js';
 
 const FILE = inData('whales.json'),
   LIST = 'https://stats-data.hyperliquid.xyz/Mainnet/leaderboard';
@@ -157,7 +158,7 @@ async function readOne(a, prio) {
   let sum = 0;
   for (const [k, v] of p) sum += usdOf(k, v);
   if (was) changes(a, was, p, t);
-  if (sum >= (was ? FOLLOW * 0.6 : FOLLOW) || STAR.has(a) || ranked(a))
+  if (sum >= (was ? FOLLOW * 0.6 : FOLLOW) || STAR.has(a) || ranked(a) || (p.size && firmOf(a)))
     W.set(a, { av, at: t, x: [...p.keys()].some((k) => k.startsWith('xyz:')), p });
   else W.delete(a);
 }
@@ -210,6 +211,12 @@ async function starred() {
   // the best of the month, whatever they have open now
   for (const [a] of best.filter(([a]) => t - (W.get(a)?.at || 0) > 600_000).slice(0, 6))
     await look(a, 3).catch(() => {});
+  // the accounts of the known firms: those with something open every ten minutes, the others twice a day
+  for (const a of FUNDS.filter((a) => t - (W.get(a)?.at || SEEN.get(a) || 0) > (W.has(a) ? 600_000 : day / 2)).slice(
+    0,
+    4,
+  ))
+    await look(a, 3).catch(() => SEEN.set(a, t - day / 2 + 1800_000));
 }
 /** What these accounts have done since a time, the newest first. */
 export const movesOf = (l, since = 0) => {
@@ -482,10 +489,10 @@ function people(l, also) {
     .map(({ top, ...o }) => ({ ...o, p: top ? told(top[0], top[1], top[2], top[3]) : null }));
 }
 /** Who made the most in thirty days, and what they hold together: the assets where they lean the most, net, in dollars */
-function theBest() {
-  const made = new Map(best),
-    net = new Map();
-  for (const [a] of best)
+/** what these accounts hold together: the assets where they lean the most */
+function together(l) {
+  const net = new Map();
+  for (const a of l)
     for (const [k, v] of W.get(a)?.p || []) {
       const m = xm.get(`hyperliquid:${k}`);
       if (!m || !priceOf(k)) continue;
@@ -494,14 +501,25 @@ function theBest() {
       o.usd += Math.sign(v[0]) * usdOf(k, v);
       o[v[0] > 0 ? 'long' : 'short']++;
     }
+  return [...net.values()]
+    .filter((o) => o.long + o.short > 2)
+    .sort((x, y) => Math.abs(y.usd) - Math.abs(x.usd))
+    .slice(0, 6)
+    .map((o) => ({ ...o, usd: Math.round(o.usd) }));
+}
+function theBest() {
+  const made = new Map(best),
+    l = best.map((x) => x[0]);
+  return { at: listAt, list: people(l).map((o) => ({ ...o, ...made.get(o.a) })), net: together(l) };
+}
+/** The market makers and the funds with a public name, those with the most open first */
+function theFunds() {
+  const l = FUNDS.filter((a) => W.get(a)?.p.size);
   return {
-    at: listAt,
-    list: people(best.map((x) => x[0])).map((o) => ({ ...o, ...made.get(o.a) })),
-    net: [...net.values()]
-      .filter((o) => o.long + o.short > 2)
-      .sort((x, y) => Math.abs(y.usd) - Math.abs(x.usd))
-      .slice(0, 6)
-      .map((o) => ({ ...o, usd: Math.round(o.usd) })),
+    list: people(l)
+      .filter((o) => o.p)
+      .sort((x, y) => y.usd - x.usd),
+    net: together(l),
   };
 }
 /** The accounts asked for by name, and what they did in the last week. */
@@ -536,6 +554,7 @@ export function whales() {
     near: near.slice(0, 30).map((x) => told(x.a, x.k, x.v, x.m)),
     moves: moves.slice(0, 60),
     best: theBest(),
+    funds: theFunds(),
   };
 }
 /** the accounts whose orders are read: those somebody follows, then the ones with the most open. x: it has stocks too */

@@ -4,6 +4,7 @@ import { esc, usd, px, pct, cls } from './format.js';
 import { biggest, nearest, logo } from './whaledex.js';
 import { ic } from './icons.js';
 import { named, nameOf } from './mine.js';
+import { firmOf, firmTip } from './funds.js';
 
 const much = (v) => usd(v, { sign: true }),
   far = (v) => (Math.abs(v) < 0.001 ? '&lt;0.1%' : pct(Math.abs(v), 1).replace(/^[+−]/, '')),
@@ -16,6 +17,7 @@ export const since = (t, now = Date.now()) => {
 const DID = { opened: 'Opened', closed: 'Closed', added: 'Added to', cut: 'Cut', turned: 'Turned' };
 const HEADS = {
   top: ['Largest position', 'Total open', 'Profit', 'To liquidation'],
+  funds: ['Largest position', 'Total open', 'Profit', 'To liquidation'],
   near: ['Position', 'Liquidated at', 'Profit', 'To liquidation'],
   moves: ['Change', 'Size', 'Profit taken', 'When'],
   mine: ['Largest position', 'Last change', 'Profit', 'To liquidation'],
@@ -24,6 +26,7 @@ const HEADS = {
 };
 const TIPS = {
   top: 'All its positions of $100K or more, added up',
+  funds: 'All its positions, added up',
   near: 'The liquidation price published by this DEX',
   moves: 'How much was bought or sold',
   mine: 'The last change of $100K or more, over a week',
@@ -33,6 +36,7 @@ const TIPS = {
 // what each of the four columns is sorted by, and a word for it
 const BY = {
   top: [(x) => x.p?.usd, (x) => x.usd, (x) => x.pnl, (x) => gapOf(x.p)],
+  funds: [(x) => x.p?.usd, (x) => x.usd, (x) => x.pnl, (x) => gapOf(x.p)],
   near: [(x) => x.p.usd, null, (x) => x.pnl, (x) => gapOf(x.p)],
   moves: [(x) => x.m?.base, (x) => x.m?.usd, (x) => x.m?.pnl, (x) => (x.m ? -x.m.t : null)],
   mine: [(x) => x.p?.usd, null, (x) => x.pnl, (x) => gapOf(x.p)],
@@ -96,11 +100,13 @@ export function listOf(list, d, f, dex = '', sort = null) {
           ? biggest(d, dex)
           : list === 'best'
             ? d.best?.list || []
-            : list === 'waits'
-              ? (d.wait || []).map((o) => ({ a: o.a, n: o.n, o }))
-              : list === 'near'
-                ? nearest(d, dex).map((p) => ({ a: p.a, n: p.n, p, pnl: p.pnl, dexes: p.dexes }))
-                : (d.moves || []).map((m) => ({ a: m.a, n: shortOf(m.a), m })),
+            : list === 'funds'
+              ? d.funds?.list || []
+              : list === 'waits'
+                ? (d.wait || []).map((o) => ({ a: o.a, n: o.n, o }))
+                : list === 'near'
+                  ? nearest(d, dex).map((p) => ({ a: p.a, n: p.n, p, pnl: p.pnl, dexes: p.dexes }))
+                  : (d.moves || []).map((m) => ({ a: m.a, n: shortOf(m.a), m })),
     rows = sortRows(all, list, sort).slice(0, 100);
   const cells = (x, mark) => {
     if (x.m?.kind) {
@@ -151,7 +157,7 @@ export function listOf(list, d, f, dex = '', sort = null) {
     const star = venues.includes('hyperliquid')
       ? `<button type="button" class="star${y ? ' on' : ''}" data-tip="Follow on Hyperliquid" aria-pressed="${y}" aria-label="${y ? 'Stop following' : 'Follow'} ${esc(nameOf(x.a, x.n))}">${ic('star')}</button>`
       : '<span class="star"></span>';
-    return `<div class="wr${x.m?.kind ? ' mv' : x.o ? ' wt' : list === 'best' ? ' bs' : ''}${x.a === on ? ' on' : ''}" data-a="${esc(x.a)}">${star}<button type="button" class="wr-a${named(x.a) ? ' nmd' : ''}" aria-label="Open ${esc(nameOf(x.a, x.n))} on ${esc(venues.join(', '))}"${named(x.a) ? ` data-tip="${esc(x.n)}"` : ''}><span class="wd-logos">${venues.map(logo).join('')}</span>${esc(nameOf(x.a, x.n))}</button>${p}${c.map(([v, k]) => `<b class="${k}">${v}</b>`).join('')}${ic('right')}</div>`;
+    return `<div class="wr${x.m?.kind ? ' mv' : x.o ? ' wt' : list === 'best' ? ' bs' : ''}${x.a === on ? ' on' : ''}" data-a="${esc(x.a)}">${star}<button type="button" class="wr-a${named(x.a) || firmOf(x.a) ? ' nmd' : ''}" aria-label="Open ${esc(nameOf(x.a, x.n))} on ${esc(venues.join(', '))}"${named(x.a) ? ` data-tip="${esc(x.n)}"` : firmOf(x.a) ? ` data-tip="${esc(`${x.n} · ${firmTip(x.a)}`)}"` : ''}><span class="wd-logos">${venues.map(logo).join('')}</span>${esc(nameOf(x.a, x.n))}</button>${p}${c.map(([v, k]) => `<b class="${k}">${v}</b>`).join('')}${ic('right')}</div>`;
   };
   return {
     rows,
@@ -184,9 +190,9 @@ export function listOf(list, d, f, dex = '', sort = null) {
               ? '<span>Reading the largest accounts…</span>'
               : list === 'moves'
                 ? '<span>Nothing yet. A change of $500K or more shows here once a wallet has been read twice.</span>'
-                : `<span>${{ best: 'Reading who made the most in the last 30 days…', waits: 'Reading their open orders…' }[list] || 'None right now.'}</span>`
+                : `<span>${{ best: 'Reading who made the most in the last 30 days…', waits: 'Reading their open orders…', funds: 'Reading the market makers and the funds…' }[list] || 'None right now.'}</span>`
         }</div>`;
-      return `${list === 'best' ? together(d?.best, o.mark) : ''}<div class="wr hd${list === 'waits' ? ' wt' : ''}"><span></span><span>Wallet</span>${h.map(head).join('')}<span></span></div>${rows.map((x) => row(x, o)).join('')}`;
+      return `${list === 'best' ? together(d?.best, o.mark) : list === 'funds' ? together(d?.funds, o.mark) : ''}<div class="wr hd${list === 'waits' ? ' wt' : ''}"><span></span><span>Wallet</span>${h.map(head).join('')}<span></span></div>${rows.map((x) => row(x, o)).join('')}`;
     },
   };
 }

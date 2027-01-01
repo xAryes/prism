@@ -1,6 +1,7 @@
 // The wallets somebody calls their own, and the names given to any wallet, a whale's too. Kept in this browser (localStorage) and nowhere else: no address of it is ever put in the
 // address of a page or in a shared image. Every page that prints a wallet asks nameOf() first.
 import { stored } from './format.js';
+import { firmOf } from './funds.js';
 
 const KEY = 'sl:wallets', // [address, …]
   NAMES = 'sl:walletNames'; // { address: name }
@@ -49,8 +50,8 @@ export const isMine = (a) => own.includes(String(a || '').toLowerCase());
 /** the address of the page a wallet opens: with the wallet in it, unless it is one's own */
 export const pathTo = (a) => `/positions${a && !isMine(a) ? `?w=${a}` : ''}`;
 export const named = (a) => names[String(a || '').toLowerCase()] || '';
-/** what a wallet is called: its name, or the two ends of its address. Comes from outside: esc() before it is HTML */
-export const nameOf = (a, or = shortOf(String(a || ''))) => named(a) || or;
+/** what a wallet is called: the name given here, the firm it is said to belong to, or the two ends of its address. Comes from outside: esc() before it is HTML */
+export const nameOf = (a, or = shortOf(String(a || ''))) => named(a) || firmOf(a) || or;
 export function setName(a, n) {
   n = tidy(n);
   if (n === named(a)) return;

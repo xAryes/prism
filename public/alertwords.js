@@ -1,6 +1,7 @@
 // An alert: what it is, when it rings and how it is told. Shared by the page (alerts.js) and by the server (server/telegram.mjs), so a card on the
 // screen and a message on a phone ring on the same thing and say it in the same words.
 import { px, usd, pct, rateIn, FUNIT, FUNIT_LABEL, VENUE_SHORT } from './format.js';
+import { firmOf } from './funds.js';
 
 export const WINS = { ch5: '5 min', ch1h: '1 hour', ch24: '24 hours' },
   COOL = 300_000,
@@ -64,7 +65,7 @@ export const level = (a, v = a.value, u = FUNIT.u) =>
         : usd(v);
 /** A wallet somebody follows is an alert too: metric 'whale', k 'wallet:0x…'. It rings on what that wallet does, not on a level */
 export const walletIn = (a) => (a.metric === 'whale' ? a.k.slice(7) : ''),
-  shortOf = (w) => `${w.slice(0, 6)}…${w.slice(-4)}`;
+  shortOf = (w) => firmOf(w) || `${w.slice(0, 6)}…${w.slice(-4)}`;
 /** what a wallet did, in one sentence. m: a move of server/whales.mjs */
 export function sayMove(m) {
   const it = `${m.base} ${m.side}`,

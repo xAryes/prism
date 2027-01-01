@@ -5,6 +5,8 @@ import { figure } from './insight.js';
 import { since } from './whalelist.js';
 import { snapshots, logo } from './whaledex.js';
 import { nameOf, named, setName } from './mine.js';
+import { firmOf, firmTip } from './funds.js';
+import { copyBtn } from './copy.js';
 import { ic } from './icons.js';
 import { BAYER, cells as sheet, clamp, rgb, shades, still } from './light.js';
 
@@ -150,9 +152,10 @@ export function createAir(e, o) {
 /** The name of a wallet, and a pencil that turns it into a field. Enter or a press elsewhere keeps it, Escape does not; an empty one takes the name off. el: where · open: the field straight away */
 export function nameField(el, a, open = false) {
   const say = () => {
-    const n = named(a);
-    el.innerHTML = `<b${n ? ' class="nmd"' : ''}>${esc(nameOf(a))}</b>${n ? `<small>${esc(short(a))}</small>` : ''}<button type="button" class="nm-e" data-tip="${n ? 'Rename or take the name off' : 'Give it a name, seen in this browser only'}" aria-label="${n ? 'Rename' : 'Name'} this wallet">${ic('pencil')}</button>`;
-    el.querySelector('button').onclick = edit;
+    const n = named(a),
+      firm = !n && firmOf(a);
+    el.innerHTML = `<b${n ? ' class="nmd"' : firm ? ` class="nmd" data-tip="${esc(firmTip(a))}"` : ''}>${esc(nameOf(a))}</b>${n || firm ? `<small>${esc(short(a))}</small>` : ''}${copyBtn(a, 'Copy the address')}<button type="button" class="nm-e" data-tip="${n ? 'Rename or take the name off' : 'Give it a name, seen in this browser only'}" aria-label="${n ? 'Rename' : 'Name'} this wallet">${ic('pencil')}</button>`;
+    el.querySelector('.nm-e:not([data-copy])').onclick = edit;
   };
   function edit() {
     el.innerHTML = `<input class="field nm-f" maxlength="20" placeholder="Name it: main, degen…" aria-label="A name for ${esc(short(a))}" autocomplete="off" spellcheck="false" value="${esc(named(a))}">`;
@@ -163,7 +166,7 @@ export function nameField(el, a, open = false) {
       over = true;
       if (keep) setName(a, f.value);
       say();
-      if (back) el.querySelector('button')?.focus();
+      if (back) el.querySelector('.nm-e:not([data-copy])')?.focus();
     };
     f.onkeydown = (ev) => {
       if (ev.key !== 'Enter' && ev.key !== 'Escape') return;
