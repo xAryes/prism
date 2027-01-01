@@ -39,7 +39,11 @@ With Docker, on a server or at an address of your own: [docs/hosting.md](docs/ho
 </tr>
 <tr>
 <td><b>Funding</b><br><img alt="Who pays whom, asset by asset, then hour by hour" src="docs/pictures/funding.webp"></td>
-<td><b>The large chart</b><br><img alt="The order book, the trades and the estimated liquidations" src="docs/pictures/fullchart.webp"></td>
+<td><b>The large chart</b><br><img alt="Where whales wait to buy and sell, the order book, the trades and the estimated liquidations" src="docs/pictures/fullchart.webp"></td>
+</tr>
+<tr>
+<td><b>Tape</b><br><img alt="The large orders of the last hour, minute by minute, and the wallet behind each" src="docs/pictures/tape.webp"></td>
+<td><b>Stocks</b><br><img alt="The perps against the shares: where Wall Street should open" src="docs/pictures/stocks.webp"></td>
 </tr>
 </table>
 
