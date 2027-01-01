@@ -1,5 +1,8 @@
 # Learnings
 
+- Sort a short list only if it holds the extremes of every column. The 60 largest whales left out most of those with the largest profit, so the first of each column are sent too. 2027-01-01
+- An order that waits is named as an order. "Whale sells $8.31M" was read as a sale that had happened. 2027-01-01
+- One function decides what a search finds. Six pages had their own, and "nvidia", "oil" or "chips" gave six different answers. 2027-01-01
 - Keep touch and closing odds separate. Polymarket quoted both for the same asset and day, and each touch level had its own chance. 2027-01-01
 - Keep the same markets in every open interest comparison. Adding four recorders made BTC appear to jump 9.3% in an hour. 2027-01-01
 - Check the source before adding candle volumes. Some markets borrow another DEX’s candles and would count the same trades twice. 2027-01-01
