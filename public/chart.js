@@ -11,6 +11,7 @@ import { ema, bollinger, vwap, rsi, macd, INDICATORS, indColor } from '/indicato
 import { esc, px, pxDecimals, pct, gapText, VENUE_COLOR, venueInks, VENUE_SHORT, usd, stored } from '/format.js';
 import { liveBlend, samples } from '/blend.js';
 import { candlesOne, keptOne, unitOf } from '/unit.js';
+import { isLevel, isTrend } from '/settingsfile.js';
 
 export const TFS = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '12h', '1d', '1w'];
 export const MAIN_TFS = ['1m', '5m', '15m', '1h', '4h', '1d']; // as buttons; the others sit in a small menu next to them
@@ -963,7 +964,7 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
       draw.drag = false;
       chart.applyOptions({ handleScroll: true, handleScale: true });
       if (cur && Math.abs(draw.b.lg - draw.a.lg) > 0.5) {
-        const arr = stored(tkey(), []);
+        const arr = tread();
         arr.push([
           timeOfLg(draw.a.lg),
           +draw.a.price.toPrecision(8),
@@ -1011,7 +1012,7 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
         : `${m}m`;
   };
   function drawTrends(g, plotW, plotH) {
-    const lines = cur ? stored(tkey(), []) : [];
+    const lines = cur ? tread() : [];
     if (draw.a && draw.b) lines.push([timeOfLg(draw.a.lg), draw.a.price, timeOfLg(draw.b.lg), draw.b.price]);
     if (!lines.length) return;
     const col = css('--yellow') || '#f2e84b';
@@ -1893,7 +1894,8 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
 
   // ---------- horizontal lines ----------
   const hkey = () => `hl:${cur?.venue}:${cur?.sym}`,
-    hread = () => stored(hkey(), []);
+    hread = () => stored(hkey(), []).filter(isLevel),
+    tread = () => stored(tkey(), []).filter(isTrend);
   function lineAt(y, d) {
     let best = null;
     hread().forEach((price, i) => {
@@ -1920,7 +1922,7 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
   function keepLines(k, now) {
     const f = (p) => keptOne(k, p, now),
       h = hread(),
-      t = stored(tkey(), []),
+      t = tread(),
       h1 = h.map(f),
       t1 = t.map(([a, p, b, q]) => [a, f(p), b, f(q)]);
     if (`${h}|${t}` !== `${h1}|${t1}`) {
@@ -2382,7 +2384,7 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
       }
     },
     get lines() {
-      return { h: hread(), t: stored(tkey(), []) };
+      return { h: hread(), t: tread() };
     },
     set lines(v) {
       localStorage.setItem(hkey(), JSON.stringify(v.h));
