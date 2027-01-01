@@ -45,7 +45,9 @@ page?.addEventListener('storage', (e) => {
 });
 
 export const mine = () => own.slice();
-export const isMine = (a) => own.includes(a);
+export const isMine = (a) => own.includes(String(a || '').toLowerCase());
+/** the address of the page a wallet opens: with the wallet in it, unless it is one's own */
+export const pathTo = (a) => `/positions${a && !isMine(a) ? `?w=${a}` : ''}`;
 export const named = (a) => names[String(a || '').toLowerCase()] || '';
 /** what a wallet is called: its name, or the two ends of its address. Comes from outside: esc() before it is HTML */
 export const nameOf = (a, or = shortOf(String(a || ''))) => named(a) || or;

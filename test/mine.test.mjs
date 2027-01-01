@@ -249,3 +249,9 @@ test('funding turns when its sign changes, not at zero', () => {
   const a = { metric: 'funding', op: 'above', value: 0.01 }; // any other level: reached is enough
   assert.deepEqual([words.met(a, 0.01), words.lastOf(a, 1, 0)], [true, 0]);
 });
+test("one's own wallet is in no address of a page and in no link, however it is written", () => {
+  assert.equal(M.isMine(A), true);
+  for (const a of [A, A.toUpperCase().replace('0X', '0x')]) assert.equal(M.pathTo(a), '/positions');
+  assert.equal(M.pathTo(B), `/positions?w=${B}`);
+  assert.equal(M.pathTo(''), '/positions');
+});
