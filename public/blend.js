@@ -23,6 +23,7 @@ function agree(rows, field, last) {
   return close.length ? close : [rows.reduce((a, b) => (a.volume >= b.volume ? a : b))];
 }
 export function blend(rows, last) {
+  if (!rows.length) return null;
   const good = agree(agree(rows, 'open', last), 'close', last);
   const volume = rows.reduce((v, r) => v + r.volume, 0);
   if (good.length === 1) return { ...good[0], volume, n: 1 };
@@ -56,13 +57,15 @@ export function liveBlend(keys, seed, step, since) {
   const weights = new Map(seed),
     sources = new Set(keys),
     quotes = new Map();
-  let time = since;
+  let time = since,
+    rejected;
   return {
     keys,
     // A theme change or a switch to Full chart should resume from the trades already seen.
     remember(data, bar) {
       const tail = data.candles.at(-1);
       if (tail.time > bar.time || bar.time !== time) return;
+      if (data.partial && data.keys !== keys) data.keys = [...new Set([...data.keys, ...keys])].slice(0, 6);
       if (tail.time < bar.time) {
         data.candles.push({ ...bar });
         data.seed = [...weights];
@@ -76,7 +79,6 @@ export function liveBlend(keys, seed, step, since) {
       if (tail.volume <= bar.volume) {
         tail.volume = bar.volume;
         data.seed = [...weights];
-        if (data.keys !== keys) data.keys = [...new Set([...data.keys, ...keys])];
       }
     },
     trade(t) {
@@ -100,8 +102,15 @@ export function liveBlend(keys, seed, step, since) {
         if (now - quotes.get(k).at < 120000) rows.push({ close: mid, volume: weight });
       }
       const good = agree(rows, 'close', last);
-      if (!good.length || (good.length === 1 && keys.length > 1 && last && !near(good[0].close, last))) return null;
-      return { time, close: mean(good, 'close'), volume, n: good.length };
+      if (!good.length) return null;
+      const close = mean(good, 'close');
+      // Don't let one isolated quote move a multi-book chart across a gap. A second traded bar can confirm the move.
+      if (rows.length === 1 && keys.length > 1 && last && !near(close, last)) {
+        if (!rejected || !near(close, rejected.close)) rejected = { time, close };
+        if (rejected.time === time) return null;
+      }
+      rejected = null;
+      return { time, close, volume, n: good.length };
     },
   };
 }

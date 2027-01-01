@@ -383,3 +383,15 @@ test('BTC Dec 27 at 09:00 never compares totals for five and nine DEXs, even wit
     [[3600, 19]],
   );
 });
+
+test('an isolated live price needs a second traded bar, and a split after a move uses the busier book', () => {
+  const live = liveBlend([A.k, B.k], [], 60, 0);
+  const get = (k) => ({ mid: k === A.k ? 101.5 : 105 });
+  live.trade({ venue: 'a', sym: 'A', t: 300000, usd: 200 });
+  assert.equal(live.read(get, 100, 300000), null);
+  assert.equal(live.read(get, 100, 301000), null);
+  live.trade({ venue: 'a', sym: 'A', t: 360000, usd: 200 });
+  assert.equal(live.read(get, 100, 360000).close, 101.5);
+  live.trade({ venue: 'b', sym: 'A', t: 360001, usd: 100 });
+  assert.equal(live.read(get, 100, 360001).close, 101.5);
+});
