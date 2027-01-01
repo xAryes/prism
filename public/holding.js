@@ -119,7 +119,8 @@ export function totals(pos, read) {
   };
 }
 /** close enough to be the first thing said: under 5%, or three usual days */
-export const close = (p) => !!p && (p.past || Math.abs(p.off) < 0.05 || (p.days != null && p.days < 3));
+export const close = (p) =>
+  !!p && (p.past || (p.off != null && Math.abs(p.off) < 0.05) || (p.days != null && p.days < 3));
 /** "1.7 times what ETH usually moves in a day" */
 export const inDays = (p) =>
   p.days == null

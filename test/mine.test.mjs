@@ -135,3 +135,11 @@ test('every order is told, stops too, the nearest first', () => {
   const w = tell(A, [{ assetPositions: [{ position: { coin: 'kPEPE', szi: '5', entryPx: '0.01' } }] }], [], [], market);
   assert.equal(w.pos[0].k, 'kPEPE');
 });
+
+test('a position without a liquidation price is never near it', () => {
+  assert.equal(H.close({ off: null, days: null }), false);
+  assert.equal(H.close({ off: -0.04, days: 9 }), true);
+  assert.equal(H.close({ off: -0.3, days: 2 }), true);
+  assert.equal(H.close({ off: -0.3, days: 9 }), false);
+  assert.equal(H.close({ off: null, days: null, past: true }), true);
+});
