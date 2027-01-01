@@ -8,6 +8,7 @@
 - **Search** opens pages, explains words, and answers "sol funding" or "long sol 10k".
 - A first visit offers four things to try. **Help** keeps them.
 - **Settings** saves your stars, alerts and charts to a file, and reads them back.
+- Charts open first: their prices no longer wait behind the order books, and one silent DEX no longer holds them.
 - Run Prism offline with `npm run demo`. The pages replay a small recording of the public feeds.
 - Start a DEX reader with `npm run new-dex example` and compare three markets with the exchange's answer.
 
