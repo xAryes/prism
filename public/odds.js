@@ -61,7 +61,8 @@ export function evenOdds(e, price) {
   if (!(price > 0) || OTHER.test(e.title || '')) return null;
   const side = (dir) => {
     const c = (e.markets || [])
-      .map((m) => ({ ...readLabel(m.q, e.end), p: m.yes }))
+      .filter((m) => !m.thin)
+      .map((m) => ({ ...label(m.q, e.end), p: m.yes }))
       .filter(
         (m) =>
           (dir > 0 ? m.up && m.at > price * 1.004 : m.down && m.at < price * 0.996) &&
@@ -82,7 +83,7 @@ export function evenOdds(e, price) {
   return lo && hi ? { lo, hi } : null;
 }
 
-/* ---------- one question as ribs, for the Predictions page ---------- */
+/* ---------- outcomes shared by the ladder and the share image ---------- */
 const READ = new Map(),
   label = (q, end) => {
     const k = `${q}|${end}`;
@@ -120,11 +121,12 @@ const STEP = /^(?:(\d+)(\+)?\s*bps\s*)?(decrease|increase|cut|hike)$|^no change$
 /**
  * { kind, ribs: [{ id, tag: under the rib, say, odds, was, vol, flip: the odds are of the opposite (it ends below), side: 'dn' | 'up' | 'mid' | 'cut' | 'hold' | 'hike' | '' }], gap: how many ribs stand left of the price, or null, near: [the strikes on each side of it] }
  * kind: 'touch' (will the price reach it before the end), 'end' (which side of it on the day), 'range', 'ladder', 'date', 'step' (rate decisions), 'text'
- * Null when nothing is open: no outcome between 7% and 93%.
+ * The full ladder (most = Infinity) keeps the tails. The share image has room for a few levels.
  */
 export function shape(e, price, most = 9) {
   const ms = (e.markets || []).filter((m) => !m.thin).map((m) => ({ m, ...label(m.q, e.end) })),
-    open = ms.some(({ m }) => m.yes > 0.07 && m.yes < 0.93);
+    full = most === Infinity,
+    open = ms.length && (full || ms.some(({ m }) => m.yes > 0.07 && m.yes < 0.93));
   if (!open) return null;
   const rib = (x, side, tag, say, flip) => ({
     id: x.m.id,
@@ -140,17 +142,18 @@ export function shape(e, price, most = 9) {
   // two sides of a price: those next to it, up to max in all, and no tail of outcomes nobody believes in
   // a farther price likelier than a nearer one, and nobody traded it today: those are not odds
   const sides = (kind, dn, up) => {
-    [dn, up] = [dn, up].map((l) =>
-      l.reduce((a, r) => (a.length && r.odds > a.at(-1).odds + 0.012 && !r.vol ? a : [...a, r]), []),
-    );
+    if (!full)
+      [dn, up] = [dn, up].map((l) =>
+        l.reduce((a, r) => (a.length && r.odds > a.at(-1).odds + 0.012 && !r.vol ? a : [...a, r]), []),
+      );
     const cut = (l) => {
       let n = l.length;
-      while (n > 2 && weak(l[n - 1])) n--;
+      while (!full && n > 2 && weak(l[n - 1])) n--;
       return l.slice(0, n);
     };
     let a = cut(dn),
       b = cut(up);
-    if (a.length + b.length < 2) return null;
+    if (!full && a.length + b.length < 2) return null;
     while (a.length + b.length > most)
       (a.length > b.length || (a.length === b.length && a.at(-1).odds < b.at(-1).odds) ? a : b).pop();
     return { kind, ribs: [...a.reverse(), ...b], gap: a.length, near: [a.at(-1)?.at, b[0]?.at] };
@@ -206,8 +209,8 @@ export function shape(e, price, most = 9) {
           { lo: x.lo, hi: x.hi },
         ),
       );
-    while (R.length > 2 && weak(R[0])) R.shift();
-    while (R.length > 2 && weak(R.at(-1))) R.pop();
+    while (!full && R.length > 2 && weak(R[0])) R.shift();
+    while (!full && R.length > 2 && weak(R.at(-1))) R.pop();
     while (R.length > most) R[0].odds < R.at(-1).odds ? R.shift() : R.pop();
     return { kind: 'range', ribs: R, gap: null, one: true };
   }
@@ -244,7 +247,7 @@ export function shape(e, price, most = 9) {
     single =
       ms.filter((x) => x.range).length > ms.length / 2 ||
       (total > 0.8 && total < 1.25 && !/\babove\b|\breach|\bby\b/i.test(e.title || '')); // one of them happens, or each has its own yes and no
-  if (ms.length > 1 && ms.every((x) => STEP.test(x.m.q.trim()))) {
+  if (ms.every((x) => STEP.test(x.m.q.trim()))) {
     const R = ms.map((x) => {
       const [, n, more, way] = x.m.q.trim().match(STEP),
         s = !way ? 0 : /increase|hike/i.test(way) ? 1 : -1,
@@ -254,14 +257,17 @@ export function shape(e, price, most = 9) {
         ...rib(
           x,
           s > 0 ? 'hike' : s < 0 ? 'cut' : 'hold',
-          !s ? 'Hold' : `${more ? (s > 0 ? '≥ ' : '≤ ') : ''}${s > 0 ? '+' : '−'}${(n || 25) / 100}%`,
-          !s ? 'no change' : `${s > 0 ? 'a rise' : 'a cut'} of ${(n || 25) / 100}%${more ? ' or more' : ''}`,
+          !s ? 'No change' : `${s > 0 ? 'Raise' : 'Cut'} by ${(n || 25) / 100} points${more ? ' or more' : ''}`,
+          !s
+            ? 'no change'
+            : `${s > 0 ? 'a rise' : 'a cut'} of ${(n || 25) / 100} percentage points${more ? ' or more' : ''}`,
         ),
       };
     });
     return { kind: 'step', ribs: R.sort((a, b) => a.v - b.v), gap: null, one: true };
   }
   const trim = (L, max = most) => {
+    if (full) return L;
     if (!single) while (L.length > max) Math.abs(L[0].odds - 0.5) > Math.abs(L.at(-1).odds - 0.5) ? L.shift() : L.pop();
     else {
       while (L.length > 2 && weak(L.at(-1))) L.pop();
@@ -270,7 +276,7 @@ export function shape(e, price, most = 9) {
     }
     return L;
   };
-  if (ms.length > 1 && ms.every((x) => x.t))
+  if (ms.every((x) => x.t))
     return {
       kind: 'date',
       ribs: trim(
@@ -278,19 +284,19 @@ export function shape(e, price, most = 9) {
           .sort((a, b) => a.t - b.t)
           .map((x) => {
             const d = new Date(x.t),
-              far = x.t - Date.now() > 75 * 86400_000;
+              far = !full && x.t - Date.now() > 75 * 86400_000;
             return rib(
               x,
               '',
               far ? `${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}` : `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`,
-              `by ${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`,
+              `${/ on(\.{3}|…)/i.test(e.title) ? 'on' : 'by'} ${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`,
             );
           }),
         Math.min(6, most),
       ),
       gap: null,
     };
-  if (ms.length > 1 && num)
+  if (num && (ms.length > 1 || /_{2,}/.test(e.title)))
     return {
       kind: 'ladder',
       ribs: trim(
@@ -305,68 +311,82 @@ export function shape(e, price, most = 9) {
     kind: 'text',
     ribs: ms
       .sort((a, b) => b.m.yes - a.m.yes)
-      .slice(0, 5)
+      .slice(0, full ? Infinity : 5)
       .map((x) =>
         rib(
           x,
           '',
-          ms.length === 1 ? (UPDOWN.test(e.title) ? 'Up' : 'Yes') : x.m.q,
-          ms.length === 1 ? (UPDOWN.test(e.title) ? 'up' : 'yes') : x.m.q,
+          e.markets.length === 1 ? (UPDOWN.test(e.title) ? 'Up' : 'Yes') : x.m.q,
+          e.markets.length === 1 ? (UPDOWN.test(e.title) ? 'up' : 'yes') : x.m.q,
         ),
       ),
     gap: null,
     one: single,
   };
 }
-const sum = (v, q) => {
-  const a = Math.abs(v),
-    [k, u] = a >= 1e12 ? [1e12, 'T'] : a >= 1e9 ? [1e9, 'B'] : a >= 1e6 ? [1e6, 'M'] : [1, ''];
-  return `${/\$/.test(q) ? '$' : ''}${+(v / k).toPrecision(4)}${u}${/%/.test(q) ? '%' : ''}`;
-};
-/** the likeliest outcome of a question where one of them happens: { t: "48K to 50K", say: "between 48K and 50K", p }, or null */
-export function likeliest(e, s) {
-  if (s.kind === 'end') {
-    const L = e.markets
-        .filter((m) => !m.thin)
-        .map((m) => ({ at: label(m.q, e.end).at, p: m.yes }))
-        .sort((a, b) => a.at - b.at),
-      say = (v) => v.toLocaleString('en-US', { maximumFractionDigits: 8 });
-    if (!L.length) return null;
-    return [
-      { t: `below ${big(L[0].at)}`, say: `below ${say(L[0].at)}`, p: 1 - L[0].p },
-      ...L.slice(1).map((x, i) => ({
-        t: `${big(L[i].at)} to ${big(x.at)}`,
-        say: `between ${say(L[i].at)} and ${say(x.at)}`,
-        p: L[i].p - x.p,
-      })),
-      { t: `above ${big(L.at(-1).at)}`, say: `above ${say(L.at(-1).at)}`, p: L.at(-1).p },
-    ].reduce((x, y) => (y.p > x.p ? y : x));
+export const favorite = (rs) => rs.reduce((a, b) => (b.odds > a.odds ? b : a));
+
+/** An ending range is one outcome. For "above" questions, subtract adjacent cumulative probabilities.
+ * An open end is never a zero price or a guessed endpoint on the scale. */
+export function ending(s) {
+  if (s.kind === 'range') {
+    const r = favorite(s.ribs);
+    return { lo: r.lo || null, hi: Number.isFinite(r.hi) ? r.hi : null, say: r.say, p: r.odds };
   }
-  if (!s.one || s.kind === 'text' || s.ribs.length < 2) return null;
-  const b = s.ribs.reduce((x, y) => (y.odds > x.odds ? y : x));
-  return b.odds > 0 ? { t: s.kind === 'step' ? b.say : b.tag, say: b.say, p: b.odds } : null;
+  if (s.kind !== 'end') return null;
+  const levels = s.ribs.map((r) => ({ at: r.at, p: r.flip ? 1 - r.odds : r.odds })).sort((a, b) => a.at - b.at);
+  if (levels.some((x, i) => i && x.p > levels[i - 1].p)) return null;
+  const intervals = [...levels, { at: null, p: 0 }].map(({ at: hi, p }, i) => {
+    const lo = levels[i - 1]?.at ?? null;
+    return {
+      lo,
+      hi,
+      p: (levels[i - 1]?.p ?? 1) - p,
+      say: lo == null ? `below ${big(hi)}` : hi == null ? `above ${big(lo)}` : `between ${big(lo)} and ${big(hi)}`,
+    };
+  });
+  return intervals.reduce((a, b) => (b.p > a.p ? b : a));
 }
-/** what the odds say in a few words, or '' : "50% to touch 47.9K, 50% to touch 52.2K", "Likeliest 48K to 50K, 54%" */
-export function gist(e, s, price) {
-  const pc = (v) => `${Math.round(v * 100)}%`;
-  if (s.kind === 'touch') {
-    const v = s.gap == null ? null : evenOdds(e, price);
-    return v ? `50% to touch ${about(v.lo, s.ribs)}, 50% to touch ${about(v.hi, s.ribs)}` : '';
+
+/** The two touch levels each have a 50% chance. The modal closing range has its own chance. */
+export function bandOf(t, price) {
+  const v = t.s.kind === 'touch' ? evenOdds(t.e, price) : ending(t.s);
+  if (!v?.lo || !v.hi || !(price > 0)) return v;
+  return { ...v, left: v.lo / price - 1, right: v.hi / price - 1, width: (v.hi - v.lo) / price };
+}
+
+export function extent(rows) {
+  const far =
+    Math.max(0, ...rows.flatMap(({ band: b }) => (b?.width ? [Math.abs(b.left), Math.abs(b.right)] : []))) * 100;
+  const step = far <= 5 ? 1 : far <= 25 ? 5 : 10;
+  return Math.max(1, Math.ceil(far / step - 1e-10) * step);
+}
+
+/** The first useful touch date beyond tomorrow, then a nearer touch date, then a closing range. */
+export function tabOf(tabs, slug, now) {
+  const by = tabs.filter((t) => t.band && t.s.kind === 'touch');
+  return (
+    tabs.find((t) => t.e.slug === slug) ||
+    by.find((t) => Date.parse(t.e.end) - now > 36 * 3600000) ||
+    by[0] ||
+    tabs.find((t) => t.s.kind === 'range' && t.band?.width) ||
+    tabs.find((t) => t.band) ||
+    tabs[0]
+  );
+}
+
+export function answers(e, s) {
+  if (
+    s.kind === 'text' &&
+    e.markets.length === 1 &&
+    (e.markets[0].q === e.title || /^(will |is |does |can )|up or down/i.test(e.title))
+  ) {
+    const r = s.ribs[0],
+      down = UPDOWN.test(e.title) ? 'Down' : 'No';
+    return [
+      r,
+      { ...r, flip: true, tag: down, say: down.toLowerCase(), odds: 1 - r.odds, was: r.was == null ? null : 1 - r.was },
+    ];
   }
-  if (s.kind === 'end' || s.one) {
-    const b = likeliest(e, s);
-    return b ? `Likeliest ${b.t}, ${pc(b.p)}` : '';
-  }
-  const R = s.ribs,
-    i = R.findIndex((r, j) => j && (R[j - 1].odds - 0.5) * (r.odds - 0.5) < 0);
-  if (i < 1) return '';
-  const a = R[i - 1],
-    b = R[i],
-    k = (a.odds - 0.5) / (a.odds - b.odds);
-  if (s.kind === 'ladder') {
-    const x = a.at + (b.at - a.at) * k,
-      q = e.markets[0].q;
-    return `50% at ${sum(x, q)}`;
-  }
-  return s.kind === 'date' ? `50% between ${a.tag} and ${b.tag}` : '';
+  return s.ribs;
 }

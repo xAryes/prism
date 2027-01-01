@@ -1,59 +1,10 @@
-// Predictions: what people bet on Polymarket, drawn with the light of the start screen. A bar of light for each outcome, as tall as its odds: red for a
-// fall, green for a rise, the white line is the price now, the short one across a bar is where it stood yesterday. Nothing is drawn above a bar's end.
-// While the page is open the odds move every few seconds, and a bet makes its bar flare. Click a bar for its week, hour by hour.
-import { usd, px, pct, cls, esc, hm } from './format.js';
-import { shape, gist, dayOf, evenOdds, likeliest, about, UPDOWN } from './odds.js';
+// Predictions. The share image still draws vertical bars. The page compares assets on one scale.
+import { usd, px, pct, esc, hm } from './format.js';
+import { shape, dayOf, about, answers, bandOf, favorite, extent, tabOf } from './odds.js';
 import { figure, waiting } from './insight.js';
-import { BAYER, cells as sheet, clamp, flute, rgb, shades, still } from './light.js';
+import { BAYER, cells, clamp, flute, rgb, shades } from './light.js';
 
-const CELL = 3,
-  HEAD = 7, // cells over 100%, the room of a figure
-  LEFT = 9, // cells left of the bars, the room of "50%"
-  NEAR = 3, // cells: a day's change under this is not drawn
-  pc = (v) => `${v < 0.01 ? '<1' : v < 1 && v > 0.99 ? '>99' : Math.round(v * 100)}%`,
-  pts = (r) => (r.was == null ? 0 : Math.round(r.odds * 100) - Math.round(r.was * 100));
-const up1 = (s) => s.charAt(0).toUpperCase() + s.slice(1),
-  wide = (slot, cell) => Math.max(3, Math.min(19, Math.round(slot / cell) - 2)),
-  mark = (d) => (d ? `<i class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</i>` : ''),
-  clean = (t) => t.replace(/\?\s*$/, '').replace(/\s*_{2,}\s*/, ' … '),
-  // a question left open ("revenue be above …") is answered by what is written under its bars
-  titled = (e) =>
-    (e.markets.length === 1 && /_{2,}/.test(e.title)
-      ? clean(e.title.replace(/_{2,}/, e.markets[0].q))
-      : clean(e.title)
-    ).replace(/\s*(…|\.{3})\s*$/, ':'),
-  // the same question with one answer in its blank, "USA500 ETF closes above $730 on December 28", or null when it has no blank
-  filled = (e, say) => {
-    const t = e.title.replace(/\?\s*$/, ''),
-      a = String(say).replace(/^(by|above) /i, '');
-    if (UPDOWN.test(t) && /^(up|down)$/i.test(a)) return t.replace(UPDOWN, a.toLowerCase());
-    return /_{2,}/.test(t)
-      ? t.replace(/\s*_{2,}\s*/, ` ${a} `).trim()
-      : /(\.{3}|…)$/.test(t)
-        ? `${t.replace(/\s*(\.{3}|…)$/, '')} ${a}`
-        : null;
-  },
-  // over the bars: what each of their figures is
-  CAPTION = {
-    touch: (d) => `Chance of touching each price by ${d}`,
-    end: (d) => `Chance of ending beyond each price on ${d}`,
-    range: (d) => `Chance of ending in each range on ${d}`,
-  },
-  key = (coins) =>
-    `<span class="pq-key">${coins ? '<span><i style="--c:var(--dn)"></i>a fall</span><span><i style="--c:var(--up)"></i>a rise</span><span class="m"><i style="--c:var(--muted)"></i>the range it is in</span><span><i class="pq-at"></i>price now</span>' : ''}<span><i class="pq-was"></i>yesterday</span></span>`;
-// asked on the same subjects, and worth nothing to somebody who trades them
-const GOSSIP =
-  /insult|tweet|truth social|\bsays?\b|mention|nickname|pardon|arrest|divorce|resign|\bwear|attend|handshake|duty rate|what will .* say/i;
-const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
-  SECTIONS = [
-    ['coins', 'Price levels'],
-    ['Fed', 'The Fed'],
-    ['Economy', 'The economy'],
-    ['Crypto', 'Crypto'],
-    ['Stocks', 'Stocks'],
-  ],
-  few = (id) => (innerWidth < 761 ? (id === 'coins' ? 6 : 3) : id === 'coins' ? 99 : 6);
-
+const NEAR = 3;
 /** the row of yesterday's line for a bar of `len` cells, counted from the foot; null when it is too near the bar's end to be told apart */
 export const since = (len, old) => {
   const was = Math.max(1, Math.round(old));
@@ -124,1211 +75,640 @@ export function seats(ribs, s, p, W, most, left = 0, keep = Infinity) {
   return { xs, slot, line, lab };
 }
 
-/**
- * el: the box · o: { price(base) → { px, ch } or null, group(base), named(title) → base or null, head(base) → its logo and name, logo(base), open(base),
- * inks() → { up, dn, mid, cut, hold, hike, own }, band: the head of the page, icon(name), go(slug) → address, week(id) → promise of [[t, odds], …], pick: { base: slug }, keep(pick) }
- */
+const pc = (v) => (v == null ? '--' : `${v > 0 && v < 0.01 ? '<1' : v > 0.99 && v < 1 ? '>99' : Math.round(v * 100)}%`),
+  points = (r) => (r.was == null ? 0 : Math.round(100 * r.odds) - Math.round(100 * r.was)),
+  change = (r) => {
+    const d = points(r);
+    return Math.abs(d) < 5
+      ? ''
+      : `<span class="pm-change ${d > 0 ? 'up' : 'dn'}" aria-label="${d} percentage points since yesterday">${d > 0 ? '+' : '−'}${Math.abs(d)} pts</span>`;
+  },
+  when = (t) => `${t.s.kind === 'touch' ? 'by' : 'on'} ${t.day}`,
+  price = (v) => v.toLocaleString('en-US', { maximumFractionDigits: 8 }),
+  groups = ['Fed', 'Economy', 'Crypto', 'Stocks'],
+  answer = (t, r) =>
+    ['date', 'touch'].includes(t.s.kind) ? r.say : /\babove\s+_{2,}/i.test(t.e.title) ? `Above ${r.tag}` : r.tag;
+
+export function question(e) {
+  return e.title
+    .replace(/^Fed Decision in (.+?)\?$/i, 'What will the Fed do with rates in $1?')
+    .replace(/^Fed rate cut by\.{3}\?$/i, 'When will the Fed cut rates?')
+    .replace(/^Fed Funds Rate Hit In (\d+)\?$/i, 'What rates will the Fed reach in $1?')
+    .replace(/^Will (.+) be above _+\?$/i, 'How high will $1 be?')
+    .replace(/^(.+) above _+\?$/i, 'How high will $1 be?')
+    .replace(/^Will (.+) by(\.{3}|…)\?$/i, 'When will $1?')
+    .replace(/^S&P 500 bear market by(\.{3}|…)\?$/i, 'When will the S&P 500 enter a bear market?')
+    .replace(/^(.+) above (.+) by(\.{3}|…)\?$/i, 'When will $1 rise above $2?')
+    .replace(/^(.+) higher than (.+) on(\.{3}|…)\?$/i, 'When will $1 be higher than $2?')
+    .replace(/^Largest company end of (\d+)\?$/i, 'Which company will be largest at the end of $1?')
+    .replace(/^(.+) above _+ on (.+)\?$/i, 'How high will $1 be on $2?')
+    .replace(/^(.+) by(\.{3}|…)\?$/i, '$1 by when?')
+    .replace(/_{2,}/g, '…');
+}
+
+const GOSSIP =
+  /insult|tweet|truth social|\bsays?\b|mention|nickname|pardon|arrest|divorce|resign|\bwear|attend|handshake|duty rate|what will .* say/i;
+export function markets(d, o, pick = {}) {
+  const rows = [],
+    byBase = new Map(),
+    seen = new Set(),
+    out = new Map(),
+    names = new Map();
+  function add(e, base, group) {
+    if (seen.has(e.slug) || GOSSIP.test(e.title) || /^fed decisions/i.test(e.title)) return;
+    seen.add(e.slug);
+    const quote = base && o.price(base),
+      p = quote?.px,
+      s = shape(e, p, Infinity);
+    if (!s) return;
+    const name = quote?.name || names.get(base) || '',
+      t = { e, s, day: dayOf(e.end) };
+    const levels = !!p && (s.gap != null || s.kind === 'range');
+    let row = byBase.get(base);
+    if (levels) {
+      if (!row) {
+        row = { key: 'p:' + base, base, name, p, group, levels, tabs: [], vol: 0 };
+        rows.push(row);
+        byBase.set(base, row);
+      }
+      row.tabs.push(t);
+      row.vol += e.vol24 || 0;
+      t.band = bandOf(t, p);
+      t.rs = [...s.ribs].sort((a, b) => (b.at ?? b.lo) - (a.at ?? a.lo));
+    } else {
+      t.rs = answers(e, s);
+      row = { key: 'q:' + e.slug, base, name, group, tabs: [t], t, vol: e.vol24 || 0, title: question(e) };
+      rows.push(row);
+    }
+    t.best = favorite(t.rs);
+    for (const r of t.rs) if (!out.has(r.id)) out.set(r.id, { row, t, r });
+  }
+  for (const c of d.coins || []) {
+    names.set(c.base, c.name);
+    for (const e of c.events) add(e, c.base, o.group(c.base) === 'Crypto' ? 'Crypto' : 'Stocks');
+  }
+  for (const e of d.macro || []) add(e, o.named(e.title), e.group);
+  for (const c of rows) {
+    if (c.levels) {
+      c.tabs.sort((a, b) => Date.parse(a.e.end) - Date.parse(b.e.end) || (b.e.vol24 || 0) - (a.e.vol24 || 0));
+      c.t = tabOf(c.tabs, pick[c.base], d.now || Date.now());
+      c.band = c.t.band;
+    }
+    c.words = [c.base, c.name, c.title, ...c.tabs.flatMap((t) => [t.e.title, ...t.e.markets.map((m) => m.q)])]
+      .join(' ')
+      .toLowerCase();
+  }
+  return { rows: rows.sort((a, b) => b.vol - a.vol), out };
+}
+
+export function matches(c, f, q) {
+  return (!f || (f === 'coins' ? c.levels : c.group === f)) && q.split(/\s+/).every((w) => c.words.includes(w));
+}
+
+function sentence(c) {
+  const { base, t } = c,
+    r = t.best;
+  if (!c.levels) return c.title;
+  if (t.s.kind === 'end' && t.band)
+    return `Bettors give ${base} a ${pc(t.band.p)} chance of ending ${t.band.say} ${when(t)}.`;
+  const what = t.s.kind === 'touch' ? `touching ${price(r.at)}` : `ending ${r.say}`;
+  return `Bettors give ${base} a ${pc(r.odds)} chance of ${what} ${when(t)}.`;
+}
+
+function levels(c, limit) {
+  const { t, band: b } = c;
+  if (!b) return `<span class="pm-words">${esc(t.best.say)} · ${esc(pc(t.best.odds))}</span>`;
+  if (b.width == null) return `<span class="pm-words">Likeliest finish ${esc(b.say)} · ${esc(pc(b.p))}</span>`;
+  const at = (v) => 50 + (v * 5000) / limit,
+    left = at(b.left),
+    right = at(b.right),
+    range = t.s.kind !== 'touch',
+    lo = about(b.lo, t.s.ribs),
+    hi = about(b.hi, t.s.ribs);
+  return `<span class="pm-scale${range ? ' closing' : ''}" style="--lo:${left}%;--hi:${right}%">
+    <span class="pm-low">${esc(lo)}</span><i></i><span class="pm-high">${esc(hi)}</span>
+    ${range ? `<small>Likeliest finish · ${esc(pc(b.p))}</small>` : ''}
+  </span>`;
+}
+function meter(r, side = '') {
+  return `<span class="pm-meter"><i class="${side}" style="width:${100 * clamp(r.odds)}%"></i></span><b>${esc(pc(r.odds))}</b>`;
+}
+
+// A short strip of the same light for every outcome, clipped by its actual probability.
+function texture(inks) {
+  const lit = document.documentElement.dataset.theme === 'light';
+  for (const [side, ink] of Object.entries(inks)) {
+    const canvas = document.createElement('canvas'),
+      sheet = cells(canvas, 32, 6, 2),
+      palette = shades(rgb(ink), lit);
+    for (let x = 0; x < 32; x++)
+      for (let y = 0; y < 6; y++) {
+        const v = (3.9 - y * 0.29) * flute(((x % 8) + 0.5) / 8, 8);
+        sheet.px[y * 32 + x] = palette[Math.min(4, Math.floor(v + BAYER[y * 8 + (x % 8)]))];
+      }
+    sheet.show();
+    document.getElementById('pmBody').style.setProperty('--pm-' + side, `url(${canvas.toDataURL()})`);
+  }
+}
+
+const rowId = (r) => r.id + (r.flip ? '-no' : '-yes');
+function ladder(c, icon) {
+  const { t, p } = c,
+    range = t.s.kind === 'range',
+    end = t.s.kind === 'end',
+    levels = c.levels,
+    label = levels ? (range ? 'Ending range' : end ? 'Ends' : 'Touches') : 'Answer',
+    hint = levels ? 'Choose a level to see the past week' : 'Choose an answer to see the past week',
+    now = `<div class="pm-now"><b>${px(p)}</b> Price now<i></i></div>`;
+  let placed = false;
+  const html = t.rs
+    .map((r) => {
+      const below = (r.at ?? r.lo) < p,
+        show = levels && !placed && below;
+      if (show) placed = true;
+      const side = !levels ? 'mid' : range ? r.side : below ? 'dn' : 'up',
+        title = !levels ? answer(t, r) : range ? r.tag : end ? (r.flip ? '< ' : '> ') + price(r.at) : price(r.at),
+        distance = levels && !range ? pct(r.at / p - 1, 1) : '';
+      return `${show ? now : ''}<button class="pm-rung" data-level="${esc(rowId(r))}" aria-label="${esc(`${title}, ${distance} ${pc(r.odds)} chance. Show the past week`)}">
+    <span>${esc(title)}</span>${levels && !range ? `<span class="${side}">${distance}</span>` : ''}${meter(r, side)}<span>${change(r)}</span>${icon('right')}</button>`;
+    })
+    .join('');
+  return `<div class="pm-ladder ${levels && !range ? 'prices' : ''}">
+    <div class="pm-head"><span>${label}</span>${levels && !range ? '<span>Move</span>' : ''}<span>Chance</span><span>1 day</span></div>
+    ${html}${levels && !placed ? now : ''}</div><p class="pm-hint">${hint}</p>`;
+}
+
+function history(box, w) {
+  const h = w.h;
+  if (!h?.length || h.length < 2) {
+    box.innerHTML = `<p role="status">${h === undefined ? 'Reading the past week…' : 'No history available for this answer.'}</p>`;
+    return;
+  }
+  const first = h[0][0],
+    last = h.at(-1)[0],
+    x = (i) => ((h[i][0] - first) / (last - first || 1)) * 100,
+    stamp = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const endLabel = (t) => (stamp(first) === stamp(last) ? `${hm(t)} UTC` : stamp(t));
+  box.innerHTML = `<output></output><div class="pm-plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${h.map(([, v], i) => x(i) + ',' + (100 - clamp(v) * 100)).join(' ')}"/></svg><i></i>
+  <input type="range" min="0" max="${h.length - 1}" aria-label="Hourly chance over the last week" /></div><footer>${endLabel(first)}<span>${endLabel(last)}</span></footer>`;
+  const slider = box.querySelector('input'),
+    show = (i) => {
+      const [t, p] = h[i],
+        label = `${stamp(t)}, ${hm(t)} UTC · ${pc(p)}`;
+      box.querySelector('output').textContent = label;
+      slider.value = i;
+      slider.setAttribute('aria-valuetext', label);
+      box.querySelector('i').style.left = x(i) + '%';
+      w.i = i;
+    };
+  slider.oninput = () => show(+slider.value);
+  slider.onpointermove = (e) => {
+    const k = (100 * e.offsetX) / slider.clientWidth;
+    let i = 0;
+    while (i < h.length - 1 && (x(i) + x(i + 1)) / 2 < k) i++;
+    show(i);
+  };
+  show(w.i ?? h.length - 1);
+}
+
+// Write only a changed section. Keep the same control focused through price and odds updates.
+function put(box, html) {
+  if (box._html === html) return;
+  const focus = box.contains(document.activeElement) ? document.activeElement : null,
+    id = focus && [...focus.attributes].find((a) => a.name.startsWith('data-') && a.name !== 'data-tip');
+  box._html = html;
+  box.innerHTML = html;
+  if (id) box.querySelector(`[${id.name}="${CSS.escape(id.value)}"]`)?.focus({ preventScroll: true });
+}
+const describe = ({ row, t, r }) =>
+  row.levels ? `${row.base} ${t.s.kind === 'end' ? 'ends ' : ''}${r.say} ${when(t)}` : `${row.title} · ${answer(t, r)}`;
+const betText = (x, b) => {
+  // A bet is always quoted for the original yes. The ladder may show the complementary "below".
+  const side = b.for > 0 !== x.r.flip;
+  return { side: side ? 'Yes' : 'No', prob: x.r.flip ? 1 - b.p : b.p, what: describe(x) };
+};
+
 export function createPredictions(el, o) {
-  const st = {
-    d: null,
-    f: '',
-    q: '',
-    cards: new Map(),
-    out: new Map(),
-    more: new Set(),
-    pick: { ...(o.pick || {}) },
-    raf: 0,
-    n: 0,
-    was: 0,
-    held: [],
-    over: false,
-    b: [],
-  };
-  el.classList.add('pq');
-  el.innerHTML =
-    '<div class="pq-moved" hidden></div><div class="pq-main"></div><aside class="pq-bets" hidden><h2>Bets as they come</h2><div class="pb-l"></div></aside>';
   const $ = (s) => el.querySelector(s),
-    main = $('.pq-main'),
-    moved = $('.pq-moved'),
-    bets = $('.pq-bets'),
-    tape = $('.pb-l'),
-    lit = () => document.documentElement.dataset.theme === 'light',
-    put = (e, h) => {
-      if (e && e._h !== h) {
-        e._h = h;
-        e.innerHTML = h;
-      }
-    },
-    phone = () => innerWidth < 761;
-  const pal = (() => {
-    let at = '',
-      P = {};
-    return (side) => {
-      const I = o.inks(),
-        k = JSON.stringify(I) + lit();
-      if (k !== at) {
-        at = k;
-        P = {};
-      }
-      return (P[side] ||= shades(rgb(I[side || 'own']), lit()));
+    page = el.closest('.pr'),
+    phone = matchMedia('(max-width: 1059px)'),
+    sort = { key: null, dir: -1, ...o.sort },
+    pick = { ...o.pick };
+  let d,
+    rows = [],
+    out = new Map(),
+    assets = [],
+    questions = [],
+    selected = '',
+    chosen = false,
+    panel = 'detail',
+    week = null,
+    f = '',
+    q = '',
+    failed = false,
+    bets = [],
+    title = '',
+    backTop = 0,
+    backWindow = 0;
+  el.innerHTML = `<div class="pm-list">
+    <section hidden><header><h2>Price levels</h2><span>50% chance of touching each end (est.). Grey shows the likeliest finish.</span></header>
+    <table id="pmLevels" aria-label="Price levels"><thead><tr>
+      <th data-s="base">Asset</th><th data-s="price">Price now</th>
+      <th data-s="width" aria-label="Sort by width of the price band"><span class="pm-axis"></span></th><th data-s="next">Date</th>
+    </tr></thead><tbody></tbody></table></section>
+    <section class="pm-questions" hidden></section><p role="status"></p>
+  </div>
+  <aside hidden><div class="pm-nav"><button class="pm-back">${o.icon('right')} Back to list</button>
+    <div class="seg"><button data-panel="detail">Details</button><button data-panel="moves">Moved most in a day</button><button data-panel="bets">Bets as they come</button></div></div>
+    <div class="pm-open"><div class="pm-detail"></div><div class="pm-activity"></div></div>
+  </aside>`;
+  const list = $('.pm-list'),
+    table = $('#pmLevels'),
+    body = $('tbody'),
+    qs = $('.pm-questions'),
+    detail = $('.pm-detail'),
+    activity = $('.pm-activity'),
+    opened = $('.pm-open'),
+    current = () => rows.find((c) => c.key === selected),
+    visible = (c) => matches(c, f, q),
+    go = (c, t = c.t) => `data-row="${esc(c.key)}" data-slug="${esc(t.e.slug)}"`,
+    active = (c) => c.key === selected,
+    pressed = (b, on) => {
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
     };
-  })();
-
-  /* ---------- what goes on the page ---------- */
-  /** one question for each way of asking and each day: the busiest that still has something open */
-  function tabsOf(base, events) {
-    const p = o.price(base)?.px,
-      L = events
-        .map((e) => ({ e, s: shape(e, p, 9) }))
-        .filter((x) => (x.s && x.s.gap !== null) || x.s?.kind === 'range'),
-      out = [];
-    for (const x of L.sort((a, b) => (b.e.vol24 || 0) - (a.e.vol24 || 0))) {
-      x.way = x.s.kind === 'touch' ? 'by' : 'on';
-      x.day = dayOf(x.e.end);
-      const same = out.find((y) => y.way === x.way && y.day === x.day),
-        open = (y) => y.s.ribs.filter((r) => r.odds > 0.04 && r.odds < 0.96).length;
-      if (!same) out.push(x);
-      else if (open(x) > open(same) + 1 || (open(same) < 2 && open(x) > open(same))) out[out.indexOf(same)] = x;
-    }
-    return out.slice(0, 5).sort((a, b) => Date.parse(a.e.end) - Date.parse(b.e.end) || (a.way < b.way ? 1 : -1));
-  }
-  function list(d) {
-    const out = [],
-      seen = new Set(),
-      named = new Map(),
-      add = (base, e) => {
-        if (!named.has(base)) named.set(base, []);
-        if (!named.get(base).some((x) => x.slug === e.slug)) named.get(base).push(e);
-      };
-    for (const c of d.coins || []) for (const e of c.events) add(c.base, e);
-    const rest = [];
-    for (const e of d.macro || []) {
-      if (/^fed decisions/i.test(e.title) || GOSSIP.test(e.title)) continue;
-      const b = o.named(e.title);
-      if (b && o.price(b)) add(b, e);
-      else rest.push(e);
-    }
-    for (const [base, evs] of named) {
-      const tabs = tabsOf(base, evs),
-        group = o.group(base) === 'Crypto' ? 'Crypto' : 'Stocks';
-      for (const e of evs) seen.add(e.slug);
-      if (tabs.length)
-        out.push({
-          key: `p:${base}`,
-          sec: 'coins',
-          group,
-          base,
-          tabs,
-          vol: evs.reduce((a, e) => a + (e.vol24 || 0), 0),
-        });
-      const shown = new Set(tabs.map((t) => t.e.slug));
-      let n = 0;
-      for (const e of evs) {
-        if (shown.has(e.slug) || n > 1 || ['touch', 'end', 'range'].includes(shape(e, o.price(base)?.px, 9)?.kind))
-          continue;
-        const s = shape(e, null, 9);
-        if (!s || s.kind === 'touch') continue;
-        n++;
-        out.push({ key: `q:${e.slug}`, sec: group, base, tabs: [{ e, s }], vol: e.vol24 || 0 });
-      }
-    }
-    // the Fed's meetings side by side: a cut, no change, a rise
-    const meets = rest
-      .filter((e) => /^fed decision in \w+/i.test(e.title))
-      .map((e) => ({ e, s: shape(e, null, 9) }))
-      .filter((x) => x.s?.kind === 'step')
-      .sort((a, b) => Date.parse(a.e.end) - Date.parse(b.e.end))
-      .slice(0, 3);
-    if (meets.length > 1)
-      out.push({ key: 'fed', sec: 'Fed', title: 'What the Fed decides at each meeting', meets, vol: Infinity });
-    for (const e of rest) {
-      if (seen.has(e.slug) || (meets.length > 1 && meets.some((m) => m.e === e))) continue;
-      seen.add(e.slug);
-      const s = shape(e, null, 9);
-      if (s)
-        out.push({ key: `q:${e.slug}`, sec: e.group === 'Fed' ? 'Fed' : e.group, tabs: [{ e, s }], vol: e.vol24 || 0 });
-    }
-    return out;
-  }
-  const hit = (c) =>
-    !st.q ||
-    [
-      c.base,
-      c.title,
-      o.price(c.base)?.name,
-      ...(c.tabs || []).flatMap((t) => [t.e.title, ...t.e.markets.map((m) => m.q)]),
-    ].some((x) => (x || '').toLowerCase().includes(st.q));
-
-  /* ---------- one card ---------- */
-  function card(c) {
-    const a = document.createElement('article');
-    a.className = 'pq-c';
-    a.dataset.k = c.key;
-    a.innerHTML = `<header></header><div class="pq-t"></div><p class="pq-cap"></p><div class="pq-air"><canvas aria-hidden="true"></canvas><i class="pq-half">50%</i><div class="pq-rs"></div><b class="pq-now" hidden></b></div><div class="pq-g"></div><div class="pq-f"><span></span><i></i></div>`;
-    const q = (s) => a.querySelector(s),
-      k = {
-        el: a,
-        c,
-        head: q('header'),
-        tabs: q('.pq-t'),
-        cap: q('.pq-cap'),
-        half: q('.pq-half'),
-        air: q('.pq-air'),
-        cv: q('canvas'),
-        rs: q('.pq-rs'),
-        now: q('.pq-now'),
-        grp: q('.pq-g'),
-        say: q('.pq-f span'),
-        vol: q('.pq-f i'),
-        ribs: [],
-        byId: new Map(),
-        line: { x: null, to: null },
-        hot: null,
-        week: null,
-        busy: 0,
-        seen: false,
-        W: 0,
-      };
-    a.addEventListener('pointerover', (e) => {
-      const r = e.target.closest('.pq-r');
-      if (r && e.pointerType !== 'touch') heat(k, r.dataset.id);
-    });
-    a.addEventListener('pointerleave', () => heat(k, null));
-    a.addEventListener('focusin', (e) => {
-      const r = e.target.closest('.pq-r');
-      if (r?.matches(':focus-visible')) heat(k, r.dataset.id);
-    });
-    a.addEventListener('focusout', () => heat(k, null));
-    k.air.addEventListener('pointermove', (e) => {
-      if (k.week?.h) {
-        const b = k.air.getBoundingClientRect(),
-          x0 = LEFT * CELL;
-        k.week.at = clamp((e.clientX - b.left - x0) / (b.width - x0));
-        say(k);
-        wake(k, 60);
-      }
-    });
-    k.air.addEventListener('pointerleave', () => {
-      if (k.week) {
-        k.week.at = null;
-        say(k);
-        wake(k, 60);
-      }
-    });
-    a.addEventListener('click', (e) => {
-      const r = e.target.closest('.pq-r'),
-        t = e.target.closest('[data-slug]'),
-        b = e.target.closest('[data-b]');
-      if (r) week(k, r.dataset.id);
-      else if (e.target.closest('button.pq-back')) week(k, null);
-      else if (t) {
-        st.pick[c.base] = t.dataset.slug;
-        o.keep?.(st.pick);
-        k.week = null;
-        fill(k, true);
-      } else if (b) {
-        e.preventDefault();
-        o.open(b.dataset.b);
-      }
-    });
-    a.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && k.week && k.ribs.length > 1) {
-        e.stopPropagation();
-        week(k, null);
-      }
-    });
-    seen.observe(k.air);
-    size.observe(k.air);
-    k.air._k = k;
-    return k;
-  }
-  const seen = new IntersectionObserver(
-      (L) => {
-        for (const x of L) {
-          const k = x.target._k;
-          k.seen = x.isIntersecting;
-          if (k.seen) {
-            wake(k);
-            if (k.bars && k.ribs.length === 1 && !k.week) week(k, k.ribs[0].id, true);
-          }
-        }
-      },
-      { rootMargin: '80px' },
-    ),
-    size = new ResizeObserver((L) => {
-      for (const x of L) {
-        const k = x.target._k;
-        if (k.air.clientWidth && k.air.clientWidth !== k.W) {
-          place(k, true);
-          wake(k);
-        }
-      }
-    });
-  /** the question a card shows: the one picked, else the busiest */
-  const current = (c) =>
-    c.meets
-      ? null
-      : c.tabs.find((t) => t.e.slug === st.pick[c.base]) ||
-        c.tabs.reduce((a, b) => ((b.e.vol24 || 0) > (a.e.vol24 || 0) ? b : a));
-  function ribsOf(c, t, W) {
-    const most = Math.max(4, Math.floor((W - LEFT * CELL) / 38) - 1);
-    if (!c.meets) {
-      const p = c.sec === 'coins' ? o.price(c.base)?.px : null,
-        s = shape(t.e, p, Math.min(9, most)) || t.s;
-      return { s, ribs: s.ribs.map((r) => ({ ...r, g: 0, slug: t.e.slug })), p };
-    }
-    // of a meeting: the cuts together, no change, the rises together. A click opens the likeliest of them
-    const ribs = c.meets.flatMap(({ e }, g) => {
-      const s = shape(e, null, 9);
-      return ['cut', 'hold', 'hike'].map((side) => {
-        const L = (s?.ribs || []).filter((r) => r.side === side),
-          first = L.reduce((a, b) => (!a || b.odds > a.odds ? b : a), null);
-        return {
-          id: first?.id || `${e.slug}:${side}`,
-          ids: L.map((r) => r.id),
-          tag: { cut: 'Cut', hold: 'Hold', hike: 'Rise' }[side],
-          say: `${{ cut: 'a cut', hold: 'no change', hike: 'a rise' }[side]} in ${dayOf(e.end).split(' ')[1]}`,
-          side,
-          g,
-          slug: e.slug,
-          vol: L.reduce((a, r) => a + r.vol, 0),
-          odds: L.reduce((a, r) => a + r.odds, 0),
-          was: L.length && L.every((r) => r.was != null) ? L.reduce((a, r) => a + r.was, 0) : null,
-        };
-      });
-    });
-    return { s: { kind: 'step', gap: null }, ribs, p: null };
-  }
-  function fill(k, fresh) {
-    const { c } = k,
-      t = current(c),
-      W = k.air.clientWidth || 360,
-      { s, ribs, p } = ribsOf(c, t, W);
-    k.t = t;
-    k.s = s;
-    k.p = p;
-    k.bars = s.kind === 'text';
-    k.el.classList.toggle('bars', k.bars);
-    const L = c.sec === 'coins' ? o.price(c.base) : null;
-    put(
-      k.head,
-      c.sec === 'coins'
-        ? `<a href="/coin/${encodeURIComponent(c.base)}" data-b="${esc(c.base)}" class="pq-n">${o.head(c.base)}</a><span class="pq-px"><b>${px(L?.px)}</b><span class="${cls(L?.ch)}">${pct(L?.ch)}</span></span>`
-        : `${c.base ? `<a href="/coin/${encodeURIComponent(c.base)}" data-b="${esc(c.base)}" class="pq-l" aria-label="${esc(c.base)}">${o.logo(c.base)}</a>` : ''}<h3>${esc(c.title || titled(t.e))}</h3>${c.meets ? '' : `<a class="pq-go" href="${o.go(t.e.slug)}" target="_blank" rel="noopener" aria-label="Open on Polymarket" data-tip="Open on Polymarket">${o.icon('out')}</a>`}`,
-    );
-    if (!k.week)
-      put(
-        k.tabs,
-        c.sec === 'coins'
-          ? `${c.tabs.length < 2 ? `<span class="pq-one">${CAPTION[t.s.kind](t.day)}</span>` : `<div class="seg small">${c.tabs.map((x) => `<button type="button" data-slug="${esc(x.e.slug)}" class="${x === t ? 'on' : ''}" aria-pressed="${x === t}">${x.way} ${x.day}</button>`).join('')}</div>`}<a class="pq-go" href="${o.go(t.e.slug)}" target="_blank" rel="noopener" aria-label="${esc(clean(t.e.title))}, on Polymarket" data-tip="${esc(clean(t.e.title))}, on Polymarket">${o.icon('out')}</a>`
-          : '',
-      );
-    k.tabs.hidden = !k.tabs.innerHTML;
-    if (!k.week) put(k.cap, c.sec === 'coins' && c.tabs.length > 1 ? CAPTION[t.s.kind](t.day) : '');
-    const seg = k.tabs.firstElementChild,
-      on = seg?.querySelector?.('.on');
-    if (on && seg.scrollWidth > seg.clientWidth) seg.scrollLeft = on.offsetLeft - seg.offsetLeft - 30;
-    // keep the light of the ribs that stay, let the others go
-    const had = k.byId;
-    k.byId = new Map();
-    k.ribs = ribs.map((r) => {
-      const h = had.get(r.id),
-        x = Object.assign(h || { len: 0, old: 0, k: 1, flare: 0, y: null }, r);
-      if (!h) {
-        x.el = document.createElement('button');
-        x.el.type = 'button';
-        x.el.className = 'pq-r';
-        x.el.innerHTML = '<span class="pq-o"></span><span class="pq-s"></span>';
-        x.o = x.el.children[0];
-        x.s = x.el.children[1];
-      }
-      x.el.dataset.id = r.id;
-      k.byId.set(r.id, x);
-      return x;
-    });
-    if (fresh || k.ribs.length !== k.rs.children.length || k.ribs.some((r, i) => r.el !== k.rs.children[i]))
-      k.rs.replaceChildren(...k.ribs.map((r) => r.el));
-    for (const r of k.ribs) {
-      const d = pts(r);
-      put(r.o, `<b>${pc(r.odds)}</b>`);
-      put(r.s, esc(r.tag));
-      const lab = `${up1(r.say)}: ${pc(r.odds)}${d ? `, ${d > 0 ? 'up' : 'down'} ${Math.abs(d)} points in a day` : ''}. Its week`;
-      if (r.lab !== lab) {
-        r.lab = lab;
-        r.el.setAttribute('aria-label', lab);
-      }
-    }
-    put(k.grp, c.meets ? c.meets.map((m) => `<span>${dayOf(m.e.end)}</span>`).join('') : '');
-    k.grp.hidden = !c.meets;
-    place(k, fresh);
-    say(k);
-    wake(k, 700);
-  }
-  /** how many rows up the 50% line is, on a sheet of h rows */
-  const half = (h) => Math.round((h - HEAD) / 2);
-  /** where everything goes: x of each bar, its height, the price between the two strikes around it */
-  function place(k, jump) {
-    const W = k.air.clientWidth,
-      H = k.air.clientHeight;
-    if (!W) return;
-    k.W = W;
-    const w = Math.ceil(W / CELL),
-      rows = k.bars && !k.week,
-      h = Math.floor((H - (rows ? 0 : 18)) / CELL);
-    k.half.hidden = rows;
-    k.half.style.bottom = `${18 + half(h) * CELL - 7}px`;
-    if (!k.sheet || k.sheet.w !== w || k.sheet.h !== h) k.sheet = sheet(k.cv, w, h, CELL);
-    if (k.week) return;
-    if (rows) {
-      const row = Math.min(38, H / k.ribs.length);
-      k.ribs.forEach((r, i) => {
-        r.y0 = Math.round((i * row + 18) / CELL);
-        r.to = r.odds * w;
-        r.toOld = (r.was ?? r.odds) * w;
-        r.el.style.cssText = `left:0;width:100%;top:${i * row}px;height:${row}px`;
-        if (jump) {
-          r.len = still() ? r.to : r.len;
-        }
-      });
-      return;
-    }
-    const { xs, slot, line, lab } = seats(
-        k.ribs,
-        k.s,
-        k.p,
-        W,
-        k.c.meets ? 60 : 84,
-        LEFT * CELL,
-        px(k.p).length * 3.2 + 24,
-      ),
-      room = h - HEAD;
-    k.slot = slot;
-    k.ribs.forEach((r, i) => {
-      r.x = xs[i];
-      r.to = r.odds * room;
-      r.toOld = (r.was ?? r.odds) * room;
-      if (jump && still()) {
-        r.len = r.to;
-        r.old = r.toOld;
-      }
-      r.el.style.cssText = `left:${(r.x - slot / 2).toFixed(1)}px;width:${slot.toFixed(1)}px`;
-    });
-    // the line: between the nearest strikes, or inside the range the price is in
-    const L = k.line;
-    L.to = line;
-    L.lab = lab;
-    if (L.x == null || jump || L.to == null) L.x = L.to;
-    k.now.hidden = L.lab == null;
-    if (L.lab != null) {
-      put(k.now, px(k.p));
-      k.now.style.transform = `translateX(${L.lab.toFixed(1)}px) translateX(-50%)`;
-    }
-    if (k.c.meets)
-      [...k.grp.children].forEach((x, g) => {
-        x.style.left = `${k.ribs[g * 3 + 1]?.x.toFixed(1)}px`;
-      });
-  }
-  /** the line under the ribs: what the odds say, or the rib under the pointer */
-  function say(k) {
-    const r = k.byId.get(k.hot),
-      w = k.week,
-      vol = k.c.meets ? k.c.meets.reduce((a, m) => a + (m.e.vol24 || 0), 0) : k.t.e.vol24;
-    if (w) {
-      const h = w.h,
-        i = h && w.at != null ? at(h, h[0][0] + w.at * (h.at(-1)[0] - h[0][0])) : null,
-        d = i && new Date(i[0]);
-      put(
-        k.say,
-        !h
-          ? w.none
-            ? 'No history for this one'
-            : 'Reading its week…'
-          : i
-            ? `${DAY[d.getUTCDay()]} ${d.getUTCDate()}, ${hm(i[0])} UTC <b>${pc(i[1])}</b>`
-            : `A week ago <b>${pc(h[0][1])}</b>, now <b>${pc(w.r.odds)}</b>`,
-      );
-      return put(k.vol, '');
-    }
-    const d = r && pts(r);
-    put(
-      k.say,
-      r
-        ? `${up1(esc(r.say))} <b>${pc(r.odds)}</b>${d ? ` ${mark(d)} in a day` : ''}`
-        : k.c.meets
-          ? ''
-          : gist(k.t.e, k.s, k.p),
-    );
-    put(k.vol, r ? (r.vol >= 1 ? `${usd(r.vol)} bet today` : 'no bet today') : vol ? `${usd(vol)} bet today` : '');
-  }
-  const at = (h, t) => {
-    let i = h.length - 1;
-    while (i > 0 && h[i][0] > t) i--;
-    return h[i];
-  };
-  function heat(k, id) {
-    if (k.hot === id || k.week) return;
-    k.hot = id;
-    say(k);
-    wake(k, 420);
-  }
-  /** a rib opened: its odds over seven days in the place of the ribs. Null: back to all of them */
-  async function week(k, id, alone) {
-    const r = id && k.byId.get(id);
-    k.hot = null;
-    k.rs.hidden = !!r;
-    k.now.hidden = !!r || k.line.lab == null;
-    k.grp.hidden = !!r || !k.c.meets;
-    k.el.classList.toggle('week', !!r);
-    if (!r) {
-      k.week = null;
-      k.half.hidden = false;
-      k.wk?.remove();
-      fill(k);
-      k.rs.querySelector('.pq-r')?.focus({ preventScroll: true });
-      return;
-    }
-    const w = (k.week = { r, h: null, at: null, grow: still() ? 1 : 0 });
-    place(k);
-    k.tabs.hidden = false;
-    put(k.cap, 'Its chance, hour by hour, over a week');
-    put(
-      k.tabs,
-      alone
-        ? `<span class="pq-back"><b>${esc(r.tag)}</b></span><span class="pq-big">${pc(r.odds)}${pts(r) ? `${mark(pts(r))}<small>in a day</small>` : ''}</span>`
-        : `<button type="button" class="pq-back">${o.icon('right')}<b>${esc(up1(r.say))}</b>${k.c.meets || k.c.sec !== 'coins' ? '' : `<span>${current(k.c).way} ${current(k.c).day}</span>`}</button><span class="pq-big">${pc(r.odds)}</span>`,
-    );
-    if (!alone) k.tabs.firstChild.focus({ preventScroll: true });
-    say(k);
-    wake(k, 300);
-    const h = (await o.week(r.id).catch(() => null))?.map(([t, p]) => [t, r.flip ? 1 - p : p]);
-    if (k.week !== w) return;
-    if (!(h?.length > 2)) {
-      w.none = true;
-      return say(k);
-    }
-    w.h = h;
-    say(k);
-    const a = h[0][0],
-      span = h.at(-1)[0] - a,
-      days = [];
-    for (let t = Math.ceil(a / 86400_000) * 86400_000; t < h.at(-1)[0]; t += 86400_000) {
-      const x = (t - a) / span;
-      if (x > 0.03 && x < 0.94)
-        days.push(
-          `<span style="left:calc(${LEFT * CELL}px + (100% - ${LEFT * CELL}px) * ${x.toFixed(4)})">${new Date(t).getUTCDate()} ${new Date(t).toLocaleString('en-US', { month: 'short', timeZone: 'UTC' })}</span>`,
-        );
-    }
-    k.wk?.remove();
-    k.wk = Object.assign(document.createElement('div'), { className: 'pq-wk', innerHTML: days.join('') });
-    k.air.append(k.wk);
-    wake(k, 900);
-  }
-
-  /* ---------- the light ---------- */
-  function vertical(k, t, dt) {
-    const { w, h, px: P } = k.sheet,
-      ease = 1 - Math.exp(-dt / 110),
-      calm = still(),
-      glint = ((t / 8200) % 1) * 1.5 - 0.25;
-    let move = false;
-    P.fill(0);
-    const near = (a, b, d) => {
-        if (Math.abs(a - b) < d || calm) return b;
-        move = true;
-        return a + (b - a) * ease;
-      },
-      faint = pal('hold')[1],
-      was = pal('mid')[2];
-    for (let x = LEFT; x < w; x += 4) P[(h - half(h)) * w + x] = faint;
-    k.ribs.forEach((r) => {
-      r.len = near(r.len, r.to, 0.15);
-      r.old = near(r.old, r.toOld, 0.15);
-      r.k = near(r.k, !k.hot || k.hot === r.id ? 1 : 0.4, 0.02);
-      r.flare *= Math.exp(-dt / 420);
-      if (r.flare > 0.02) move = true;
-      const up = calm ? 0 : Math.min(1, r.len / 12) * r.flare * 2.4;
-      rib(P, w, h, {
-        x: r.x / CELL,
-        n: wide(k.slot, CELL),
-        len: r.len + up,
-        old: r.old,
-        C: pal(r.side === 'mid' ? 'hold' : r.side),
-        M: was,
-        k: r.k,
-        lum: (x) =>
-          (0.94 + 0.06 * Math.sin(t / 640 + x * 0.05)) *
-          (1 + r.flare * 0.9 + (calm ? 0 : 0.28 * Math.exp(-(((x / w - glint) / 0.05) ** 2)))),
-      });
-      const y = -Math.min((stand(r.len + up, r.old, 7) + 0.8) * CELL, (h - 5) * CELL);
-      if (r.y == null || Math.abs(r.y - y) > 0.4) {
-        r.y = y;
-        r.o.style.transform = `translate(-50%, ${y.toFixed(1)}px)`;
-      }
-      const off = !!k.hot && k.hot !== r.id;
-      if (r.off !== off) {
-        r.off = off;
-        r.el.classList.toggle('off', off);
-      }
-    });
-    const L = k.line;
-    if (L.to != null) {
-      L.x = near(L.x, L.to, 0.05);
-      const x = Math.max(0, Math.min(w - 1, Math.round(L.x / CELL - 0.5))),
-        W = pal('mid')[3];
-      for (let y = 0; y < h; y++) P[y * w + x] = W;
-    }
-    k.sheet.show();
-    return move;
-  }
-  function horizontal(k, t, dt) {
-    const { w, h, px: P } = k.sheet,
-      ease = 1 - Math.exp(-dt / 110),
-      calm = still();
-    let move = false;
-    P.fill(0);
-    const near = (a, b) => {
-      if (Math.abs(a - b) < 0.2 || calm) return b;
-      move = true;
-      return a + (b - a) * ease;
-    };
-    for (const r of k.ribs) {
-      r.len = near(r.len, r.to);
-      r.old = near(r.old, r.toOld);
-      r.k = near(r.k, !k.hot || k.hot === r.id ? 1 : 0.4);
-      r.flare *= Math.exp(-dt / 420);
-      if (r.flare > 0.02) move = true;
-      const C = pal(r.side),
-        long = Math.max(1, Math.round(r.len + r.flare * 3)),
-        was = Math.round(r.old),
-        fall = 5 + long * 0.5;
-      for (let v = 0; v < 3; v++) {
-        const y = r.y0 + v,
-          g = [0.8, 1, 0.6][v] * r.k * (1 + r.flare * 0.8);
-        if (y >= h) continue;
-        for (let x = 0; x < w; x++) {
-          const d = long - 1 - x,
-            l = d < 0 ? 0 : 4.2 * g * (0.24 + 0.76 * Math.exp(-d / fall)),
-            q = (l | 0) + (l % 1 > BAYER[((y & 7) << 3) + (x & 7)] ? 1 : 0);
-          if (q) P[y * w + x] = C[Math.min(4, q)];
-          else if (v === 2 && !(x & 3)) P[y * w + x] = pal('hold')[1];
-        }
-      }
-      if (Math.abs(was - long) >= NEAR)
-        for (let v = -1; v < 4; v++)
-          for (const x of was < long ? [was - 1, was, was + 1] : [was]) {
-            const y = r.y0 + v;
-            if (y >= 0 && y < h && x >= 0 && x < w) P[y * w + x] = x === was ? pal('mid')[2] : 0;
-          }
-    }
-    k.sheet.show();
-    return move;
-  }
-  function weekly(k, t, dt) {
-    const { w, h, px: P } = k.sheet,
-      W = k.week,
-      calm = still();
-    P.fill(0);
-    const faint = pal('hold')[1];
-    for (let x = LEFT; x < w; x += 4) P[(h - half(h)) * w + x] = faint;
-    if (!W.h) {
-      k.sheet.show();
-      return true;
-    }
-    const H = W.h,
-      a = H[0][0],
-      span = H.at(-1)[0] - a,
-      C = pal(W.r.side),
-      room = h - HEAD,
-      wide = w - LEFT;
-    W.grow = calm ? 1 : Math.min(1, W.grow + dt / 620);
-    const hot = W.at == null ? -1 : LEFT + Math.round(W.at * (wide - 1));
-    let j = 0;
-    for (let x = LEFT; x < w; x++) {
-      const T = a + span * ((x - LEFT) / (wide - 1));
-      while (j < H.length - 2 && H[j + 1][0] <= T) j++;
-      const p = H[j],
-        q2 = H[j + 1] || p,
-        v = p[1] + (q2[1] - p[1]) * clamp((T - p[0]) / Math.max(1, q2[0] - p[0])),
-        long = Math.max(1, Math.round(v * room * clamp(W.grow * 1.6 - (x / w) * 0.6))),
-        g = 0.95 + 0.05 * Math.sin(t / 700 + x * 0.07),
-        fall = 3 + long * 0.34;
-      for (let d = 0; d < long; d++) {
-        const y = h - long + d;
-        if (y < 0) continue;
-        const l = 4.3 * g * (0.2 + 0.8 * Math.exp(-d / fall)),
-          q = (l | 0) + (l % 1 > BAYER[((y & 7) << 3) + (x & 7)] ? 1 : 0);
-        if (q) P[y * w + x] = C[Math.min(4, q)];
-      }
-      if (x === hot) for (let y = 0; y < h; y++) P[y * w + x] = pal('mid')[3];
-    }
-    k.sheet.show();
-    return W.grow < 1;
-  }
-  const draw = (k, t, dt) => (k.week ? weekly : k.bars ? horizontal : vertical)(k, t, dt);
-  function frame(t) {
-    st.raf = 0;
-    if (!el.isConnected || !el.clientWidth || document.hidden) {
-      st.was = 0;
-      return;
-    }
-    const dt = Math.min(90, st.was ? t - st.was : 16),
-      calm = still();
-    st.was = t;
-    st.n++;
-    let any = false,
-      i = 0;
-    // every frame while something moves on a card, one in four once its light only sways, each card in its turn
-    for (const k of st.cards.values()) {
-      i++;
-      if (!k.seen || !k.sheet || !k.el.isConnected) continue;
-      const late = (k.dt || 0) + dt;
-      if (t < k.busy) any = true;
-      else if (calm || (st.n + i) % 4) {
-        k.dt = late;
-        if (!calm) any = true;
-        continue;
-      }
-      any = !calm || any;
-      k.dt = 0;
-      if (draw(k, t, Math.min(120, late))) k.busy = Math.max(k.busy, t + 120);
-    }
-    if (strip.L.length && !calm && st.n % 4 === 0) strip.draw(t);
-    if (any) st.raf = requestAnimationFrame(frame);
-    else st.was = 0;
-  }
-  function wake(k, ms = 300) {
-    if (k) k.busy = Math.max(k.busy, performance.now() + ms);
-    st.raf ||= requestAnimationFrame(frame);
-  }
-
-  /* ---------- what moved since yesterday ---------- */
-  const strip = {
-    L: [],
-    key: '',
-    draw(t) {
-      for (const x of strip.L) {
-        const S = x.sheet;
-        if (!S) continue;
-        const { w, h, px: P } = S,
-          C = pal(x.d > 0 ? 'up' : 'dn'),
-          G = pal('hold'),
-          a = Math.round(Math.min(x.now, x.was) * w),
-          b = Math.round(Math.max(x.now, x.was) * w),
-          sway = still() ? 0 : Math.sin(t / 900 + a);
-        P.fill(0);
-        for (let y = 0; y < h; y++)
-          for (let i = 0; i < w; i++) {
-            const g = [0.7, 1, 0.9, 0.55][y],
-              from = x.d > 0 ? b - 1 - i : i - a,
-              l =
-                i < a
-                  ? 1.5 * g
-                  : i < b
-                    ? (x.d > 0 ? 4.2 : 2.3) * g * (0.42 + 0.58 * Math.exp(-from / (5 + sway + (b - a) * 0.5)))
-                    : y === 3 && !(i & 3)
-                      ? 1
-                      : 0,
-              q = (l | 0) + (l % 1 > BAYER[((y & 7) << 3) + (i & 7)] ? 1 : 0);
-            if (q) P[y * w + i] = i < a || i >= b ? G[Math.min(3, q)] : C[Math.min(4, q)];
-          }
-        S.show();
-      }
-    },
-    set() {
-      const L = [],
-        per = new Map();
-      for (const c of st.all || [])
-        for (const t of c.tabs || c.meets) {
-          const best = t.s.ribs
-              .filter(
-                (r) => r.was != null && r.vol > (c.sec === 'coins' ? 250 : 1000) && Math.abs(r.odds - r.was) >= 0.05,
-              )
-              .sort((a, b) => Math.abs(b.odds - b.was) - Math.abs(a.odds - a.was))[0],
-            r =
-              best && t.s.kind === 'end' && best.side === 'dn'
-                ? { ...best, say: best.say.replace('below', 'above'), odds: 1 - best.odds, was: 1 - best.was }
-                : best;
-          if (r) L.push({ c, t, r, d: r.odds - r.was });
-        }
-      const most = phone() ? 5 : innerWidth < 1060 ? 3 : innerHeight < 860 ? 4 : 5,
-        out = L.sort((a, b) => Math.abs(b.d) - Math.abs(a.d))
-          .filter((x) => {
-            const k = x.c.base || x.c.key;
-            return !per.has(k) && per.set(k, 1);
-          })
-          .slice(0, most);
-      moved.hidden = out.length < 3 || !!st.f || !!st.q;
-      if (moved.hidden) {
-        strip.L = [];
-        strip.key = '';
-        return;
-      }
-      const key = out.map((x) => x.r.id).join();
-      if (key !== strip.key) {
-        strip.key = key;
-        moved.innerHTML = `<h2>Moved most in a day</h2><div class="pm-l" style="--n:${out.length}">${out.map((x) => `<button type="button" data-card="${esc(x.c.key)}" data-slug="${esc(x.t.e.slug)}" data-id="${esc(x.r.id)}">${x.c.base ? o.logo(x.c.base) : ''}<span class="pm-w"></span><span class="pm-v"></span><canvas aria-hidden="true"></canvas></button>`).join('')}</div>`;
-      }
-      strip.L = out.map((x, i) => {
-        const b = moved.querySelectorAll('button')[i],
-          cv = b.querySelector('canvas'),
-          W = b.clientWidth - 1;
-        put(
-          b.querySelector('.pm-w'),
-          x.t.way
-            ? `<b>${esc(x.c.base)} ${esc(x.t.s.kind === 'range' ? x.r.tag : x.r.say)}</b><small>${x.t.way} ${x.t.day}</small>`
-            : filled(x.t.e, x.r.say)
-              ? dated(filled(x.t.e, x.r.say))
-              : `<b>${esc(titled(x.t.e).replace(/[’']s Market Cap end of /, ' market cap, end of '))}</b><small>${esc(up1(x.r.say))}</small>`,
-        );
-        put(
-          b.querySelector('.pm-v'),
-          `<b>${pc(x.r.odds)}</b><span>${mark(pts(x.r))}<small>from ${pc(x.r.was)}</small></span>`,
-        );
-        return { now: x.r.odds, was: x.r.was, d: x.d, sheet: W > 30 ? sheet(cv, Math.floor(W / CELL), 4, CELL) : null };
-      });
-      strip.draw(performance.now());
-    },
-  };
-  /** a question on its lines, and the day it ends on the one below */
-  const dated = (q) => {
-    const m = /^(.+) (on|by) (?:([A-Z][a-z]{2})[a-z]* (\d{1,2})|(\d{1,2}) ([A-Z][a-z]{2})[a-z]*)(?:,? (\d{4}))?$/.exec(
-        q,
-      ),
-      year = m?.[7] && +m[7] !== new Date().getUTCFullYear() ? ` ${m[7]}` : '';
-    return m ? `<b>${esc(m[1])}</b><small>${m[2]} ${m[4] || m[5]} ${m[3] || m[6]}${year}</small>` : `<b>${esc(q)}</b>`;
-  };
-  moved.addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (b) show(b.dataset.card, b.dataset.slug, b.dataset.id);
-  });
-  /** brings a card on screen, on that question, and lights the rib */
-  function show(key, slug, id) {
-    const c = (st.all || []).find((x) => x.key === key);
-    if (!c) return;
-    if (c.sec === 'coins' && slug) {
-      st.pick[c.base] = slug;
-    }
-    if (!st.cards.get(key)?.el.isConnected) {
-      st.more.add(c.sec);
-      lay();
-    }
-    const k = st.cards.get(key);
-    if (!k) return;
-    if (k.week) week(k, null);
-    fill(k, true);
-    k.el.scrollIntoView({ block: 'center', behavior: still() ? 'auto' : 'smooth' });
-    setTimeout(() => {
-      const r = [...k.byId.values()].find((x) => x.id === id || x.ids?.includes(id));
-      if (r) {
-        r.flare = 1.1;
-        k.hot = r.id;
-        say(k);
-        wake(k, 1500);
-        setTimeout(() => {
-          if (k.hot === r.id && !k.el.matches(':hover')) heat(k, null);
-        }, 2200);
-      }
-    }, 420);
-  }
-
-  /* ---------- the bets as they come ---------- */
-  /** what a bet is on: { what: "BTC reaches 52,000", under: "by 27 Dec", base } */
-  function betOn(b) {
-    const x = st.out.get(b.id);
-    if (!x) return null;
-    const { e, m, base } = x,
-      T = clean(e.title),
-      touch = /^[↑↓]/.test(m.q.trim()),
-      price =
-        base &&
-        !/revenue|guidance|market cap|capex|score|how many|customers|\bbps\b/i.test(e.title) &&
-        /^[↑↓\d$<>]/.test(m.q.trim()),
-      q = m.q.trim().replace(/^↑\s*/, 'reaches ').replace(/^↓\s*/, 'dips to '),
-      // "How many rate cuts in 2027?", "2": two rate cuts in 2027
-      count = /^\d/.test(q) && /^how many\s+(.+?)\??$/i.exec(T)?.[1],
-      what = price
-        ? `${base} ${!touch && /\babove\b/i.test(e.title) ? 'above ' : ''}${q}`
-        : e.markets.length === 1 || m.q === e.title
-          ? titled(e)
-          : (count && `${q} ${count}`) ||
-            filled(e, q) ||
-            (/^(by )?\w+ \d{1,2}, \d{4}$/.test(q)
-              ? `${T} by ${q.replace(/^by /i, '')}`
-              : `${/\babove\b/i.test(e.title) && !/^above/i.test(q) ? 'above ' : ''}${q}`),
-      under = price
-        ? `${touch ? 'by' : 'on'} ${dayOf(e.end)}`
-        : count || what === T || what.includes(' by ') || what === filled(e, q)
-          ? ''
-          : up1(
-              T.replace(/^will\s+/i, '').replace(
-                /(\s+be)?(\s+(above|over|below|under|between|by|at))?\s*(…|\.{3})\s*$/i,
-                '',
-              ),
-            );
-    return {
-      what: up1(what.replace(/\s*(…|\.{3})\s*$/, '')),
-      under,
-      base,
-      price,
-      side: (UPDOWN.test(e.title) ? ['up', 'down'] : ['yes', 'no'])[b.for > 0 ? 0 : 1],
-      gossip: GOSSIP.test(e.title),
-    };
-  }
-  function lineOf(b) {
-    const x = betOn(b);
-    if (!x || x.gossip) return '';
-    return `<button type="button" class="pb-r${b.usd >= 1000 ? ' big' : ''}" data-id="${esc(b.id)}" data-t="${+b.t}"><span class="pb-w">${x.base ? o.logo(x.base) : ''}<b>${esc(x.what)}</b></span><span class="pb-e"><time>${hm(b.t)}</time> ${esc(x.under)}</span><span class="pb-u">${usd(b.usd)} <i class="${b.for > 0 ? 'up' : 'dn'}">${x.side}</i></span><span class="pb-p">${pc(b.p)} chance</span></button>`;
-  }
-  /** a bet on what the page shows: the subject picked, the words typed */
-  const mine = (b) => {
-    const x = st.out.get(b.id);
-    if (!x) return false;
-    const g = x.base ? (o.group(x.base) === 'Crypto' ? 'Crypto' : 'Stocks') : x.e.group;
-    return (
-      (!st.f || (st.f === 'coins' ? !!x.base : g === st.f || x.e.group === st.f)) &&
-      (!st.q || `${x.base || ''} ${o.price(x.base)?.name || ''} ${x.e.title}`.toLowerCase().includes(st.q))
-    );
-  };
-  function betsIn(L, first) {
-    if (first) {
-      const h = L.filter(mine).map(lineOf).filter(Boolean).slice(0, 60);
-      tape.innerHTML = h.join('');
-      bets.hidden = !h.length;
-      return;
-    }
-    const had = new Set(st.b.map((b) => `${b.t}|${b.id}|${b.usd}|${b.for}`));
-    L = L.filter((b) => !had.has(`${b.t}|${b.id}|${b.usd}|${b.for}`));
-    st.b = [...L, ...st.b].slice(0, 120);
-    if (st.over) {
-      st.held.push(...L);
-      return;
-    }
-    enter(L);
-  }
-  function enter(L) {
-    const h = L.filter(mine).map(lineOf).filter(Boolean);
-    if (!h.length) return;
-    bets.hidden = false;
-    tape.insertAdjacentHTML('afterbegin', h.join(''));
-    for (let i = 0; i < h.length; i++) tape.children[i]?.classList.add('new');
-    while (tape.children.length > 60) tape.lastChild.remove();
-  }
-  tape.addEventListener('pointerenter', () => {
-    st.over = true;
-  });
-  tape.addEventListener('pointerleave', () => {
-    st.over = false;
-    const L = st.held.splice(0).sort((a, b) => b.t - a.t);
-    if (L.length) enter(L);
-  });
-  tape.addEventListener('click', (e) => {
-    const b = e.target.closest('.pb-r');
-    if (b) toBet(b.dataset.id);
-  });
-  function toBet(id) {
-    const x = st.out.get(id);
-    if (!x) return;
-    const all = st.all || [],
-      c = all.find((c) => (c.tabs || c.meets || []).some((t) => t.e.slug === x.e.slug));
-    if (c) return show(c.key, x.e.slug, id);
-    // asked twice ("in 2026", "in December"): the same outcome in the question that is shown, else Polymarket
-    const word = shape(x.e, o.price(x.base)?.px, 40)?.ribs.find((r) => r.id === id)?.say,
-      twin =
-        word &&
-        all
-          .filter((c) => c.sec === 'coins' && c.base === x.base)
-          .flatMap((c) =>
-            c.tabs.map((t) => ({ c, t, r: t.day === dayOf(x.e.end) && t.s.ribs.find((r) => r.say === word) })),
-          )
-          .find((y) => y.r);
-    if (twin) show(twin.c.key, twin.t.e.slug, twin.r.id);
-    else open(o.go(x.e.slug), '_blank', 'noopener');
-  }
-
-  /* ---------- the head of the page: what the bettors expect ---------- */
-  /** the range they give each asset, the busiest question first: each end is as likely as not to be touched by its date */
-  function ranges() {
-    return (st.all || [])
-      .filter((c) => c.sec === 'coins')
-      .map((c) => {
-        const p = o.price(c.base)?.px,
-          L = c.tabs
-            .filter((t) => t.way === 'by')
-            .map((t) => ({ c, p, t, v: evenOdds(t.e, p) }))
-            .filter((x) => x.v),
-          far = L.filter((x) => Date.parse(x.t.e.end) - Date.now() > 36 * 3600_000),
-          by = (a, b) => Date.parse(a.t.e.end) - Date.parse(b.t.e.end) || (b.t.e.vol24 || 0) - (a.t.e.vol24 || 0);
-        return (far.length ? far : L).sort(by)[0];
-      })
-      .filter(Boolean)
-      .sort((a, b) => (b.t.e.vol24 || 0) - (a.t.e.vol24 || 0));
-  }
-  function top() {
-    if (!o.band) return;
-    if (!st.d?.at) return put(o.band, waiting('What people bet, next to the price', 'Reading Polymarket…'));
-    const R = ranges(),
-      a = R[0];
-    R.splice(1, 99, ...R.slice(1).sort((x, y) => (y.t.day === a.t.day) - (x.t.day === a.t.day)));
-    const far = (x) => [pct(x.v.lo / x.p - 1, 1), pct(x.v.hi / x.p - 1, 1)],
-      at = (x) => [about(x.v.lo, x.t.s?.ribs), about(x.v.hi, x.t.s?.ribs)],
-      out = [];
-    for (const x of R.slice(1, 3))
-      out.push(
+  function summary() {
+    const message = failed ? 'Polymarket is not answering. Trying again…' : 'Reading Polymarket…';
+    if (!d?.at) return put(o.band, waiting('What people bet on', message));
+    const ranges = rows.filter((c) => c.levels && c.band?.width && c.t.s.kind === 'touch'),
+      first = ranges[0],
+      figs = [];
+    title = first
+      ? `${first.base} has a 50% chance of touching ${about(first.band.hi, first.t.rs)} ${when(first.t)} and the same chance of touching ${about(first.band.lo, first.t.rs)}`
+      : 'What people bet on';
+    for (const c of ranges.slice(1, 3)) {
+      const { band: b, t } = c;
+      figs.push(
         figure(
-          `${esc(x.c.base)} touches by ${x.t.day}`,
-          at(x).join('<small>or</small> '),
-          `50% each, ${far(x)[0]} or ${far(x)[1]}`,
-          `One chance in two that ${esc(x.c.base)} touches ${at(x)[0]} by ${x.t.day},\none in two that it touches ${at(x)[1]}.\nThey are ${far(x)[0]} and ${far(x)[1]} from its price now`,
+          `${esc(c.base)} ${when(t)}`,
+          `${about(b.lo, t.rs)}<small>or</small> ${about(b.hi, t.rs)}`,
+          `50% each, ${pct(b.left, 1)} or ${pct(b.right, 1)}`,
+          'Estimated prices with an even chance of being touched.',
           '',
-          `data-card="${esc(x.c.key)}" data-slug="${esc(x.t.e.slug)}"`,
-        ),
-      );
-    const day = a?.c.tabs
-      .filter((t) => t.way === 'on')
-      .map((t) => ({ t, b: likeliest(t.e, shape(t.e, a.p, 40) || t.s) }))
-      .filter((x) => x.b)[0];
-    if (day)
-      out.push(
-        figure(
-          `${esc(a.c.base)} on ${day.t.day}, ${hm(Date.parse(day.t.e.end))} UTC`,
-          `${pc(day.b.p)}`,
-          `to be ${day.b.say}`,
-          `Its price at ${hm(Date.parse(day.t.e.end))} UTC that day, the likeliest of the outcomes`,
-          '',
-          `data-card="${esc(a.c.key)}" data-slug="${esc(day.t.e.slug)}"`,
-        ),
-      );
-    const fed = (st.all || []).find((c) => c.key === 'fed'),
-      m = fed?.meets[0];
-    if (m) {
-      const W = [
-        ['cut', 'a cut'],
-        ['hold', 'no change'],
-        ['hike', 'a rise'],
-      ]
-        .map(([side, say]) => ({ say, p: m.s.ribs.filter((r) => r.side === side).reduce((x, r) => x + r.odds, 0) }))
-        .sort((x, y) => y.p - x.p);
-      out.push(
-        figure(
-          `The Fed on ${dayOf(m.e.end)}`,
-          `${pc(W[0].p)}<small>${W[0].say}</small>`,
-          `${W[1].say} ${pc(W[1].p)}`,
-          fed.meets.map((x) => `${dayOf(x.e.end)}: ${gist(x.e, x.s).replace('Likeliest ', '')}`).join('\n'),
-          '',
-          'data-card="fed"',
+          go(c),
         ),
       );
     }
-    const b = st.b
-        .filter((x) => {
-          const y = betOn(x);
-          return y && y.price && x.p > 0.05 && x.p < 0.95;
-        })
-        .reduce((x, y) => (!x || y.usd > x.usd ? y : x), null),
-      w = b && betOn(b),
-      since = st.b.length ? Date.now() - Math.min(...st.b.map((x) => x.t)) : 0;
-    if (b)
-      out.push(
+    while (figs.length < 2) figs.push(figure('Price levels', '--'));
+    const close = rows.find((c) => c.levels && c.tabs.some((t) => t.band?.p != null)),
+      tab =
+        close?.tabs.find((t) => t.s.kind === 'range' && t.band?.p != null) ||
+        close?.tabs.find((t) => t.band?.p != null);
+    if (tab)
+      figs.push(
         figure(
-          `Largest price bet, last ${since < 5400_000 ? `${Math.max(1, Math.round(since / 60_000))} min` : `${Math.round(since / 3600_000)}h`}`,
-          `${usd(b.usd)}<small>on <i class="${b.for > 0 ? 'up' : 'dn'}">${w.side}</i></small>`,
-          `${esc(w.what)} ${esc(w.under)}`,
-          `${hm(b.t)} UTC, ${w.side} to: ${esc(w.what)}${w.under ? `, ${esc(w.under)}` : ''}`,
+          `${esc(close.base)} on ${tab.day}, ${hm(Date.parse(tab.e.end))} UTC`,
+          esc(pc(tab.band.p)),
+          `to end ${esc(tab.band.say)}`,
+          'The likeliest ending range.',
           '',
-          `data-bet="${esc(b.id)}"`,
+          go(close, tab),
         ),
       );
-    // each level has its own even odds: the two together are no range
-    st.title = a
-      ? `One chance in two that ${a.c.base} touches ${at(a)[1]} by ${a.t.day}, the same for ${at(a)[0]}`
-      : '';
+    else figs.push(figure('Ending range', '--'));
+    const fed = rows
+      .filter((c) => c.t.s.kind === 'step' && c.group === 'Fed')
+      .sort((a, b) => Date.parse(a.t.e.end) - Date.parse(b.t.e.end))[0];
+    if (fed) {
+      const { t } = fed,
+        b = t.best;
+      figs.push(
+        figure(
+          `The Fed on ${t.day}`,
+          `${esc(pc(b.odds))}<small>${{ cut: 'rate cut', hike: 'rate rise', hold: 'no change' }[b.side]}</small>`,
+          esc(b.side === 'hold' ? 'Rates stay the same' : b.tag),
+          fed.title,
+          '',
+          go(fed),
+        ),
+      );
+    } else figs.push(figure('The Fed', '--'));
+    const bet = bets.filter((b) => out.get(b.id)?.row.levels).sort((a, b) => b.usd - a.usd)[0];
+    if (bet) {
+      const x = out.get(bet.id),
+        { side, what } = betText(x, bet);
+      figs.push(
+        figure(
+          'Largest recent price bet',
+          `${usd(bet.usd)}<small>on ${side}</small>`,
+          esc(what),
+          `${hm(bet.t)} UTC · ${what}`,
+          '',
+          go(x.row, x.t),
+        ),
+      );
+    } else figs.push(figure('Largest recent price bet', '--'));
     put(
       o.band,
-      `<div class="sm-h">${a ? `<h1>${esc(st.title.replace(a.t.day, a.t.day.replace(' ', '\u00a0')))}.</h1><p>That is ${far(a)[1].slice(1)} above its price now and ${far(a)[0].slice(1)} below. Odds from Polymarket, ${hm(st.at || Date.now())} UTC.</p>` : `<h1>What people bet, next to the price</h1><p>Odds from Polymarket, ${hm(st.at || Date.now())} UTC.</p>`}</div>${out.join('')}`,
+      `<div class="sm-h"><h1>${esc(title)}.</h1><p>${failed ? message : `${first ? 'Estimates from ' : ''}Polymarket, ${hm(d.now || d.at)} UTC.`}</p></div>${figs.join('')}`,
     );
   }
-  o.band?.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-card], [data-bet]');
-    if (!b) return;
-    if (b.dataset.bet) toBet(b.dataset.bet);
-    else show(b.dataset.card, b.dataset.slug);
-  });
-
-  /* ---------- the page ---------- */
-  function lay() {
-    const all = (st.all = st.d ? list(st.d) : []),
-      keep = new Set(),
-      box = [];
-    for (const [id, name] of SECTIONS) {
-      if (st.f && st.f !== id && !(id === 'coins' && (st.f === 'Crypto' || st.f === 'Stocks'))) continue;
-      let L = all.filter(
-        (c) =>
-          c.sec === id && hit(c) && !(id === 'coins' && (st.f === 'Crypto' || st.f === 'Stocks') && c.group !== st.f),
-      );
-      if (!L.length) continue;
-      if (id !== 'coins') L.sort((a, b) => b.vol - a.vol);
-      const n = L.length;
-      L = L.slice(0, st.more.has(id) || st.q ? 99 : few(id));
-      let s = main.querySelector(`[data-sec="${id}"]`);
-      if (!s) {
-        s = document.createElement('section');
-        s.dataset.sec = id;
-        s.innerHTML = `<h2><b>${name}</b>${key(id === 'coins')}</h2><div class="pq-grid"></div><button type="button" class="pq-more" hidden></button>`;
-        s.lastChild.onclick = () => {
-          st.more.has(id) ? st.more.delete(id) : st.more.add(id);
-          lay();
-        };
-      }
-      const grid = s.children[1],
-        els = L.map((c) => {
-          let k = st.cards.get(c.key);
-          if (!k) st.cards.set(c.key, (k = card(c)));
-          else k.c = c;
-          keep.add(c.key);
-          return k.el;
-        });
-      if (els.length !== grid.children.length || els.some((x, i) => x !== grid.children[i]))
-        grid.replaceChildren(...els);
-      s.classList.toggle('mid', id === 'coins' && L.some((c) => current(c)?.s.ribs.some((r) => r.side === 'mid')));
-      const more = s.lastChild;
-      more.hidden = n <= few(id) || !!st.q;
-      more.textContent = st.more.has(id) ? 'Show fewer' : `Show all ${n}`;
-      box.push(s);
-    }
-    if (box.length !== main.children.length || box.some((x, i) => x !== main.children[i]))
-      main.replaceChildren(
-        ...(box.length
-          ? box
-          : [
-              Object.assign(document.createElement('div'), {
-                className: 'sub pad',
-                textContent: st.d?.at ? 'Nothing matches this filter.' : 'Reading Polymarket…',
-              }),
-            ]),
-      );
-    for (const [key, k] of st.cards)
-      if (keep.has(key)) {
-        if (!k.week) fill(k);
-        else if (k.ribs.length === 1) {
-          k.t = current(k.c);
-        }
-      } else if (!all.some((c) => c.key === key)) {
-        seen.unobserve(k.air);
-        size.unobserve(k.air);
-        st.cards.delete(key);
-      }
-    strip.set();
-    top();
-  }
-  addEventListener('resize', () => {
-    if (el.clientWidth) strip.set();
-  });
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) wake();
-  });
-  new MutationObserver(() => {
-    for (const k of st.cards.values()) k.busy = performance.now() + 200;
-    wake();
-    strip.draw(0);
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  top();
-  return {
-    /** the questions: { coins, macro, bets, at } */
-    set(d) {
-      st.d = d;
-      st.at = d.now;
-      st.out.clear();
-      for (const c of d.coins || [])
-        for (const e of c.events) for (const m of e.markets) st.out.set(m.id, { e, m, base: c.base });
-      for (const e of d.macro || [])
-        for (const m of e.markets) if (!st.out.has(m.id)) st.out.set(m.id, { e, m, base: o.named(e.title) });
-      lay();
-      if (!st.b.length) st.b = (d.bets || []).slice(0, 120);
-      if (st.b.length && !st.over) betsIn(st.b, true);
-    },
-    /** what moved: odds { id: yes }, bets */
-    live({ odds = {}, bets: B = [], at: now }) {
-      st.at = now || st.at;
-      const by = new Map();
-      for (const c of [...(st.d?.coins || []).flatMap((x) => x.events), ...(st.d?.macro || [])])
-        for (const m of c.markets)
-          if (m.id in odds) {
-            const v = odds[m.id];
-            by.set(m.id, v == null ? 0 : v - m.yes);
-            m.thin = v == null || undefined;
-            m.yes = v ?? m.yes;
-          }
-      const flare = (id, v) => {
-        for (const k of st.cards.values())
-          if (k.seen)
-            for (const r of k.ribs)
-              if (r.id === id || r.ids?.includes(id)) {
-                r.flare = Math.min(1.2, r.flare + v);
-                wake(k, 500);
-              }
-      };
-      if (by.size) {
-        lay();
-        for (const [id, d] of by) flare(id, Math.min(0.9, 0.2 + Math.abs(d) * 12));
-      }
-      if (B.length) {
-        betsIn(B, !tape.children.length);
-        if (!still())
-          B.slice(0, 24).forEach((b, i) =>
-            setTimeout(() => flare(b.id, Math.min(1, 0.2 + Math.log10(1 + b.usd) * 0.16)), i * 140),
-          );
-      }
-      if (!by.size) top();
-    },
-    /** the prices of this second */
-    tick() {
-      if (!(st.tk = ((st.tk || 0) + 1) % 5)) top();
-      for (const k of st.cards.values()) {
-        if (k.c.sec !== 'coins' || !k.el.isConnected || k.week) continue;
-        const L = o.price(k.c.base);
-        if (!L) continue;
-        const v = k.head.querySelector('.pq-px');
-        put(v, `<b>${px(L.px)}</b><span class="${cls(L.ch)}">${pct(L.ch)}</span>`);
-        if (L.px === k.p) continue;
-        const over =
-          k.s.near && ((k.s.near[0] != null && L.px < k.s.near[0]) || (k.s.near[1] != null && L.px >= k.s.near[1]));
-        k.p = L.px;
-        if (over || k.s.kind === 'range') fill(k);
-        else {
-          place(k);
-          wake(k, 200);
-        }
-      }
-    },
-    /** the price levels as the page shows them, for a picture: the first n assets, with the ribs that hold in W px */
-    picture(n, W) {
-      return (
-        st.f && !['coins', 'Crypto', 'Stocks'].includes(st.f)
-          ? []
-          : (st.all || []).filter((c) => c.sec === 'coins' && hit(c) && (!st.f || st.f === 'coins' || c.group === st.f))
-      )
-        .slice(0, n)
+  function drawRows() {
+    const limit = extent(assets);
+    table.parentElement.hidden = !assets.length;
+    put($('.pm-axis'), `<span>−${limit}%</span><span>0%</span><span>+${limit}%</span>`);
+    o.sortBy(assets, sort, {
+      base: (c) => c.base,
+      price: (c) => c.p,
+      width: (c) => c.band?.width,
+      next: (c) => Date.parse(c.t.e.end),
+    });
+    o.sortMark('#pmLevels', sort);
+    put(
+      body,
+      assets
         .map((c) => {
-          const t = current(c),
-            L = o.price(c.base),
-            { s, ribs, p } = ribsOf(c, t, W);
-          return { base: c.base, px: L?.px, ch: L?.ch, when: `${t.way} ${t.day}`, ribs, s, p };
+          const { base, name, p, t, band: b } = c,
+            description =
+              b?.width && t.s.kind === 'touch'
+                ? `50% chance each of touching ${about(b.lo, t.rs)} or ${about(b.hi, t.rs)}`
+                : b
+                  ? `Likeliest finish ${b.say} at ${pc(b.p)}`
+                  : `${t.best.say} at ${pc(t.best.odds)}`;
+          return `<tr class="${active(c) ? 'chosen' : ''}"><td><button ${go(c)} aria-pressed="${active(c)}" aria-label="${esc(`${base} ${name}, now ${px(p)}, ${description} ${when(t)}. Show levels`)}">${o.logo(base)}<b>${esc(base)}</b>${name && name.toUpperCase() !== base ? `<small>${esc(name)}</small>` : ''}</button></td>
+      <td>${px(p)}</td><td>${levels(c, limit)}</td><td>${when(t)} ${o.icon('right')}</td></tr>`;
         })
-        .filter((x) => x.ribs.length);
-    },
-    /** the page in one sentence, or '' */
-    title: () => st.title || '',
-    filter(f, q) {
-      const same = st.f === f && st.q === q;
-      st.f = f;
-      st.q = q;
-      el.classList.toggle('few', f === 'Fed' || f === 'Economy');
-      lay();
-      if (!same) {
-        main.scrollTop = 0;
-        if (st.b.length) betsIn(st.b, true);
+        .join(''),
+    );
+    qs.hidden = !questions.length;
+    put(
+      qs,
+      '<header><h2>Questions</h2><span>Most likely answer</span><span>Chance</span><span>1 day</span></header>' +
+        groups
+          .map((group) => {
+            const groupRows = questions.filter((c) => c.group === group);
+            if (!groupRows.length) return '';
+            return (
+              `<h3>${group === 'Fed' ? 'The Fed' : group}</h3>` +
+              groupRows
+                .map((c) => {
+                  const { t } = c,
+                    r = t.best;
+                  return `<button ${go(c)} aria-pressed="${active(c)}" class="${active(c) ? 'chosen' : ''}"><span>${esc(c.title)}</span><span>${esc(answer(t, r))}</span>${meter(r)}<span>${change(r)}</span>${o.icon('right')}</button>`;
+                })
+                .join('')
+            );
+          })
+          .join(''),
+    );
+  }
+  function drawDetail(c) {
+    const { t } = c,
+      { e } = t;
+    const selectedLevel = week && t.rs.find((r) => rowId(r) === week.id);
+    if (!selectedLevel) week = null;
+    const tabs = c.levels
+      ? `<div class="seg pm-dates" aria-label="Dates">${c.tabs
+          .map((x) => {
+            const name = x.s.kind === 'range' ? 'Range' : x.s.kind === 'end' ? 'Close' : 'Touch';
+            return `<button data-date="${esc(x.e.slug)}" class="${t === x ? 'on' : ''}" aria-pressed="${t === x}">${name} ${x.day}</button>`;
+          })
+          .join('')}</div>`
+      : '';
+    put(
+      detail,
+      `<h2 tabindex="-1">${esc(sentence(c))}</h2>${tabs}
+      ${week ? `<button class="pm-return" data-return="${esc(week.id)}">${o.icon('right')} All ${c.levels ? 'levels' : 'answers'}</button><h3>${esc(c.levels ? selectedLevel.say : answer(t, selectedLevel))} · ${esc(pc(selectedLevel.odds))}</h3><div class="pm-week"></div>` : ladder(c, o.icon)}
+      <footer><span><b>${usd(e.vol24)}</b> bet in 24h</span><a href="${esc(o.go(e.slug))}" target="_blank" rel="noopener">View on Polymarket ${o.icon('out')}</a></footer>`,
+    );
+    if (week && $('.pm-week')._week !== week) {
+      const box = $('.pm-week');
+      box._week = week;
+      history(box, week);
+    }
+  }
+  function drawActivity() {
+    if (
+      panel === 'bets' &&
+      activity.childElementCount &&
+      (activity.matches(':hover') || activity.contains(document.activeElement) || opened.scrollTop > 0)
+    )
+      return;
+    const moves = panel === 'moves';
+    const entries = moves
+      ? [...out.values()]
+          .filter((x) => visible(x.row) && points(x.r))
+          .sort((a, b) => Math.abs(points(b.r)) - Math.abs(points(a.r)))
+          .slice(0, 20)
+      : bets
+          .filter((b) => out.has(b.id) && visible(out.get(b.id).row))
+          .slice(0, 60)
+          .map((b) => ({ ...out.get(b.id), b }));
+    put(
+      activity,
+      entries
+        .map((x) => {
+          const { row, t, r, b } = x,
+            bet = b && betText(x, b);
+          return `<button ${go(row, t)} data-target="${esc(rowId(r))}"><span>${esc(describe(x))}</span><b>${b ? `${usd(b.usd)} · ${bet.side}` : esc(pc(r.odds))}</b><small>${b ? `${hm(b.t)} UTC · ${esc(pc(bet.prob))} chance` : `Yesterday ${esc(pc(r.was))}`}</small>${moves ? change(r) : ''}</button>`;
+        })
+        .join('') || `<p>${moves ? 'No changes to compare yet.' : 'No recent bets.'}</p>`,
+    );
+  }
+  function draw() {
+    assets = rows.filter((c) => c.levels && visible(c));
+    questions = rows.filter((c) => !c.levels && visible(c));
+    questions.sort(
+      (a, b) =>
+        groups.indexOf(a.group) - groups.indexOf(b.group) ||
+        (a.group === 'Fed'
+          ? (b.t.s.kind === 'step') - (a.t.s.kind === 'step') || Date.parse(a.t.e.end) - Date.parse(b.t.e.end)
+          : 0),
+    );
+    const c = (chosen && [...assets, ...questions].find(active)) || assets[0] || questions[0];
+    $('aside').hidden = !c;
+    if (!c) page.classList.remove('pm-reading');
+    const status = $('.pm-list p');
+    status.textContent = c
+      ? ''
+      : failed
+        ? 'Polymarket is not answering. Trying again…'
+        : !d?.at
+          ? 'Reading Polymarket…'
+          : f || q
+            ? 'No predictions match this filter.'
+            : 'No open predictions right now.';
+    status.hidden = !!c;
+    if (!c || !active(c)) week = null;
+    selected = c?.key || '';
+    drawRows();
+    if (!c) return;
+    for (const b of el.querySelectorAll('[data-panel]')) pressed(b, panel === b.dataset.panel);
+    detail.hidden = panel !== 'detail';
+    activity.hidden = !detail.hidden;
+    if (detail.hidden) drawActivity();
+    else drawDetail(c);
+  }
+  function refresh() {
+    if (d) ({ rows, out } = markets(d, o, pick));
+    summary();
+    draw();
+  }
+  function back() {
+    page.classList.remove('pm-reading');
+    list.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
+    page.parentElement.scrollTop = backTop;
+    window.scrollTo(0, backWindow);
+  }
+  function show(b) {
+    const c = rows.find((x) => x.key === b.dataset.row);
+    if (!c) return;
+    if (!visible(c)) {
+      document.getElementById('pmSearch').value = '';
+      document.querySelector('#pmGroup button').click();
+    }
+    if (c.levels) pick[c.base] = b.dataset.slug;
+    selected = c.key;
+    chosen = true;
+    panel = 'detail';
+    week = null;
+    if (phone.matches) {
+      if (!page.classList.contains('pm-reading')) {
+        backTop = page.parentElement.scrollTop;
+        backWindow = window.scrollY;
       }
+      page.classList.add('pm-reading');
+      page.parentElement.scrollTop = 0;
+      window.scrollTo(0, 0);
+    }
+    refresh();
+    opened.scrollTop = 0;
+    if (phone.matches) $('.pm-back').focus({ preventScroll: true });
+    if (!phone.matches) list.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
+    if (b.dataset.target) detail.querySelector(`[data-level="${CSS.escape(b.dataset.target)}"]`)?.focus();
+  }
+  o.band.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-row]');
+    if (b) show(b);
+  });
+  el.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const a = b.dataset;
+    if (b.matches('.pm-back')) return back();
+    if (a.row) return show(b);
+    if (a.panel) {
+      panel = a.panel;
+      opened.scrollTop = 0;
+      activity._html = null;
+      activity.replaceChildren();
+      draw();
+    }
+    if (a.date) {
+      chosen = true;
+      pick[current().base] = a.date;
+      o.keep(pick);
+      week = null;
+      refresh();
+    }
+    if (a.return) {
+      week = null;
+      draw();
+      detail.querySelector(`[data-level="${CSS.escape(a.return)}"]`)?.focus();
+    }
+    if (a.level) {
+      chosen = true;
+      if (current().levels) pick[current().base] = current().t.e.slug;
+      const r = current().t.rs.find((x) => rowId(x) === a.level);
+      const w = (week = { id: a.level });
+      draw();
+      $('.pm-return').focus();
+      const h = await o.week(r.id).catch(() => null);
+      if (week !== w) return;
+      w.h = h?.map(([t, p]) => [t, r.flip ? 1 - p : p]) || null;
+      history($('.pm-week'), w);
+    }
+  });
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && (week || page.classList.contains('pm-reading'))) {
+      e.stopPropagation();
+      if (week && panel === 'detail') $('.pm-return')?.click();
+      else back();
+    }
+    if (e.target.matches('th') && [' ', 'Enter'].includes(e.key)) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.target.click();
+    }
+    if (!['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    const set = e.target.closest('.pm-list,.pm-ladder,.pm-activity');
+    if (!set) return;
+    const buttons = [...set.querySelectorAll('button')].filter((b) => b.offsetHeight),
+      i = buttons.indexOf(e.target);
+    if (i < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    buttons[i + (e.key === 'ArrowUp' ? -1 : 1)]?.focus();
+  });
+  o.sortHead('#pmLevels', sort, 'pmsort', draw, true);
+  const paint = () => texture(o.inks());
+  paint();
+  new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  phone.addEventListener('change', () => page.classList.remove('pm-reading'));
+  refresh();
+  return {
+    set(data) {
+      if (data !== d) {
+        d = data;
+        bets = d.bets || [];
+        failed = false;
+      }
+      refresh();
     },
-    wake: () => wake(),
+    live({ odds = {}, bets: extra = [], at }) {
+      failed = false;
+      d.now = at || d.now;
+      for (const e of [...d.coins.flatMap((c) => c.events), ...d.macro])
+        for (const m of e.markets) {
+          if (!Object.hasOwn(odds, m.id)) continue;
+          m.thin = odds[m.id] == null;
+          m.yes = odds[m.id] ?? m.yes;
+        }
+      bets = [...extra, ...bets].slice(0, 120);
+      refresh();
+    },
+    tick() {
+      if (
+        d &&
+        (rows.some((c) => c.levels && o.price(c.base)?.px !== c.p) ||
+          (!assets.length && d.coins?.some((c) => o.price(c.base))))
+      )
+        refresh();
+    },
+    unavailable() {
+      failed = true;
+      summary();
+      draw();
+    },
+    filter(group, query) {
+      for (const b of document.querySelectorAll('#pmGroup button')) pressed(b, b.dataset.v === group);
+      if (f === group && q === query) return;
+      f = group;
+      q = query;
+      panel = 'detail';
+      selected = '';
+      chosen = false;
+      list.scrollTop = opened.scrollTop = 0;
+      page.classList.remove('pm-reading');
+      draw();
+    },
+    title: () => ((f || q || sort.key) && assets.length ? sentence(assets[0]).replace(/\.$/, '') : title),
+    picture(n, W) {
+      const most = Math.max(4, Math.min(9, Math.floor((W - 27) / 38) - 1));
+      return assets.slice(0, n).map(({ base, p, t }) => {
+        const s = shape(t.e, p, most) || t.s;
+        return { base, px: p, ch: o.price(base)?.ch, when: when(t), ribs: s.ribs.map((r) => ({ ...r, g: 0 })), s, p };
+      });
+    },
   };
 }
