@@ -1819,7 +1819,7 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
             ? `<span class="nb"><span class="${c}">${usd(x.usd)}</span> of ${side} ${boxW < 1060 ? 'at' : `if it ${x.price < ref ? 'falls' : 'rises'} to`} ${px(x.price)}${boxW < 880 ? '' : ` (${pct(x.price / ref - 1, 1)})`}</span>`
             : '';
       const two = [f(most.long, 'longs', 'up'), f(most.short, 'shorts', 'dn')].filter(Boolean).join(' · ');
-      liqLine = `<span class="liqleg">${most.real ? `<span class="liqtop">Large accounts, liquidated: ${two}<br></span>` : ''}${!most.real || (liq && LAYERS.heat) ? `Liquidations, estimated${liqKey()}` : ''}${most.real ? '' : `<span class="liqtop">${boxW >= 880 ? '.' : ''} Largest: ${two}</span>`}</span>`;
+      liqLine = `<span class="liqleg">${most.real ? `<span class="liqtop">Large accounts, liquidated: ${two}<br></span>` : ''}${!most.real || (liq && LAYERS.heat) ? `Liquidations, estimated${liqKey()}` : ''}</span>`; // the largest of an estimate are written on the chart, at their price
       html += `<br>${liqLine}`;
     }
     if (busy && bars.length < 2)
