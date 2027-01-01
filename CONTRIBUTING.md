@@ -2,16 +2,22 @@
 
 Issues and pull requests are welcome. The most useful thing to report is a figure that does not agree with the DEX. [There is a form for it](https://github.com/xAryes/prism/issues/new/choose), one for a DEX to add and one for a bug.
 
+Please read the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Run it while you work
 
 ```bash
 git clone https://github.com/xAryes/prism.git
 cd prism
 npm install          # for the checks only: Prism itself uses no package
-npm run dev          # http://localhost:3800, starts again when a file of the server changes
+npm run demo         # http://localhost:3860, offline
 ```
 
-After a change in `public/`, reload the page. The DEXs count the questions that come from one address, so run one server at a time. [How it is built](docs/how-it-works.md) says what each file does.
+After a change in `public/`, reload the page. For live feeds, `npm run dev` listens on port 3800 and restarts when a server file changes. The DEXs count the questions that come from one address, so run one server at a time. [How it is built](docs/how-it-works.md) says what each file does.
+
+The demo uses the real pages and replays ten seconds of quotes. The 1h charts cover BTC, ETH, SOL, HYPE and NVDA. Only a few public whales have wallet details. Other timeframes, account lookups and outside links need live Prism.
+
+To refresh the recording, run `node tools/record-demo.mjs 3800` against a live Prism that has finished filling in. Restart the demo. The public routes are listed in the script. Never save the whole stream or the data folder. The opening message contains private settings. Check the new recording with `npm test` before committing.
 
 ## Before you send it
 
@@ -20,13 +26,22 @@ npm test             # about ten seconds, no network
 npm run check        # the formatting; npm run format puts it right
 ```
 
-If a page changed, open it in a browser at 1440 and at 390 pixels wide, dark and light, and put a picture in the pull request. With Prism running, `node tools/qa/check.mjs 3800 1280,1440,1920` opens every page and names those with an error or a sideways scroll.
+If a page changed, open it in a browser at 1440 and at 390 pixels wide, dark and light, and put a picture in the pull request. With the demo running, `node tools/qa/check.mjs 3860 1280,1440,1920` opens every page and names those with an error or a sideways scroll.
 
 One change for each pull request. For a new page or a new look, open an issue first with a drawing or a picture.
 
 ## Add a DEX
 
 It has to be decentralised, and to publish its prices, funding and open interest without a key. Open an issue first with the address of its API. `npm test` names each place below that you forgot.
+
+For a DEX outside Solana, start in a clean checkout. Replace `example` with its short name.
+
+```bash
+npm run new-dex example
+npm test
+```
+
+Search for `TODO(example)`. Fill in the reader and put a small public answer in the generated test. Check all four figures by hand. Leave unavailable feeds out of `meta.covers` and remove their reminders. Then run `node tools/qa/compare-dex.mjs example`. It asks just that DEX for its list, then prints three markets before and after conversion. The raw column keeps the DEX's own units. The price may be a mark on one side and the middle of the book on the other. Try `extended` for an example.
 
 **For every DEX**
 
