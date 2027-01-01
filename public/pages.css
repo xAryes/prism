@@ -1140,13 +1140,6 @@ div.sm-c:hover {
 #psWallet.snapshot :is(#pwFollow, #pwOut, #pwSay, .pw-pic, #pwFig, #pwRows) {
   display: none;
 }
-#psDex {
-  width: auto;
-  cursor: pointer;
-  font: 500 13px var(--sans);
-  padding: 5px 8px;
-  border-radius: 6px;
-}
 .wd-logos .vic {
   width: 14px;
   height: 14px;

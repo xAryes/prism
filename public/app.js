@@ -9018,7 +9018,7 @@ $('#chatText').addEventListener('keydown', (e) => {
 });
 
 // ------------------------------------------------------------------ the top bar: its menus, More (the other pages) and tools (chat, theme, shortcuts), and the mark
-for (const dd of $$('#moreDD, #toolDD, .vdd, #viewDD, #mapDD, #tvStep')) {
+for (const dd of $$('#moreDD, #toolDD, .vdd, #viewDD, #mapDD, #psDex, #tvStep')) {
   const btn = dd.querySelector('button'),
     items = () => [...dd.querySelectorAll('.dd-menu :is(button, a)')].filter((x) => x.offsetWidth);
   const set = (v) => {

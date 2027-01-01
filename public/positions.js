@@ -411,7 +411,11 @@ export function createPositions(o) {
       n = o.whales.wallets.length,
       at = box.contains(document.activeElement) && document.activeElement;
     filter.hidden = !multi;
-    filter.value = st.dex;
+    for (const b of filter.querySelectorAll('[data-v]')) {
+      b.classList.toggle('on', b.dataset.v === st.dex);
+      if (b.dataset.v === st.dex) filter.querySelector('.pickb span').textContent = b.textContent;
+    }
+    filter.querySelector('.pickb').classList.toggle('set', !!st.dex);
     if (!l.rows.length && wallet.a && !st.own) return wallet.close(false);
     // beside the list there is always one: the first, until another is picked
     if (wide() && l.rows.length && !st.own && wallet.a !== l.rows[0].a) return wallet.open(l.rows[0].a, true); // which draws the list again
@@ -555,8 +559,8 @@ export function createPositions(o) {
       if (b) f(b.dataset.v);
     });
   press('#psView', (v) => v !== st.view && show(v));
-  $('#psDex').addEventListener('change', (e) => {
-    st.dex = e.target.value;
+  press('#psDex', (v) => {
+    st.dex = v;
     if (st.own) o.moved('');
     st.own = false;
     whales();

@@ -989,12 +989,17 @@
                   <button type="button" data-v="whales">Whales</button
                   ><button type="button" data-v="assets">By asset</button>
                 </div>
-                <select class="field" id="psDex" aria-label="Filter whales by DEX" hidden>
-                  <option value="">All DEXs</option>
-                  <option value="hyperliquid">Hyperliquid</option>
-                  <option value="gmx">GMX</option>
-                  <option value="lighter">Lighter</option>
-                </select>
+                <div class="dd pick" id="psDex" hidden>
+                  <button type="button" class="pickb" aria-haspopup="menu" aria-expanded="false" aria-label="DEX">
+                    <span>All DEXs</span><i data-ic="down"></i>
+                  </button>
+                  <div class="dd-menu" role="group" aria-label="Whales of which DEX">
+                    <button type="button" data-v="">All DEXs</button>
+                    <button type="button" data-v="hyperliquid">Hyperliquid</button>
+                    <button type="button" data-v="gmx">GMX</button>
+                    <button type="button" data-v="lighter">Lighter</button>
+                  </div>
+                </div>
                 <span class="wr-sep"></span>
                 <form id="psFind" role="search">
                   <i data-ic="search"></i
