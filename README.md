@@ -1,36 +1,40 @@
 # Prism
 
-![Prism. The best perp DEXs, one screen.](docs/pictures/start.webp)
-
-Prism reads fifteen perp DEXs live and adds them up. Each asset gets one line, whether it is a coin, a stock, an index, a commodity or a currency. You see what is open, which side pays the other, what trades, where the large accounts get liquidated, and whether each figure is low, usual or high for that asset.
-
-It runs on your machine, from public feeds. It is free. There is no account, no key and nothing to sign: Prism shows the markets and cannot trade.
-
-The fifteen: Hyperliquid, Aster, Lighter, edgeX, Variational, GRVT, Extended, Nado and GMX, and on Solana Phoenix, GM Trade, Jupiter, Pacifica, Bulk and Bullet.
+Prism is a free terminal for perpetual futures. It reads fifteen decentralised exchanges live and puts each asset on one line. See the price, who pays funding and how much is open. It runs on your machine, needs no account or key and cannot trade.
 
 ![The Markets page: what is going on, five figures, then a line for each asset](docs/pictures/markets.webp)
 
 ## Run it
 
-With [Node](https://nodejs.org) 22 or newer:
+With [Node](https://nodejs.org) 22 or newer and [Git](https://git-scm.com), run
 
 ```bash
 npx github:xAryes/prism
 ```
 
-It opens http://localhost:3800 in your browser. To read the code or change it:
+Prism opens http://localhost:3800 or the next free port. Add `--no-open` to leave the browser closed. Ctrl+C stops it.
+
+**Try the demo** with `npx github:xAryes/prism --demo`. The download needs a connection. The demo itself works offline. It replays recorded prices and shows the date above every page.
+
+To read the code or work offline, get a copy once.
 
 ```bash
 git clone https://github.com/xAryes/prism.git
 cd prism
-npm start
+npm run demo
 ```
 
-There is nothing to install and nothing to build. Prices, order books and funding are there within fifteen seconds. What is usual for each asset comes after, the largest first: about fifty assets in ten minutes and all of them within the hour, because the DEXs limit how fast their past can be read. Prism writes open interest down itself from its first start, so it says who opens and who closes positions after four hours.
+Open http://localhost:3860 or the address in the terminal. Try the 1h chart for BTC, ETH, SOL, HYPE or NVDA. Open either of the first two whales to see its positions. The wallet addresses are made up.
+
+For live markets run `npm start` in the same folder. There's no install or build step. Prices appear as each DEX answers. On the first start, market history fills in over about an hour, largest markets first. Prism records open interest itself, so it can tell who opens and closes positions after four hours.
+
+If the port is taken, use the address printed in the terminal or choose one with `npm start -- --port 3900`. On Windows too, quote paths with spaces, as in `npm start -- --data "My Prism data"`.
 
 With Docker, on a server or at an address of your own: [docs/hosting.md](docs/hosting.md).
 
 ## The pages
+
+The fifteen DEXs are Hyperliquid, Aster, Lighter, edgeX, Variational, GRVT, Extended, Nado and GMX, and on Solana Phoenix, GM Trade, Jupiter, Pacifica, Bulk and Bullet.
 
 <table>
 <tr>
@@ -50,7 +54,7 @@ With Docker, on a server or at an address of your own: [docs/hosting.md](docs/ho
 | Key | Page | What it tells |
 |---|---|---|
 | `1` | Markets | What kind of day it is, then every asset, perps or spot: volume and funding against their usual, what the large accounts hold, where it trades |
-| `2` | Chart | One asset: its chart, what each DEX holds of it, its funding, what the large accounts hold, where they wait to buy and sell, and what a move would liquidate. **Full chart** makes it large: one to four charts in 11 timeframes, indicators and drawings, the order book, the trades |
+| `2` | Chart | One asset across DEXs, with volume-weighted candles, recorded open interest under **Indicators**, funding and large accounts. Choose a DEX in **Where it trades** to chart it alone. **Full chart** makes it large: one to four charts in 11 timeframes, indicators and drawings, the order book, the trades |
 | `3` | Whales | The largest accounts of Hyperliquid: what each holds, its profit, how far its liquidation is, what it has just done. The best traders of the month, and every large order that waits. A click opens one, its star follows it. Paste any wallet to open it too. **By asset** adds up what they hold of each, and what a fall or a rise would liquidate |
 | `4` | Funding | Which side pays on each asset and how much a day, then the same hour by hour |
 | `5` | Stocks | The perps against the shares: where Wall Street should open, how often that was right, the next reports |
@@ -61,8 +65,9 @@ With Docker, on a server or at an address of your own: [docs/hosting.md](docs/ho
 | `0` | DEXs | Who holds the open interest, over a year, and what each DEX charges |
 | `S` | Signals | The assets far from their own normal, and what happened the last times |
 | `P` | Predictions | The odds of Polymarket, next to the price |
+| `Y` | Your wallets | Your own positions on Hyperliquid, from a public address: profit, distance to liquidation, funding a day here and on the other DEXs, waiting orders, alerts in one click. Your entry and your liquidation show on the charts. Addresses and names stay in your browser |
 
-A click on an asset anywhere opens that same page, `/coin/SOL`. `/` searches, and `?` lists every shortcut. It works on a phone too.
+A click on an asset anywhere opens that same page, `/coin/SOL`. `/` finds an asset, a page, a word or a wallet, and answers "sol funding" or "long sol 10k". `?` is Help. **Settings**, in the ☰ menu, saves your stars, alerts and charts to a file. It works on a phone too.
 
 ![Markets, SOL and When on a phone](docs/pictures/phones.webp)
 

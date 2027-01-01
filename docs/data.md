@@ -30,6 +30,10 @@ compared only when they are of the same moment.
 
 **The price of an asset.** The one of the first DEX of a fixed list, Hyperliquid first, that holds at least a tenth of what the asset's largest market holds.
 
+**All DEXs on the chart.** Prism takes the busiest order books with their own candles, one per DEX, up to six. It stops at 95% of their 24h volume once it has three. The count is price contributors to that candle out of all listed DEXs. Volume adds their reported dollars, including trades away from the common price. A missing candle, a repeated copy or a candle without volume contributes nothing.
+
+Each open, high, low and close is a mean per coin weighted by that candle’s dollars. Opens and closes must be within 1% of their respective medians. Highs and lows are checked separately. When two disagree, only a price near the previous close or the shorter wick is used. A lone contributor on a multi-DEX chart needs an open near the previous close, and wicks over 1% are omitted. Live prices use the same candle’s weights, updated by trades, and the middle of each book. A price unchanged for two minutes drops out. **Open interest** sums all available hourly records, including the Solana total, independently of the candle limit. Coverage can change. Hours without records stay empty.
+
 **24 hours.** Exactly 24 hours, and the same DEXs on both sides. Where a DEX counts its day another way, the change is worked out here from candles or from the prices written down.
 
 **Usual, high, low.** A volume or a move is said as a multiple of the middle day of the asset's last month: from twice it is high, from four times very high, at half it is low, at a fifth very low. A
@@ -42,6 +46,8 @@ contracts down: shorts closing. Both down: longs closing. When the price hardly 
 minutes or so. Variational has no book: its own quotes for $1K and $100K are read, and the cost lies between the two. "From" or "≥" marks a pool that does not publish its price impact.
 
 **Large accounts.** Real positions with the liquidation price Hyperliquid itself gives. Prism reads them on Hyperliquid only: positions of $100K or more, each account again every quarter of an hour while somebody looks, every hour otherwise. One that somebody follows is read about every minute, and its changes of $100K or more are told; for the others, those of $500K or more. A click on one of them opens the wallet: its profit since its first day, its positions and the funding they have paid, all of it Hyperliquid's own count. "Not bought or sold since" is said only when its last trade leaves exactly what it holds now.
+
+**Your wallets.** The same reading, for addresses you paste. They and their names stay in your browser; only the address goes to your own Prism server, which asks Hyperliquid. "Daily moves" is the distance to the liquidation over the usual daily change of the asset. Funding a day is today's rate on the size held. Another DEX is named only when the gap is $1 a day or more and 1% a year or more, and its open interest is $1M or more and ten times the position.
 
 **Their orders.** The open orders of the two hundred accounts with the most open, and of those somebody follows, asked again every ten minutes or so. Limit orders only, $100K or more at one price; what one account has left within 2% is added up. An account that renews its prices on both sides every few minutes is a market maker and is left out. An order is told once it has waited five minutes, and no more once the price has gone past it. It can be taken back at any time.
 

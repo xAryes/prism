@@ -92,7 +92,7 @@ The other routes are ordinary GET requests that answer in JSON. The most useful 
 | `/api/candles?venue=&sym=&tf=` | Candles, in 11 timeframes |
 | `/api/book`, `/api/trades` | One market |
 | `/api/whales?f=0x…,0x…` | The large accounts somebody follows, forty at most: what they hold, and what they did in a week |
-| `/api/wallet?a=` | Any account of Hyperliquid. Those Prism does not follow: eight a minute at most, each costs a sixth of what may be asked |
+| `/api/wallet?a=` | Any account of Hyperliquid. Those Prism does not follow: eight a minute at most, each costs a sixth of what may be asked. `orders` holds up to 40 that wait, stops included. The address is never written to the log |
 | `/api/waits?base=` | The orders of the large accounts that wait on one asset |
 | `/api/whales?base=`, `/api/past?base=`, `/api/when?base=` | The large accounts, the last signals, the hours at which it moves |
 | `/api/health` | Up since when, and the state of each DEX |
@@ -109,13 +109,19 @@ They were made for the page and can change from one version to the next.
 | `coins.js` | An asset and all its markets: the figures every page shows for it |
 | `chart.js`, `indicators.js` | The chart: candles, indicators, layers, drawings |
 | `coinbook.js`, `depth.js`, `deep.js` | The merged order book, the cost of a trade on each DEX and split between them |
-| `funding.js` with `payers.js`, `positions.js` (the Whales page, with `whalelist.js`, its lists, and `wallet.js`, one account), `stocks.js`, `when.js`, `map.js`, `tape.js`, `compare.js`, `dexs.js`, `signals.js`, `predict.js`, `assetpage.js`, `spot.js` | One page each |
+| `funding.js` with `payers.js`, `positions.js` (the Whales page, with `whalelist.js`, its lists, and `wallet.js`, one account), `mywallets.js` (Your wallets, with `mine.js`, the list and the names, `holding.js`, its figures, and `mylines.js`, its lines on the charts), `stocks.js`, `when.js`, `map.js`, `tape.js`, `compare.js`, `dexs.js`, `signals.js`, `predict.js`, `assetpage.js`, `spot.js` | One page each |
 | `light.js`, `glow.js` | What every picture made of light shares: square cells, five shades of a colour, an ordered dither between two shades |
 | `start.js`, `startwall.js` | The start screen: Bitcoin's last day through ribbed glass, one rib for each DEX, lit when its feed answers |
 | `alerts.js`, `alertwords.js`, `telegram.js` | Alerts. `alertwords.js` is read by the page and by the server, so both say the same |
+| `firstvisit.js`, `help.js`, `help.css` | The four things to try on a first visit, and Help |
+| `search.js`, `command.js` | What `/` finds beside the markets, typing mistakes forgiven; a line that asks for something, such as "sol funding" |
+| `words.js`, `tips.js` | What funding, open interest and the like mean, in one list, and the card that says it |
+| `settings.js`, `settingsfile.js`, `layouts.js` | The settings as one file, a fresh start, charts kept under a name |
+| `rows.js`, `newer.js` | The keyboard in the tables; the line that says the server has a newer version (`server/version.mjs`) |
 | `format.js`, `icons.js`, `logos.js` | Numbers, icons, marks. The list of the DEXs and their colours is at the top of `format.js` |
 
-Settings, alerts and chart layouts stay in the browser (`localStorage`). There is no account.
+Settings, alerts and chart layouts stay in the browser (`localStorage`). There is no account. **Settings** in the ☰ menu saves them to a file and reads one back:
+a new key goes in the file only once it is listed, with its check, in `settingsfile.js`.
 
 ## How a page is laid out
 
@@ -145,12 +151,14 @@ A DEX says what is open now, seldom what was open yesterday. The data folder hol
 
 ## Checks
 
+`npm run demo` serves `public/` with recorded market data on port 3860. `demo/server.mjs` replays the stream without starting the readers or opening the data folder. [Taking part](../CONTRIBUTING.md) explains how to record it again.
+
 ```bash
 npm install                                  # prettier and playwright-core, for the checks only
 npm test                                     # no network needed, about ten seconds
 npm run check                                # the formatting
-npm start                                    # then, in another terminal:
-node tools/qa/check.mjs 3800 1280,1440,1920  # every page at each width, in a real Chrome
+npm run demo                                 # then, in another terminal:
+node tools/qa/check.mjs 3860 1280,1440,1920  # every page at each width, in a real Chrome
 ```
 
 `tools/qa/README.md` lists the others: tables that overflow, menus out of sight on a phone, share images, Telegram against a pretend one, a machine that sleeps, a DEX that stops answering.
