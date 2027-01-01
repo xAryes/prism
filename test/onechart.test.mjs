@@ -261,3 +261,23 @@ test('kPEPE keeps quiet minutes with changing dollars and drops only exact copie
     ],
   );
 });
+
+test('Lighter and Nado cover the first hundred candles too, including a request for older history', async () => {
+  const { pagedCandles } = await import('../server/exchanges/rest.mjs');
+  for (const end of [0, 800]) {
+    const inputs = [];
+    const read = pagedCandles(async (sym, tf, n, o) => {
+      inputs.push([n, o.end]);
+      const to = o.end || 1000;
+      return Array.from({ length: n }, (_, i) => bar(to - n + i, 100 + i * 0.001, 40));
+    });
+    const cs = await read('BTC', '1h', 600, { end });
+    assert.deepEqual(inputs, [
+      [500, end],
+      [100, (end || 1000) - 500],
+    ]);
+    const r = combine([part(A, ...cs), part(B, ...cs.map((c) => ({ ...c, volume: 60 })))], 2, 600);
+    assert.equal(r.candles.length, 600);
+    assert.ok(r.candles.every((c, i) => c.time === (end || 1000) - 600 + i && c.volume === 100));
+  }
+});

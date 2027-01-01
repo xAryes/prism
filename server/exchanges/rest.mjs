@@ -29,6 +29,15 @@ const span = (tf, n, end) => {
 };
 const asc = (list) =>
   [...new Map(list.filter((c) => c.close > 0).map((c) => [c.time, c])).values()].sort((a, b) => a.time - b.time); // one candle for each moment: pages overlap
+// Lighter and Nado cap a request at 500. Read back from the first timestamp, never from wall time.
+// Nado can return more than 500 slots after filling empty minutes. Stop as soon as we have the requested span.
+export const pagedCandles = (read) => async (sym, tf, n, o, market) => {
+  const latest = await read(sym, tf, Math.min(n, 500), o, market);
+  if (latest.length >= n || latest.length < 499 || n <= 500) return latest.slice(-n);
+  const end = latest[0].time;
+  const older = await read(sym, tf, Math.min(500, n - latest.length), { ...o, end }, market);
+  return [...older.filter((c) => c.time < end), ...latest].slice(-n);
+};
 const bnLike = (root) => ({
   candles: async (sym, tf, n, o) =>
     (
@@ -134,10 +143,10 @@ export const rest = {
   },
   aster: bnLike('https://fapi.asterdex.com/fapi/v1'),
   lighter: {
-    candles: async (sym, tf, n, o, { id }) => {
-      const [a, e] = span(tf, Math.min(n, 500), o.end),
+    candles: pagedCandles(async (sym, tf, n, o, { id }) => {
+      const [a, e] = span(tf, n, o.end),
         d = await getJSON(
-          `https://mainnet.zklighter.elliot.ai/api/v1/candles?market_id=${id}&resolution=${tf}&start_timestamp=${Math.round(a)}&end_timestamp=${Math.round(e)}&count_back=${Math.min(n, 500)}`,
+          `https://mainnet.zklighter.elliot.ai/api/v1/candles?market_id=${id}&resolution=${tf}&start_timestamp=${Math.round(a)}&end_timestamp=${Math.round(e) - (o.end ? 1 : 0)}&count_back=${n}`,
           { prio: 0, ttl: 5000 },
         );
       return asc(
@@ -150,7 +159,7 @@ export const rest = {
           volume: +(c.V ?? c.volume1 ?? 0),
         })),
       ).filter((c) => !o.end || c.time < o.end);
-    },
+    }),
     book: async (sym, deep, { id }) => {
       const r = await getJSON(`https://mainnet.zklighter.elliot.ai/api/v1/orderBookOrders?market_id=${id}&limit=100`, {
         prio: 0,
@@ -279,7 +288,7 @@ export const rest = {
         .sort((a, b) => a.t - b.t),
   },
   nado: {
-    candles: async (sym, tf, n, o, { id }) =>
+    candles: pagedCandles(async (sym, tf, n, o, { id }) =>
       flat(
         asc(
           (
@@ -289,7 +298,7 @@ export const rest = {
                 candlesticks: {
                   product_id: id,
                   granularity: SEC[tf],
-                  limit: Math.min(n, 500),
+                  limit: n,
                   ...(o.end ? { max_time: o.end - 1 } : {}),
                 },
               },
@@ -311,6 +320,7 @@ export const rest = {
         ).filter((c) => !o.end || c.time < o.end),
         SEC[tf],
       ),
+    ),
     book: async (sym, deep) => {
       const r = await getJSON(`${NADO_GO}/v2/orderbook?ticker_id=${safe(sym)}&depth=${deep ? 400 : 100}`, {
         prio: 0,
