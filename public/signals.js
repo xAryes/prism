@@ -214,7 +214,7 @@ export function findSignals(d, { usd, px, pct, rate, per = () => 'an hour' }) {
       x.c,
       0.5 * (1 - Math.abs(x.dist) / 0.06) + 0.5 * cap(Math.log10(x.usd / 1e6) / 1.6),
       `A ${usd(x.usd)} ${x.base} ${x.side} is ${Math.abs(x.dist) < 0.001 ? 'under 0.1%' : p1(x.dist)} from liquidation`,
-      `closed by force at ${px(x.liq)}, opened at ${px(x.e)}. One account of Hyperliquid`,
+      `would be closed by force at ${px(x.liq)}, opened at ${px(x.e)}. One account of Hyperliquid`,
       {
         tone: x.side === 'long' ? 'up' : 'dn',
         value: x.dist,
