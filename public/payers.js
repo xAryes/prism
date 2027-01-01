@@ -184,7 +184,7 @@ export function createPayers(o) {
     );
     const all = $('#pyAll');
     if (all)
-      all.textContent = `${l.length} of ${st.n[2]} assets${innerWidth < 1240 ? '' : ': the extremes over $1M open and the largest'}`;
+      all.textContent = `${l.length} of ${st.n[2]} assets${innerWidth < 1420 ? '' : ': the extremes over $1M open and the largest'}`;
     dim();
     wake();
   }

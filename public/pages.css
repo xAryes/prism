@@ -2467,8 +2467,11 @@ button.sm-c .w i,
 #pyFind {
   width: 118px;
   height: 28px;
-  margin: 0;
+  margin: -6px 0;
   align-self: center;
+}
+#fdMode {
+  flex: none;
 }
 #pyFind.bad {
   color: var(--dn);
