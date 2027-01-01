@@ -557,15 +557,25 @@ export function createPositions(o) {
   // any wallet, by its address: opened as soon as it is pasted
   const find = $('#psFind'),
     ask = find.elements.w,
+    no = document.createElement('small'),
+    slim = matchMedia('(max-width: 560px)'),
+    hint = () => (ask.placeholder = slim.matches ? 'Paste a wallet, 0x…' : 'Paste any Hyperliquid wallet, 0x…'),
     look = (say) => {
       const a = ask.value.trim().match(/0x[0-9a-f]{40}(?![0-9a-f])/i)?.[0]; // a link to an explorer holds one too
-      find.classList.toggle('bad', !!say && !a && !!ask.value.trim());
+      const bad = !!say && !a && !!ask.value.trim();
+      find.classList.toggle('bad', bad);
+      ask.setAttribute('aria-invalid', bad);
+      no.textContent = bad ? 'Not a wallet address: 0x, then 40 characters' : '';
       if (!a) return;
       ask.value = '';
       ask.blur();
       step(a);
       whales();
     };
+  no.setAttribute('role', 'alert');
+  find.append(no);
+  slim.addEventListener('change', hint);
+  hint();
   find.addEventListener('submit', (e) => {
     e.preventDefault();
     look(true);
