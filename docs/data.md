@@ -32,7 +32,11 @@ compared only when they are of the same moment.
 
 **All DEXs on the chart.** Prism takes the busiest order books with their own candles, one per DEX, up to six. It stops at 95% of their 24h volume once it has three. The count is price contributors to that candle out of all listed DEXs. Volume adds their reported dollars, including trades away from the common price. A missing candle, a repeated copy or a candle without volume contributes nothing.
 
-Each open, high, low and close is a mean per coin weighted by that candle’s dollars. Opens and closes must be within 1% of their respective medians. Highs and lows are checked separately. When two disagree, only a price near the previous close or the shorter wick is used. A lone contributor on a multi-DEX chart needs an open near the previous close, and wicks over 1% are omitted. Live prices use the same candle’s weights, updated by trades, and the middle of each book. A price unchanged for two minutes drops out. **Open interest** sums all available hourly records, including the Solana total, independently of the candle limit. Coverage can change. Hours without records stay empty.
+Each open, high, low and close is a mean per coin weighted by that candle’s dollars. Prism checks opens and then closes against their median, allowing 1%. When two disagree, it takes prices within 1% of the previous close. If neither is close, it takes the busier book. One contributor keeps its whole candle. A flat price still counts when the dollars traded change.
+
+Prism checks highs and lows separately. It allows 1% from the median or half the median trading range as a fraction of the open, whichever is larger. With an even count it uses the shorter of the two middle wicks and the smaller middle range. A second DEX within 1% also confirms a wick. Live prices use book midpoints and the candle’s weights, updated by trades. A midpoint unchanged for two minutes drops out.
+
+**Open interest** uses the same markets throughout. Prism sums the sources present in the latest recorded hour, including the Solana total when available, independently of the candle limit. Hours missing any of those sources stay empty.
 
 **24 hours.** Exactly 24 hours, and the same DEXs on both sides. Where a DEX counts its day another way, the change is worked out here from candles or from the prices written down.
 
