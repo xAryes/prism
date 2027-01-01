@@ -1172,14 +1172,21 @@ div.sm-c:hover {
 #psFind.bad .field {
   border-color: var(--dn);
 }
-#psFind.bad::after {
-  content: 'Not a wallet address';
-  position: absolute;
-  right: 11px;
-  top: 50%;
-  transform: translateY(-50%);
-  font: 400 12.5px var(--sans);
+/* what is wrong, under the field */
+#psFind small {
+  display: block;
+  height: 16px;
+  margin-top: 4px;
+  font: 400 12.5px/16px var(--sans);
+  letter-spacing: -0.008em;
+  white-space: nowrap;
   color: var(--dn);
+}
+#psFind:not(.bad) small {
+  display: none;
+}
+#psFind.bad .ic {
+  top: calc(50% - 10px);
 }
 /* what the best of the month hold, as one */
 .wr-net {
@@ -1331,11 +1338,16 @@ div.sm-c:hover {
   font-weight: 400;
   color: var(--fg2);
 }
-.wr > b.up {
+.wr > b.up,
+.wr > b > .up {
   color: var(--up);
 }
-.wr > b.dn {
+.wr > b.dn,
+.wr > b > .dn {
   color: var(--dn);
+}
+.wr > b > .ph {
+  display: none;
 }
 .wr > .ic {
   width: 14px;
@@ -1454,6 +1466,12 @@ div.sm-c:hover {
   .wr-p {
     grid-area: 1 / 2;
   }
+  .wr > b > .wd {
+    display: none;
+  }
+  .wr > b > .ph {
+    display: inline;
+  }
   .wr-p small {
     display: none;
   }
@@ -1464,8 +1482,7 @@ div.sm-c:hover {
   .wr.mv > :nth-child(5) {
     display: none;
   }
-  .wr.wt > :nth-child(4),
-  .wr.wt .wr-p em {
+  .wr.wt > :nth-child(4) {
     display: none;
   }
   .wr.wt > b > .wr-at {
@@ -2363,6 +2380,15 @@ button.sm-c .w i,
   letter-spacing: -0.02em;
   color: var(--fg);
 }
+#pyFind {
+  width: 118px;
+  height: 28px;
+  margin: 0;
+  align-self: center;
+}
+#pyFind.bad {
+  color: var(--dn);
+}
 /* the unit of the rates: a press goes to the next one */
 .fd-u {
   margin: 0 -6px 0 0;
@@ -2868,6 +2894,12 @@ button.py-n {
     order: 3;
     width: 100%;
     padding: 0 8px;
+  }
+  .fd-n #pyAll {
+    display: none;
+  }
+  #pyFind {
+    margin-left: auto;
   }
   .py {
     grid-template-rows: 330px auto 190px;
@@ -6583,5 +6615,71 @@ button:is(.tp-r1, .tp-r2):hover,
     width: 13px;
     height: 13px;
     margin-right: 4px;
+  }
+}
+
+/* One list under the asset chart. Keep the DEX name in view while reading across a narrow screen. */
+#coinSource {
+  appearance: auto;
+  flex: none;
+  background: var(--bg);
+  font-family: 'Instrument Sans', sans-serif;
+}
+.fp-head:has(#coinAll) {
+  justify-content: flex-start;
+  gap: 12px;
+}
+@media (min-width: 761px) {
+  .fp-head.pad > #coinVenTitle {
+    margin-right: 0;
+  }
+}
+#coinVen td button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+#coinVen tr:has([aria-pressed='true']) td,
+#coinAll[aria-pressed='true'] {
+  background: var(--line2);
+  color: var(--fg);
+}
+.coin-page .coin-venues {
+  overflow-x: auto !important;
+}
+@media (max-width: 1160px) {
+  .coin-left .ch-act .tb > span {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  #coinAct {
+    flex-wrap: wrap;
+  }
+  #coinTf {
+    width: 100%;
+    order: 1;
+    justify-content: space-between;
+  }
+  #coinTf button {
+    flex: 1;
+  }
+  #coinVenRef {
+    display: none;
+  }
+  #coinVen.grid > :is(thead, tbody) > tr:not(.empty) > :is(th, td):is(:nth-child(4), :nth-child(9)) {
+    display: table-cell;
+  }
+  #coinVen :is(th, td):first-child {
+    position: sticky !important;
+    left: 0;
+    background: var(--bg);
+    z-index: 1;
   }
 }

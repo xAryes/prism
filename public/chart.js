@@ -9,6 +9,7 @@ import {
 } from '/vendor/lightweight-charts.mjs';
 import { ema, bollinger, vwap, rsi, macd, INDICATORS, indColor } from '/indicators.js';
 import { esc, px, pxDecimals, pct, gapText, VENUE_COLOR, venueInks, VENUE_SHORT, usd, stored } from '/format.js';
+import { liveBlend, samples } from '/blend.js';
 import { candlesOne, keptOne, unitOf } from '/unit.js';
 
 export const TFS = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '12h', '1d', '1w'];
@@ -26,6 +27,8 @@ const STEP = {
   '1d': 86400,
   '1w': 604800,
 };
+const venueLabel = (m) => (m.venue === 'all' ? 'All DEXs' : VENUE_SHORT[m.venue] || m.venue);
+export const allDexs = (r) => ({ ...r, venue: 'all', sym: r.base });
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
 function baseOptions() {
@@ -109,6 +112,8 @@ export const LAYERS = Object.assign(
   stored('sl:layers', {}),
 );
 const CHARTS = new Set();
+/** what another file draws over every chart, on a canvas of its own (mylines.js: your positions) */
+export const OVER = { draw: null };
 export function setLayer(k, on) {
   if (k === 'vp' || k === 'vol') {
     for (const c of CHARTS) {
@@ -142,7 +147,16 @@ export function setDrawAll(on) {
   for (const c of CHARTS) c.setDraw(on);
 }
 export const drawOn = () => DRAW_ON.v;
-export function tvChart(host, { legend, note, compact = false, big = false } = {}) {
+export function tvChart(host, { legend, note, compact = false, big = false, focus } = {}) {
+  let mix = null,
+    total = 0,
+    borrowed = '';
+  function useMix(r) {
+    total = r.total || 0;
+    const last = r.candles?.at(-1);
+    mix = last && r.keys?.length ? liveBlend(r.keys, r.seed, STEP[tf], last.time) : null;
+    focus?.();
+  }
   let boxW = 900; // the chart's width, kept by the observer below: reading it on every move would force a layout
   // the chart lives in an absolutely positioned layer so its own size can never push the host larger
   if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
@@ -437,7 +451,7 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
     } // fewer candles than asked: the market opened today
   }
   async function loadRefVol(again) {
-    if (!cur || !bars.length) return;
+    if (!cur || cur.venue === 'all' || !bars.length) return;
     const k = `${cur.base}|${tf}`;
     if (k === refFor && !again) return;
     refFor = k;
@@ -1236,6 +1250,9 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
   host.append(acv); // above the candles
   function drawAlerts(plotW, plotH) {
     const dpr = devicePixelRatio || 1;
+    const top = legend?.offsetHeight ? legend.offsetTop + legend.offsetHeight + 4 : 8;
+    const y = (p) => candles.priceToCoordinate(p);
+    OVER.draw?.({ host, plotW, plotH, base: bars.length && cur?.base, compact, top, y });
     if (!chartAlerts.length && !liqTop.length && !waits && !acv.width) return;
     if (acv.width !== hcv.width || acv.height !== hcv.height) {
       acv.width = hcv.width;
@@ -1308,7 +1325,8 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
         hot = waitHot === key,
         ink = buy ? UP : DN;
       g.font = '500 11px "Geist Mono", ui-monospace, monospace';
-      const t = hot ? `${text}  ${o.n}` : text,
+      const said = o.who ? text.replace('Whale', () => o.who) : text, // a wallet that was given a name goes by it
+        t = hot && said === text ? `${text}  ${o.n}` : said,
         w = g.measureText(t).width + 16;
       // along its line, the first place from the right where it hides no candle and no other label
       let x = null,
@@ -1570,10 +1588,12 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
       );
     } /* one candle a day or more: a day's VWAP says nothing */
     // each indicator under the chart has a pane of its own. Some wait for their data, so when the list changes they are all seated again
+    const recorded = REC.oi?.recorded ? samples(bars, REC.oi.pts, STEP[tf]) : null;
+    const hasOi = recorded ? recorded.some(Number.isFinite) : REC.oi?.pts?.length;
     const flow = REC.cvd?.own ? bars.some((b) => b.buy != null) : REC.cvd?.pts?.length,
       seats = [
         ['cvd', !compact && flow],
-        ['oi', !compact && REC.oi?.pts?.length],
+        ['oi', !compact && hasOi],
         ['fund', !compact && REC.fund?.pts?.length],
         ['rsi', true],
         ['macd', true],
@@ -1621,23 +1641,29 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
       ).setData(pts(keep('cvd', vals)));
       pane++;
     }
-    if (ind.has('oi') && REC.oi?.pts?.length && !compact) {
+    if (ind.has('oi') && hasOi && !compact) {
       // open interest at the end of each candle; the candle in progress takes the figure of now
       want.add('oi');
       const l = REC.oi.pts,
         st = STEPS[tf] || 60,
         old = Math.max(3600, 2 * REC.oi.step);
       let j = 0;
-      const vals = bars.map((b) => {
-        while (j < l.length - 1 && l[j + 1][0] <= b.time + st) j++;
-        const q = l[j];
-        return q[0] <= b.time + st && q[0] >= b.time - old && q[1] > 0 ? q[1] : null;
-      });
+      const vals =
+        recorded ||
+        bars.map((b) => {
+          while (j < l.length - 1 && l[j + 1][0] <= b.time + st) j++;
+          const q = l[j];
+          return q[0] <= b.time + st && q[0] >= b.time - old && q[1] > 0 ? q[1] : null;
+        });
       if (REC.oi.own && oiNow > 0 && vals.length) vals[vals.length - 1] = oiNow;
       ensure('oi', () =>
         chart.addSeries(
-          LineSeries,
-          { ...line(indColor('oi')), lastValueVisible: true, priceFormat: { type: 'volume' } },
+          REC.oi.recorded ? HistogramSeries : LineSeries,
+          {
+            ...line(indColor('oi')),
+            lastValueVisible: !recorded || vals.at(-1) != null,
+            priceFormat: { type: 'volume' },
+          },
           pane,
         ),
       ).setData(pts(keep('oi', vals)));
@@ -1773,11 +1799,14 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
     let liqLine = '';
     b = b || bars[bars.length - 1];
     if (!b) {
-      if (!loading) legend.innerHTML = '';
+      if (!loading) {
+        legend.style.display = '';
+        legend.innerHTML = `<b>${esc(cur.base)}</b> ${esc(venueLabel(cur))} · ${tf} &nbsp; ${cur.venue === 'all' && total && !mix ? 'No volume candles yet' : 'No candles yet'} · trying again`;
+      }
       return;
     }
     const ch = b.close / b.open - 1;
-    let html = `${compact ? '' : `<b>${esc(cur.base)}</b> ${VENUE_SHORT[cur.venue] || cur.venue} · `}${tf}${byMark ? ' · mark price' : ''} &nbsp; <span class="nb">O <b>${px(b.open)}</b></span> <span class="nb">H <b>${px(b.high)}</b></span> <span class="nb">L <b>${px(b.low)}</b></span> <span class="nb">C <b class="${ch >= 0 ? 'up' : 'dn'}">${px(b.close)}</b> <span class="${ch >= 0 ? 'up' : 'dn'}">${pct(ch)}</span></span>${compact ? '' : ` &nbsp; <span class="nb">V <b>${usd(b.volume)}</b></span>`}`;
+    let html = `${compact ? '' : `<b>${esc(cur.base)}</b> ${esc(venueLabel(cur))}${mix ? ` · ${b.n} of ${total} DEX${total === 1 ? '' : 's'}` : borrowed} · `}${tf}${byMark ? ' · mark price' : ''} &nbsp; <span class="nb">O <b>${px(b.open)}</b></span> <span class="nb">H <b>${px(b.high)}</b></span> <span class="nb">L <b>${px(b.low)}</b></span> <span class="nb">C <b class="${ch >= 0 ? 'up' : 'dn'}">${px(b.close)}</b> <span class="${ch >= 0 ? 'up' : 'dn'}">${pct(ch)}</span></span>${compact ? '' : ` &nbsp; <span class="nb">V <b>${usd(b.volume)}</b></span>`}`;
     if (hours) {
       const live = b === bars[bars.length - 1],
         p = phaseOf(b.time),
@@ -1824,12 +1853,12 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
                 const a = indVals[d.id];
                 if (!a) return null;
                 let j = Math.min(i < 0 ? a.length - 1 : i, a.length - 1);
-                if (d.id === 'oi' || d.id === 'fund') while (j > 0 && a[j] == null) j--;
+                if ((d.id === 'oi' && !REC.oi?.recorded) || d.id === 'fund') while (j > 0 && a[j] == null) j--;
                 return a[j];
               })();
       const src = srcOf(d.id);
       chips.push(
-        `<span class="ichip"><i style="background:${indColor(d.id)}"></i>${d.label}${src ? ` <span class="src">${src}</span>` : ''} <b>${v == null ? '--' : typeof v === 'string' ? v : d.id === 'rsi' ? v.toFixed(1) : d.id === 'macd' ? v.toPrecision(3) : d.id === 'oi' || d.id === 'cvd' ? usd(v) : d.id === 'fund' ? `${(v * 100).toFixed(4)}%` : px(v)}</b></span>`,
+        `<span class="ichip"><i style="background:${indColor(d.id)}"></i>${d.label}${src ? ` <span class="src">${esc(src)}</span>` : ''} <b>${v == null ? '--' : typeof v === 'string' ? v : d.id === 'rsi' ? v.toFixed(1) : d.id === 'macd' ? v.toPrecision(3) : d.id === 'oi' || d.id === 'cvd' ? usd(v) : d.id === 'fund' ? `${(v * 100).toFixed(4)}%` : px(v)}</b></span>`,
       );
     }
     if (chips.length && !compact) html += `<br>${chips.join('')}`;
@@ -1859,7 +1888,7 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
     lastCross = p?.point ? candles.coordinateToPrice(p.point.y) : null;
     if (evAt.length || evHot != null) pointEvents(p?.point ? p.point.x : null);
     const d = p?.time ? p.seriesData.get(candles) : null;
-    renderLegend(d ? { ...d, volume: bars.find((x) => x.time === d.time)?.volume } : null);
+    renderLegend(d ? bars.find((x) => x.time === d.time) : null);
   });
 
   // ---------- horizontal lines ----------
@@ -1990,6 +2019,9 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
     ovId++;
     if (switching) {
       loading = true;
+      mix = null;
+      recFor = '';
+      REC = {};
       bars = [];
       clearExtra();
       indVals = {};
@@ -2007,8 +2039,10 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
       edgeSays = null;
       edgeKey = '';
       drawHours();
-      if (legend)
-        legend.innerHTML = `<b>${esc(m.base)}</b> ${VENUE_SHORT[m.venue] || m.venue} · ${tf} &nbsp; <span class="sub">loading…</span>`;
+      if (legend) {
+        legend.style.display = '';
+        legend.innerHTML = `<b>${esc(m.base)}</b> ${esc(venueLabel(m))} · ${tf} &nbsp; <span class="sub">loading…</span>`;
+      }
     }
     if (note) note.textContent = 'Loading…';
     const ck = cacheKey(m),
@@ -2020,6 +2054,9 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
     bars = clean(r);
     loading = false;
     byMark = !!r.mark;
+    borrowed =
+      r.source && r.source !== m.k ? ` · candles from ${esc(venueLabel({ venue: r.source.split(':')[0] }))}` : '';
+    if (m.venue === 'all') useMix(r);
     // right after a server start the history may not be in yet: a near-empty answer is retried a few seconds later
     // a venue that is rate-limiting answers nothing for a while: try again three times, waiting longer each time
     // a short history is retried three times; an empty one keeps being retried every minute (a short one can be a new market)
@@ -2029,7 +2066,7 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
       CANDLE_CACHE.delete(ck);
       setTimeout(
         () => {
-          if (cur === m && !dead) load(m, tf);
+          if (cur === m && id === reqId && !dead) load(m, tf);
         },
         [4000, 12000, 30000][n - 1] || 60000,
       );
@@ -2048,6 +2085,7 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
     drawLevels();
     if (unitOf(`${m.venue}:${m.sym}`) > 1) keepLines(`${m.venue}:${m.sym}`, bars[bars.length - 1]?.close);
     clearExtra();
+    REC = {};
     drawIndicators();
     drawLines();
     hours = null;
@@ -2096,11 +2134,12 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
       return;
     } // a server that has just started may not have them yet
     keepCandles(cacheKey(cur), r);
+    if (cur.venue === 'all' && got.at(-1).time >= bars.at(-1).time) useMix(r);
     const n = bars.length,
       last = bars[n - 1],
       g = got[got.length - 1],
       rg = chart.timeScale().getVisibleLogicalRange();
-    if (g.time === last.time)
+    if (!mix && g.time === last.time)
       Object.assign(g, {
         high: Math.max(g.high, last.high),
         low: Math.min(g.low, last.low),
@@ -2160,6 +2199,7 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
     if (hours || liq || events.length || chartAlerts.length || ind.has('vp')) requestAnimationFrame(drawHours);
   });
   new ResizeObserver((es) => {
+    legendBox = null;
     boxW = es[0].contentRect.width || boxW;
     if (hours || liq || real || events.length || chartAlerts.length) drawHours();
   }).observe(layer);
@@ -2210,14 +2250,14 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
   }
 
   // ---------- live ----------
-  function push(price, usdVol, tMs, side) {
+  function push(price, usdVol, tMs, side, blended) {
     if (!cur || loading || !Number.isFinite(price)) return;
     const step = STEP[tf];
-    const t = Math.floor(tMs / 1000 / step) * step;
+    const t = blended?.time ?? Math.floor(tMs / 1000 / step) * step;
     const last = bars[bars.length - 1];
     if (last && t < last.time) return;
     if (!last || t > last.time) {
-      const o = last ? last.close : price,
+      const o = last && (!blended || t === last.time + step) ? last.close : price,
         b = {
           time: t,
           open: o,
@@ -2225,6 +2265,7 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
           low: Math.min(o, price),
           close: price,
           volume: usdVol,
+          n: blended?.n,
           buy: last?.buy != null ? (side === 'buy' ? usdVol : 0) : undefined,
         }; // its open is part of its range
       bars.push(b);
@@ -2235,7 +2276,10 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
       last.high = Math.max(last.high, price);
       last.low = Math.min(last.low, price);
       last.close = price;
-      last.volume += usdVol;
+      if (blended) {
+        last.volume = blended.volume;
+        last.n = blended.n;
+      } else last.volume += usdVol;
       if (side === 'buy' && last.buy != null) last.buy += usdVol;
       candles.update(last);
       if (ind.has('vol'))
@@ -2249,6 +2293,7 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
     renderLegend();
   }
   function trade(t) {
+    if (mix) return mix.trade(t);
     if (cur && t.venue === cur.venue && t.sym === cur.sym) {
       push(byMark ? bars[bars.length - 1]?.close : t.p, t.usd || 0, t.t, t.side);
       addMark(t);
@@ -2276,6 +2321,20 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
   }
 
   const api = {
+    get sources() {
+      return mix?.keys || [];
+    },
+    tickAll(get) {
+      if (!mix || loading) return;
+      const last = bars.at(-1),
+        next = mix.read(get, last.close);
+      if (!next || next.time + STEP[tf] <= Date.now() / 1000) return;
+      if (last.time === next.time && last.volume === next.volume && last.close === next.close && last.n === next.n)
+        return;
+      push(next.close, next.volume, 0, null, next);
+      const hit = CANDLE_CACHE.get(cacheKey(cur));
+      if (hit) mix.remember(hit.r, bars.at(-1));
+    },
     load,
     refill,
     overlay,
@@ -2336,7 +2395,7 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
       g.drawImage(c, 0, 0);
       g.drawImage(hcv, 0, 0, c.width, c.height);
       if (acv.width) g.drawImage(acv, 0, 0, c.width, c.height);
-      return { canvas: out, title: cur ? `${cur.base} · ${VENUE_SHORT[cur.venue] || cur.venue} · ${tf}` : '' };
+      return { canvas: out, title: cur ? `${cur.base} · ${venueLabel(cur)} · ${tf}` : '' };
     },
     setInd(set) {
       ind = set;

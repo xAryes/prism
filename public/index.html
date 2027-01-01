@@ -61,6 +61,8 @@
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/display.css" />
     <link rel="stylesheet" href="/pages.css" />
+    <link rel="stylesheet" href="/mywallets.css" />
+    <link rel="stylesheet" href="/help.css" />
   </head>
   <body>
     <div id="boot" role="dialog" aria-label="Prism"></div>
@@ -80,6 +82,9 @@
             <span>More</span><i data-ic="down"></i>
           </button>
           <div class="dd-menu hd-menu" role="menu">
+            <button data-view="wallets" class="nm" role="menuitem">
+              <i data-ic="users"></i><b>Your wallets</b><small>Your own positions, live</small><kbd>Y</kbd>
+            </button>
             <button data-view="screener" class="nm" role="menuitem">
               <i data-ic="screener"></i><b>Signals</b><small>What stands out right now</small><kbd>S</kbd>
             </button>
@@ -103,8 +108,8 @@
       </nav>
       <div class="hd-r">
         <span class="paused" id="pausedLbl" hidden>Paused</span>
-        <button class="hd-search" id="cmdkBtn" aria-label="Search markets and pages">
-          <i data-ic="search"></i><span>Search markets</span><kbd>/</kbd>
+        <button class="hd-search" id="cmdkBtn" aria-label="Search markets, pages, words and wallets">
+          <i data-ic="search"></i><span>Search anything</span><kbd>/</kbd>
         </button>
         <button class="hd-i" id="alertsBtn" data-alerts aria-expanded="false" aria-label="Alerts" data-tip="Alerts (A)">
           <i data-ic="bell"></i><b></b>
@@ -122,7 +127,7 @@
             type="button"
             class="hd-i"
             id="toolBtn"
-            aria-label="Theme, shortcuts, links"
+            aria-label="Theme, help, settings"
             aria-haspopup="menu"
             aria-expanded="false"
           >
@@ -135,9 +140,8 @@
             <button type="button" id="themeToggle" role="menuitem">
               <i data-ic="sun"></i><b>Light theme</b><kbd>T</kbd>
             </button>
-            <button type="button" id="keysBtn" role="menuitem">
-              <i data-ic="keys"></i><b>Shortcuts</b><kbd>?</kbd>
-            </button>
+            <button type="button" id="keysBtn" role="menuitem"><i data-ic="info"></i><b>Help</b><kbd>?</kbd></button>
+            <button type="button" id="setsBtn" role="menuitem"><i data-ic="copy"></i><b>Settings</b></button>
             <button type="button" id="linksBtn" role="menuitem" hidden><i data-ic="link"></i><b>Your links</b></button>
             <a id="xTalk" role="menuitem" href="https://x.com/onraxyz" target="_blank" rel="noopener"
               ><i data-ic="xlogo"></i><b>@onraxyz on X</b></a
@@ -509,7 +513,16 @@
                   <button type="button" data-v="hours">Who pays</button
                   ><button type="button" data-v="pairs">Gaps between DEXs</button>
                 </div>
-                <span class="fd-o h fd-n"><b>What $10,000 costs a day</b><span id="pyAll"></span></span
+                <span class="fd-o h fd-n"
+                  ><b>What $10,000 costs a day</b><span id="pyAll"></span
+                  ><input
+                    id="pyFind"
+                    class="field"
+                    list="pyNames"
+                    placeholder="Find an asset"
+                    aria-label="Find an asset in the funding"
+                    autocomplete="off"
+                    spellcheck="false" /><datalist id="pyNames"></datalist></span
                 ><span class="fd-o p fd-f"
                   ><div class="dd pick vdd">
                     <button type="button" class="pickb" aria-haspopup="menu" aria-expanded="false">
@@ -976,6 +989,12 @@
                   <button type="button" data-v="whales">Whales</button
                   ><button type="button" data-v="assets">By asset</button>
                 </div>
+                <select class="field" id="psDex" aria-label="Filter whales by DEX" hidden>
+                  <option value="">All DEXs</option>
+                  <option value="hyperliquid">Hyperliquid</option>
+                  <option value="gmx">GMX</option>
+                  <option value="lighter">Lighter</option>
+                </select>
                 <span class="wr-sep"></span>
                 <form id="psFind" role="search">
                   <i data-ic="search"></i
@@ -1067,7 +1086,7 @@
             </div>
             <div class="ps-d pw" id="psWallet" hidden>
               <div class="ps-h">
-                <button type="button" class="icb" id="pwBack" aria-label="Back to the asset">
+                <button type="button" class="icb" id="pwBack" aria-label="Back">
                   <i data-ic="left"></i>
                 </button>
                 <div id="pwName"></div>
@@ -1076,6 +1095,7 @@
                   <i data-ic="star"></i><span>Follow</span></button
                 ><a class="pillbtn" id="pwOut" target="_blank" rel="noopener">On Hyperliquid<i data-ic="right"></i></a>
               </div>
+              <div id="pwDex"></div>
               <div class="ps-say" id="pwSay"></div>
               <div class="pw-pic">
                 <div id="pwAir">
@@ -1090,6 +1110,9 @@
           </div>
         </div>
       </section>
+
+      <!-- ================= YOUR WALLETS (mywallets.js) ================= -->
+      <section class="view" id="view-wallets" hidden></section>
 
       <section class="view" id="view-coin" hidden>
         <!-- the assets, beside the page of one of them: the same list as beside the large chart, in a window wide enough for it -->
@@ -1126,19 +1149,12 @@
             </div>
             <div class="coin-side" id="coinSide"></div>
           </div>
-          <div class="coin-hist" id="coinHist"></div>
-          <section class="coin-news" id="coinNews" hidden>
-            <div class="fp-head pad">
-              <span class="fp-title" id="coinNewsT"></span
-              ><button type="button" class="pillbtn" id="coinNewsAll" aria-expanded="false"></button>
-            </div>
-            <div class="cn-l" id="coinNewsList"></div>
-          </section>
-          <section class="coin-book" id="coinBook" aria-label="Order book and cost of a trade"></section>
           <div class="fp-head pad">
-            <span class="fp-title" id="coinVenTitle">On each DEX</span><span class="sub" id="coinVenRef"></span>
+            <span class="fp-title" id="coinVenTitle">Where it trades</span>
+            <button type="button" class="pillbtn" id="coinAll">All DEXs</button>
+            <span class="sub" id="coinVenRef"></span>
           </div>
-          <div class="tablecard">
+          <div class="tablecard coin-venues">
             <table class="grid" id="coinVen">
               <thead>
                 <tr>
@@ -1162,6 +1178,15 @@
               <tbody id="coinVenBody"></tbody>
             </table>
           </div>
+          <div class="coin-hist" id="coinHist"></div>
+          <section class="coin-news" id="coinNews" hidden>
+            <div class="fp-head pad">
+              <span class="fp-title" id="coinNewsT"></span
+              ><button type="button" class="pillbtn" id="coinNewsAll" aria-expanded="false"></button>
+            </div>
+            <div class="cn-l" id="coinNewsList"></div>
+          </section>
+          <section class="coin-book" id="coinBook" aria-label="Order book and cost of a trade"></section>
           <section id="coinSpot" hidden>
             <div class="fp-head pad"><span class="fp-title" id="coinSpotTitle"></span></div>
             <div class="tablecard">
@@ -1519,18 +1544,25 @@
         <input
           id="palInput"
           class="field full"
-          placeholder="A market, or: sol 4h, btc 50k, long sol 10k"
+          placeholder="An asset, a page, a word, a wallet"
+          aria-label="Search"
           autocomplete="off"
           spellcheck="false"
         />
         <div id="palList" class="pal-list"></div>
-        <div class="pal-foot sub">↑↓ move · Return to open · ⇧Return for chart · Esc to close</div>
+        <div class="pal-foot sub">
+          <span>↑↓ move · Return to open · ⇧Return for chart</span
+          ><span
+            >Try <button type="button">sol 4h</button><button type="button">btc 50k</button
+            ><button type="button">long sol 10k</button></span
+          >
+        </div>
       </div>
     </div>
     <div class="keys" id="keys" hidden>
-      <div class="keys-box" role="dialog" aria-label="Keyboard shortcuts">
+      <div class="keys-box" role="dialog" aria-modal="true" aria-label="Help">
         <div class="keys-h">
-          <span class="fp-title">Keyboard shortcuts</span
+          <span class="fp-title">Help</span
           ><button class="icb" id="keysClose" aria-label="Close"><i data-ic="x"></i></button>
         </div>
         <div class="keys-grid">
@@ -1546,6 +1578,7 @@
             <div class="kr"><kbd>8</kbd><span>Tape</span></div>
             <div class="kr"><kbd>9</kbd><span>Compare</span></div>
             <div class="kr"><kbd>0</kbd><span>DEXs</span></div>
+            <div class="kr"><kbd>Y</kbd><span>Your wallets</span></div>
             <div class="kr"><kbd>S</kbd><span>Signals</span></div>
             <div class="kr"><kbd>P</kbd><span>Predictions</span></div>
             <div class="kr" id="chatKey" hidden><kbd>C</kbd><span>Chat</span></div>
@@ -1553,7 +1586,7 @@
           </div>
           <div>
             <div class="kg">Everywhere</div>
-            <div class="kr"><kbd>/</kbd><kbd>⌘K</kbd><span>Search any market</span></div>
+            <div class="kr"><kbd>/</kbd><kbd>⌘K</kbd><span>Search anything</span></div>
             <div class="kr"><kbd>F</kbd><span>Filter the page you are on</span></div>
             <div class="kr"><kbd>Space</kbd><span>Pause or resume live updates</span></div>
             <div class="kr"><kbd>W</kbd><span>Flow window 5m / 30m</span></div>

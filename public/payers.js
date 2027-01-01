@@ -49,12 +49,19 @@ export function chosen(l, n) {
   }
   return by.filter((c) => keep.has(c));
 }
+/** the same with the asset somebody asked for, in the place of the smallest of them */
+export function withOne(l, got, base) {
+  const c = base && !got.some((x) => x.base === base) && l.find((x) => x.base === base);
+  if (!c) return got;
+  const out = got.reduce((a, b) => (b.oi < a.oi ? b : a));
+  return [...got.filter((x) => x !== out), c].sort((a, b) => b.fund - a.fund);
+}
 /** how many bars fit in W, each with its logo, its name and its figure. step: the room one takes */
 export const room = (W, step = 54) => Math.max(6, Math.floor(W / step));
 /** chosen(), as many as fit in W without a name touching the next one on its side of the line. ink(name): its width, most: the widest place a bar takes */
-export function apart(l, W, ink, { step = 54, cell = CELL, most = 66, air = 6 } = {}) {
+export function apart(l, W, ink, { step = 54, cell = CELL, most = 66, air = 6, also = null } = {}) {
   for (let n = room(W, step); ; n--) {
-    const got = chosen(l, n),
+    const got = withOne(l, chosen(l, n), also),
       need = got.map((c, i) => {
         const b = got[i - 1];
         return b && b.fund < 0 === c.fund < 0 ? (ink(b.base) + ink(c.base)) / 2 + air : 0;
@@ -164,7 +171,7 @@ export function createPayers(o) {
     const W = now.clientWidth,
       H = now.clientHeight;
     if (!W || H < 90 || !st.l.length) return;
-    const l = apart(st.l, W, inkOf, { step: small() ? 44 : 54 }),
+    const l = apart(st.l, W, inkOf, { step: small() ? 44 : 54, also: st.pin }),
       S = (st.S = seatPay(l, W, H, {}));
     const words = (k, who, whom, count) =>
       S.side[k]
@@ -386,6 +393,34 @@ export function createPayers(o) {
     dim();
     hours();
   });
+  // an asset the picture has no room for: typed, it comes in, and the hours are its own
+  const find = $('#pyFind');
+  find.addEventListener('focus', () =>
+    putIn(
+      $('#pyNames'),
+      [...st.l]
+        .sort((a, b) => b.oi - a.oi)
+        .map((c) => `<option value="${esc(c.base)}"></option>`)
+        .join(''),
+    ),
+  );
+  const take = () => {
+    const q = find.value.trim().toUpperCase(),
+      c = q && st.l.find((x) => x.base.toUpperCase() === q);
+    find.classList.toggle('bad', !!q && !c && !st.l.some((x) => x.base.toUpperCase().startsWith(q)));
+    if (!c) return;
+    st.pin = c.base;
+    find.value = '';
+    find.blur();
+    place();
+    hours();
+  };
+  // picked from the list: at once. Typed: with Enter, as S is an asset too on the way to SOL
+  find.addEventListener('input', (e) => {
+    find.classList.remove('bad');
+    if (!e.inputType || e.inputType === 'insertReplacementText') take();
+  });
+  find.addEventListener('change', take);
   function hourAt(i) {
     if (i === st.at) return;
     st.at = i;

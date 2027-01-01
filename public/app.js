@@ -38,9 +38,11 @@ import {
 import { SCOPES, KIND_NAME, inScope, isScope, isVenue, scopeName, one, lead, sum, split, shareBar } from '/coins.js';
 import {
   tvChart,
+  allDexs,
   TFS,
   MAIN_TFS,
   LAYERS,
+  OVER,
   setLayer,
   setIndAll,
   setRulerAll,
@@ -54,6 +56,14 @@ import { createAlerts } from '/alerts.js';
 import { glow as cardGlow } from '/glow.js';
 import { parseLevel } from '/alertwords.js';
 import { parseCommand } from '/command.js';
+import { PAGES, findRest, nearAssets, nothing } from '/search.js';
+import { createTips } from '/tips.js';
+import { createRows } from '/rows.js';
+import { createNewer } from '/newer.js';
+import { createFirst } from '/firstvisit.js';
+import { createSettings } from '/settings.js';
+import { createLayouts } from '/layouts.js';
+import { fillHelp } from '/help.js';
 import { ic, drawIcons } from '/icons.js';
 import { logoSrc, ON_LIGHT } from '/logos.js';
 import {
@@ -90,21 +100,14 @@ import { createStocks } from '/stocks.js';
 import { createTape } from '/tape.js';
 import { brief as tileSay, createMap, readMap } from '/map.js';
 import { createWeek, movesOf } from '/week.js';
-import {
-  tintOf,
-  tintVars,
-  whereCard,
-  whereRest,
-  readCard,
-  bigCard,
-  moveCard,
-  venueRows,
-  spotRows,
-} from '/assetpage.js';
+import { tintOf, tintVars, chartChoices, readCard, bigCard, moveCard, showVenues, spotRows } from '/assetpage.js';
 import { createHist } from '/coinhist.js';
 import * as INS from '/insight.js';
 import { createPositions } from '/positions.js';
 import { isWallet } from '/wallet.js';
+import { createMyWallets } from '/mywallets.js';
+import { createLines } from '/mylines.js';
+import { named, nameOf } from '/mine.js';
 import { createWhen } from '/when.js';
 import { createFunding } from '/funding.js';
 
@@ -132,11 +135,12 @@ function goUrl2(url) {
 }
 // a page's address is its name in the menu; the older addresses still open
 const SLUG = { markets: '', carry: 'funding', flow: 'tape', network: 'dexs', assets: 'compare', screener: 'signals' },
-  OLD = { sessions: 'when', zones: 'when', insights: 'when', venues: 'network' },
+  OLD = { whales: 'positions', sessions: 'when', zones: 'when', insights: 'when', venues: 'network' },
   VIEWS = [
     'markets',
     'map',
     'positions',
+    'wallets',
     'assets',
     'carry',
     'stocks',
@@ -239,8 +243,9 @@ const keepUI = (k, v) => {
 };
 // starred coins: a filter on Perps, first in the search and the chart's list, and their signals count more. Kept in this browser
 const FAV = new Set(stored('sl:fav', []));
-const star = (b) =>
-  `<button type="button" class="star${FAV.has(b) ? ' on' : ''}" data-star="${esc(b)}" aria-pressed="${FAV.has(b)}" aria-label="${FAV.has(b) ? 'Remove the star from' : 'Star'} ${esc(b)}">${ic('star')}</button>`;
+/** quiet: in a row of a table, where B stars the row that has the focus and Tab goes on */
+const star = (b, quiet = false) =>
+  `<button type="button"${quiet ? ' tabindex="-1"' : ''} class="star${FAV.has(b) ? ' on' : ''}" data-star="${esc(b)}" aria-pressed="${FAV.has(b)}" aria-label="${FAV.has(b) ? 'Remove the star from' : 'Star'} ${esc(b)}">${ic('star')}</button>`;
 function setStar(b) {
   if (FAV.has(b)) FAV.delete(b);
   else FAV.add(b);
@@ -256,7 +261,7 @@ function setStar(b) {
   for (const r of marketsOf(b)) dirty.rows.add(r.k);
   buildCats();
   $$(`[data-star="${CSS.escape(b)}"]`).forEach((x) => {
-    x.outerHTML = star(b);
+    x.outerHTML = star(b, x.tabIndex < 0);
   });
   renderWatchlist(true);
   NOW.compute();
@@ -648,6 +653,7 @@ const dirty = {
   net: false,
 };
 let es = null;
+const NEWER = createNewer();
 const seenT = new Map(); // the newest trade held for each market
 // over plain HTTP (this machine, a local network) a browser keeps six connections to a host for all its tabs, and an EventSource holds one as long as it lives:
 // six tabs of Prism, and none of them got an answer any more. There the same events come by a WebSocket, which is not counted. On the web (HTTP/2) there is no such limit
@@ -700,6 +706,7 @@ function connect() {
     const again = S.cid;
     S.cid = d.cid;
     AL.bot(d.tg);
+    NEWER(d.v);
     heardLinks(d.links);
     $('#linksBtn').hidden = !d.tg?.here;
     first = true;
@@ -890,6 +897,8 @@ let focusKey = '';
 function sendFocus() {
   if (!S.cid) return;
   // the market open or on the chart: its book ten times a second, and its trades. The others of the same asset, side by side: twice a second
+  const grouped =
+    S.view === 'chart' ? tv.panes.flatMap((p) => p.chart.sources) : S.view === 'coin' ? COIN.chart?.sources || [] : [];
   const ks = [
       ...new Set(
         [
@@ -898,11 +907,13 @@ function sendFocus() {
         ].filter(Boolean),
       ),
     ],
-    slow = [...new Set([...(xp.shown || []), ...BOOKS.focus(), ...venueKeys()])].filter((k) => !ks.includes(k)),
+    slow = [...new Set([...grouped, ...(xp.shown || []), ...BOOKS.focus(), ...venueKeys()])].filter(
+      (k) => !ks.includes(k),
+    ),
     step = S.view === 'chart' ? stepSent(BOOKS.stepAsked(S.chartSel)) : '',
     key = `${ks.join(',')}&slow=${encodeURIComponent(slow.join(','))}&step=${step}`,
     tape =
-      S.view === 'chart' && S.rows.has(S.chartSel) && BOOKS.all(S.rows.get(S.chartSel))
+      grouped.length || (S.view === 'chart' && S.rows.has(S.chartSel) && BOOKS.all(S.rows.get(S.chartSel)))
         ? '&tape=1'
         : S.view === 'flow'
           ? '&big=1'
@@ -1517,7 +1528,7 @@ function cellsA(f) {
     side = (r) =>
       `<span class="fr">${vdot(r.venue)}<span style="color:${fhText(r.rate1h)}">${rate(r.rate1h)}</span></span>`;
   return [
-    `<span class="mks">${mk(L, { venue: false })}${kindTag(L)}${star(f.base)}</span>`,
+    `<span class="mks">${mk(L, { venue: false })}${kindTag(L)}${star(f.base, true)}</span>`,
     `<span class="price">${px(f.px)}</span>`,
     `<span class="${cls(f.ch5)}">${pct(f.ch5)}</span>`,
     `<span class="${cls(f.ch1h)}">${pct(f.ch1h)}</span>`,
@@ -1544,7 +1555,7 @@ function cells(r) {
     sp = S.sparks[r.k] || {},
     sides = meta?.covers?.flow;
   return [
-    `<span class="mks">${mk(r)}${star(r.base)}</span>`,
+    `<span class="mks">${mk(r)}${star(r.base, true)}</span>`,
     oldPx(r)
       ? `<span class="price was" data-tip="The last price ${VN(r.venue)} gave${r.ts > 0 ? `, at ${hm(r.ts)} UTC` : ''}">${px(r.mid)}</span>`
       : `<span class="price">${px(r.mid)}</span>`,
@@ -2247,6 +2258,7 @@ const tapeQueue = [];
 function onTrades(list, old = false) {
   // old: trades from before the page was open, shown but not counted
   const chart = (t) => {
+    if (old) return;
     xp.chart?.trade(t);
     if (S.view === 'coin') COIN.chart?.trade(t);
     for (const p of tv.panes) p.chart.trade(t);
@@ -2314,7 +2326,7 @@ const didSay = (t) => {
 /** the account of an order, where the DEX says it: a press opens it. Lighter numbers its accounts, and has no page for them */
 const whoBtn = (t) =>
   isWallet(t.a)
-    ? `<button type="button" class="tp-w" data-w="${esc(t.a)}">${esc(t.a.slice(0, 6))}…${esc(t.a.slice(-4))}</button>`
+    ? `<button type="button" class="tp-w" data-w="${esc(t.a)}">${esc(nameOf(t.a))}</button>`
     : t.a != null && t.did
       ? `<span class="tp-w">account ${esc(t.a)}</span>`
       : '';
@@ -2654,7 +2666,10 @@ const CMP = createCompare({
       .sort((a, b) => a[1] - b[1]),
   coin: (b) => COINS.m.get(b),
   ready: settled,
-  openCoin: (b) => openCoin(b),
+  openCoin: (b, trade) => {
+    if (trade) BOOKS.trade(trade);
+    openCoin(b);
+  },
   openChart: (k) => openChart(k),
   list: ({ kind }) => {
     const q = $('#assetSearch').value.trim(),
@@ -3650,6 +3665,7 @@ function savePanes() {
   const cur = tv.panes.map((p) => ({
     k: p.k,
     tf: p.tf,
+    ...(p.all ? { all: true } : {}),
     ...(p.chart.zoom ? { z: p.chart.zoom } : p.z ? { z: p.z } : {}),
   }));
   localStorage.setItem('sl:panes', JSON.stringify(cur.concat(savedPanes().slice(cur.length)).slice(0, MAX_CHARTS)));
@@ -3657,7 +3673,7 @@ function savePanes() {
   // the address carries the charts on screen, so a copied link opens the same layout
   if (S.view === 'chart' && cur.length) {
     const q = new URLSearchParams(location.search),
-      cv = cur.map((x) => `${x.k}~${x.tf}`).join(',');
+      cv = cur.map((x) => `${x.k}~${x.tf}${x.all ? '~all' : ''}`).join(',');
     q.set('c', cv);
     rememberOwn(cv);
     if (S.layout !== String(cur.length)) q.set('l', S.layout);
@@ -3689,8 +3705,8 @@ function rememberOwn(cv) {
     const ps = c
       .split(',')
       .map((x) => {
-        const [k, tf] = x.split('~');
-        return { k, tf: TFS.includes(tf) ? tf : '1h' };
+        const [k, tf, mode] = x.split('~');
+        return { k, all: mode === 'all', tf: TFS.includes(tf) ? tf : '1h' };
       })
       .filter((x) => x.k.includes(':'))
       .slice(0, MAX_CHARTS);
@@ -3752,9 +3768,9 @@ function makePane(spec) {
     ic('expand') +
     '</button><div class="tv-chart"></div>';
   $('#tvGrid').append(el);
-  const p = { k: spec.k, tf: spec.tf || S.tf, z: spec.z || null, el, chart: null, loaded: null };
+  const p = { k: spec.k, all: !!spec.all, tf: spec.tf || S.tf, z: spec.z || null, el, chart: null, loaded: null };
   const chartEl = el.querySelector('.tv-chart');
-  p.chart = tvChart(chartEl, { legend: el.querySelector('.tv-legend'), note: null });
+  p.chart = tvChart(chartEl, { legend: el.querySelector('.tv-legend'), focus: sendFocus });
   el.addEventListener('pointerdown', () => activate(tv.panes.indexOf(p)), true);
   chartMenu(chartEl, () => {
     activate(tv.panes.indexOf(p));
@@ -3888,7 +3904,7 @@ document.addEventListener('pointerdown', (e) => {
   if (!e.target.closest('#chartContext')) closeChartContext();
 });
 // add or remove panes to match the layout; new panes take their saved market, or the next biggest coin not on screen
-function setPanes(want) {
+function setPanes(want, all) {
   const n = paneCount(),
     fresh = [];
   let saved = savedPanes().map((x) => {
@@ -3900,7 +3916,7 @@ function setPanes(want) {
     localStorage.setItem(
       'sl:set',
       JSON.stringify({
-        p: tv.panes.map((p) => ({ k: p.k, tf: p.tf, ...(p.chart.zoom ? { z: p.chart.zoom } : {}) })),
+        p: tv.panes.map((p) => ({ k: p.k, tf: p.tf, all: p.all, ...(p.chart.zoom ? { z: p.chart.zoom } : {}) })),
         a: tv.active,
       }),
     );
@@ -3943,7 +3959,8 @@ function setPanes(want) {
   while (tv.panes.length < n) {
     const i = tv.panes.length,
       sv = saved[i] && S.rows.has(saved[i].k) ? saved[i] : null;
-    let spec = i === tv.active && want && S.rows.has(want) ? { k: want, tf: S.tf } : sv;
+    let spec =
+      i === tv.active && want && S.rows.has(want) ? { k: want, tf: S.tf, all: all ?? (sv?.k === want && sv.all) } : sv;
     if (!spec) {
       const used = new Set([
         ...tv.panes.map((x) => S.rows.get(x.k)?.base),
@@ -3984,8 +4001,11 @@ function activate(i, force) {
   tv.panes.forEach((x, j) => x.el.classList.toggle('on', j === i));
   const r = S.rows.get(p.k);
   if (!r) return;
-  $('#tvSym').innerHTML = mk(r);
-  $('#tvMarketBtn').setAttribute('aria-label', `Change active chart market · ${r.base} on ${VN(r.venue)}`);
+  $('#tvSym').innerHTML = p.all ? mk({ ...r, name: 'All DEXs' }, { venue: false }) : mk(r);
+  $('#tvMarketBtn').setAttribute(
+    'aria-label',
+    `Change active chart market · ${r.base} on ${p.all ? 'All DEXs' : VN(r.venue)}`,
+  );
   $('#tvTrade').href = goUrl(r.venue, r);
   $('#tvTrade').dataset.tip = `Trade ${r.base} on ${VN(r.venue)}`;
   $('#tvTradeMore').dataset.trade = r.k;
@@ -4035,6 +4055,7 @@ async function waitsFor(ch, base) {
   const d = await fetch(`/api/waits?base=${encodeURIComponent(base)}`)
     .then((x) => (x.ok ? x.json() : null))
     .catch(() => null);
+  for (const w of [...(d?.buy || []), ...(d?.sell || [])]) Object.assign(w, { who: named(w.a), n: nameOf(w.a, w.n) });
   if (d && ch.cur?.base === base) ch.setWaits(d, openWallet);
 }
 const waitsAll = () => {
@@ -4050,9 +4071,11 @@ async function loadPane(p) {
   p.loaded = r.k;
   if (tv.panes[tv.active] === p) tv.loaded = r.k;
   const n = (p.n = (p.n || 0) + 1);
-  await p.chart.load(r, p.tf);
+  await p.chart.load(p.all ? allDexs(r) : r, p.tf);
   if (p.n !== n || !tv.panes.includes(p)) return;
   p.chart.tick(S.rows.get(r.k), true);
+  p.chart.tickAll(chartRow);
+  sendFocus();
   if (p.z) p.chart.zoomTo(p.z);
   paneLiq(p);
   realLiqs(p.chart, r.base);
@@ -4112,6 +4135,13 @@ function layoutUI() {
   b.setAttribute('aria-label', b.dataset.tip);
   $$('#tvLayout [data-l]').forEach((x) => x.classList.toggle('on', x.dataset.l === S.layout));
 }
+const LAY = createLayouts({
+  esc,
+  ic,
+  say: toast,
+  put: putLayout,
+  now: () => ({ fit: S.layout === 'fit', panes: tv.panes.map((p) => ({ k: p.k, tf: p.tf, all: p.all })) }),
+});
 /** a menu that would leave the screen by a side is brought back 8 px from it; one opened low keeps to what is left of the screen and scrolls */
 function keepIn(m) {
   m.style.translate = m.style.maxHeight = '';
@@ -4174,6 +4204,7 @@ function ensureTv() {
       .join(
         '',
       )}<div class="mnh">On this chart</div>${tickRow('data-cmp', S.compare, 'Compare DEXs', 'its price on the others, as lines')}</div>`;
+  LAY.mount($('#tvLayout .dd-menu'), $('#tvLayout > button'));
   $('#tvLayout .dd-menu').addEventListener('change', (e) => {
     if ('cmp' in e.target.dataset) return setCompare(e.target.checked);
     const k = e.target.dataset.sync;
@@ -4560,7 +4591,7 @@ function shareCard(design, sn, I) {
     g.fillText(`${I.base} ${px(I.price)}`, pad, 186);
     const tw = g.measureText(`${I.base} ${px(I.price)}`).width;
     g.fillStyle = chc;
-    g.fillText(`${scChange(I.ch)} today`, pad + tw + 24, 186);
+    g.fillText(`${scChange(I.ch)} in 24h`, pad + tw + 24, 186);
     g.font = SCF(400, 32);
     g.fillStyle = '#d0d0d6';
     g.fillText(scInsight(I), pad, 238);
@@ -4602,7 +4633,7 @@ function shareCard(design, sn, I) {
     g.fillText(px(I.price), pad, 160);
     const tw = g.measureText(px(I.price)).width;
     g.fillStyle = chc;
-    g.fillText(`${scChange(I.ch)} today`, pad + tw + 20, 160);
+    g.fillText(`${scChange(I.ch)} in 24h`, pad + tw + 20, 160);
     scMark(g, W - pad - 190, 54, 40);
     scFooter(g, W, H - 36, pad, false);
   } else if (design === 'story') {
@@ -4616,7 +4647,7 @@ function shareCard(design, sn, I) {
     g.fillText(px(I.price), P, 400);
     g.font = SCF(500, 56);
     g.fillStyle = chc;
-    g.fillText(`${scChange(I.ch)} today`, P, 476);
+    g.fillText(`${scChange(I.ch)} in 24h`, P, 476);
     scRange(g, P, 518, W - 2 * P, I.range, I.price, 26);
     scCard(g, img, P, 620, W - 2 * P, 930);
     const st = [
@@ -4650,7 +4681,7 @@ function shareCard(design, sn, I) {
     y += 50;
     g.fillStyle = chc;
     g.font = SCF(500, 38);
-    g.fillText(`${scChange(I.ch)} today`, pad, y);
+    g.fillText(`${scChange(I.ch)} in 24h`, pad, y);
     y = scRange(g, pad, y + 30, 340, I.range, I.price) + 46;
     for (const [k, v, col] of [
       [`Funding ${FUNIT_LABEL[FUNIT.u]}`, rate(I.fund), I.fund > 0 ? '#ff9f0a' : '#5e8bff'],
@@ -4675,7 +4706,7 @@ function shareCard(design, sn, I) {
 function postText(I) {
   // the card in words: price and day, the liquidation line
   const ins = scInsight(I);
-  return [`$${I.base} ${px(I.price)}, ${scChange(I.ch)} today.`, ins.startsWith('Open interest') ? null : `${ins}.`]
+  return [`$${I.base} ${px(I.price)}, ${scChange(I.ch)} in 24h.`, ins.startsWith('Open interest') ? null : `${ins}.`]
     .filter(Boolean)
     .join(' ');
 }
@@ -5275,7 +5306,7 @@ async function renderShareChart(src, r, tf, size) {
     root.dataset.theme = was;
   }
   try {
-    await ch.load(r, tf);
+    await ch.load(src?.cur?.venue === 'all' ? allDexs(r) : r, tf);
     ch.tick(r, true); // the last price of the chart is the one written on the picture
     const liqD = mapOne(
       r.k,
@@ -5311,6 +5342,7 @@ const ownShare = () =>
     when: shareWhen,
     positions: POS.wallet.a ? !!POS.wallet.told() && shareWallet : !!POS.told() && shareEdge,
     flow: shareTape,
+    assets: !S.open && !!CMP.told() && shareCompare,
     markets: S.kind === 'spot' && shareSpot,
   })[S.view] || null;
 $('#topShare')?.addEventListener('pointerenter', (e) => {
@@ -5373,6 +5405,16 @@ async function shareFheat() {
       ),
     'funding',
     'Who pays to hold a perp across the best DEXs',
+  );
+}
+/** Compare: the asset picked, DEX by DEX, as the page reads it */
+async function shareCompare() {
+  const d = CMP.told();
+  shareCanvas(
+    () => shareFrame(tableCard(d.cols, d.rows, tallCard()), d.title, d.sub, { hero: true }),
+    `compare-${d.base.toLowerCase()}`,
+    d.title,
+    '/compare',
   );
 }
 async function shareSpot() {
@@ -5663,16 +5705,19 @@ function elsewhere(k) {
 }
 const standIn = (k) => elsewhere(k) || S.rows.get('pacifica:SOL') || topRows()[0];
 async function loadTv(force) {
-  const want = S.chartSel;
+  const want = S.chartSel,
+    all = tv.nextAll;
+  delete tv.nextAll;
   ensureTv();
   if (!tv.panes.length) {
-    setPanes(want);
+    setPanes(want, all);
     return;
   }
   const p = tv.panes[tv.active],
     r = S.rows.get(want) || (want ? standIn(want) : S.rows.get(p.k) || topRows()[0]);
   if (!r || (!force && p.loaded === r.k && p.tf === S.tf)) return;
   if (p.k !== r.k || p.tf !== S.tf) p.z = null;
+  p.all = all ?? (p.k === r.k && p.all);
   p.k = r.k;
   p.tf = S.tf;
   savePanes();
@@ -5691,11 +5736,13 @@ function chartFrame() {
   for (const p of tv.panes) {
     const x = dirty.rows.has(p.k) && S.rows.get(p.k);
     if (x) p.chart.tick(x);
+    if (p.all) p.chart.tickAll(chartRow);
   }
   if (r && dirty.rows.has(r.k)) {
     document.title = `${r.base} ${px(r.mid)} · Prism`;
     const put = (has, text) => (has != null && Number.isFinite(has) ? `<span>${text}</span>` : ''); // a figure the venue does not give is left out
     $('#tvFoot').innerHTML =
+      (tv.panes[tv.active]?.all ? `<span>${esc(VN(r.venue))}</span>` : '') +
       put(r.bid, `Bid <b>${pxOf(r.k, r.bid)}</b> · Ask <b>${pxOf(r.k, r.ask)}</b>`) +
       put(r.spread, `Spread <b>${spr(r.spread)} bps</b>`) +
       put(r.basis, `Basis <b>${gapText(r.basis)}</b>`) +
@@ -5816,7 +5863,10 @@ function renderMarketPicker() {
     coins
       .map(
         ({ r, more }) =>
-          `<button class="tv-pick${r.k === S.chartSel ? ' on' : ''}" type="button" data-k="${esc(r.k)}">${mk(r, { name: false })}<span class="pick-px"><b>${px(r.mid)}</b><span class="${cls(r.ch24, 1)}">${pct(r.ch24, 1)}</span></span></button>` +
+          `<button class="tv-pick${r.k === S.chartSel && !tv.panes[tv.active]?.all ? ' on' : ''}" type="button" data-k="${esc(r.k)}">${mk(r, { name: false })}<span class="pick-px"><b>${px(r.mid)}</b><span class="${cls(r.ch24, 1)}">${pct(r.ch24, 1)}</span></span></button>` +
+          (more.length
+            ? `<button class="tv-pick sub${r.k === S.chartSel && tv.panes[tv.active]?.all ? ' on' : ''}" type="button" data-all data-k="${esc(r.k)}">All DEXs<span>Volume-weighted candles</span></button>`
+            : '') +
           more
             .map(
               (x) =>
@@ -5837,8 +5887,9 @@ function marketPickerOpen(open = true) {
     if (!matchMedia('(pointer: coarse)').matches) setTimeout(() => $('#tvMarketSearch').focus(), 0);
   }
 }
-function pickChartMarket(k) {
+function pickChartMarket(k, all = false) {
   if (!S.rows.has(k)) return;
+  tv.nextAll = all;
   S.chartSel = k;
   marketPickerOpen(false);
   loadTv(true);
@@ -5863,7 +5914,7 @@ $('#tvKinds').onclick = (e) => {
 };
 $('#tvMarketList').onclick = (e) => {
   const b = e.target.closest('[data-k]');
-  if (b) pickChartMarket(b.dataset.k);
+  if (b) pickChartMarket(b.dataset.k, b.hasAttribute('data-all'));
 };
 document.addEventListener('click', (e) => {
   if (!e.target.closest('#tvMarket')) marketPickerOpen(false);
@@ -6156,7 +6207,8 @@ $('#pmGroup')?.addEventListener('click', (e) => {
   pmBoard().filter(PM.f, $('#pmSearch').value.trim().toLowerCase());
 });
 $('#pmSearch')?.addEventListener('input', (e) => pmBoard().filter(PM.f, e.target.value.trim().toLowerCase()));
-function openChart(k) {
+function openChart(k, all = false) {
+  tv.nextAll = all;
   S.chartSel = k;
   setView('chart');
 }
@@ -6245,6 +6297,7 @@ $('#tvBook').addEventListener('click', () => {
 });
 // ------------------------------------------------------------------ chart layers and the ruler, the same on every chart
 const LAYER_DEFS = [
+  ['Your wallets', [['mine', 'Your positions', 'their entry and their liquidation']]],
   ['Whales', [['waits', 'Their waiting orders', 'where they wait to buy and sell, on Hyperliquid']]],
   [
     'Liquidations',
@@ -6282,9 +6335,13 @@ const layerOn = (k) => (k === 'vp' || k === 'vol' ? indSaved().has(k) : !!LAYERS
 // everything a chart can show, in one menu: indicators on the left, what comes from the market on the right. Drawn again each time it opens: colours follow the theme
 const lookMenu = () => {
   const saved = indSaved(),
+    all = (S.view === 'coin' ? COIN.chart : tv.chart)?.cur?.venue === 'all',
     rows = (under) =>
       INDICATORS.filter((i) => !!i.under === under)
-        .map((i) => tickRow(`data-ind="${i.id}"`, saved.has(i.id), i.label, i.note, indColor(i.id)))
+        .map((i) => {
+          const note = all && i.id === 'oi' ? 'hourly dollars across recorded DEXs' : i.note;
+          return tickRow(`data-ind="${i.id}"`, saved.has(i.id), i.label, note, indColor(i.id));
+        })
         .join('');
   return `<div><div class="mnh">On the price</div>${rows(false)}<div class="mnh">Under the chart</div>${rows(true)}</div><div>${LAYER_DEFS.map(([g, list]) => `<div class="mnh">${g}</div>${list.map(([k, l, note]) => tickRow(`data-layer="${k}"`, layerOn(k), l, note)).join('')}`).join('')}</div>`;
 };
@@ -6380,14 +6437,12 @@ function openCoin(base) {
   NAV.restoring = was;
   history.replaceState(null, '', `/coin/${encodeURIComponent(base)}${location.search}`);
   localStorage.setItem('sl:lastView', `coin/${base}`); // replaces the /coin entry setView just added
-  if (!COIN.chart) {
-    COIN.chart = tvChart($('#coinChart'), { legend: $('#coinLegend'), note: null });
-    chartMenu($('#coinChart'), () => ({ k: COIN.src?.k, chart: COIN.chart }));
-  }
+  COIN.chart ??= makeCoinChart();
   if (other) {
     COIN.liq = null;
     COIN.src = null;
-    COIN.fit = null;
+    COIN.selected = '';
+    COIN.covered = null;
     BOOKS.open(base);
     sendFocus();
     $$('#crBody .wl-row').forEach((el) => el.classList.toggle('on', el.dataset.coin === base));
@@ -6408,27 +6463,35 @@ function openCoin(base) {
     else if (!document.hidden && !S.paused) renderCoin();
   }, 1000);
 }
-// the leading market's candles, or the next one's when it does not answer within 4 seconds (live venues are asked first)
-async function coinCandles(base, n) {
-  const rows = coinRows(base),
-    L = lead(rows, talks),
-    live = (r) => venueMeta(r.venue)?.state === 'live';
-  const order = [...new Set([...(L ? [L] : []), ...rows.filter(live), ...rows])].slice(0, 5);
-  for (const r of order) {
-    const got = await Promise.race([COIN.chart.load(r, COIN.tf), new Promise((ok) => setTimeout(ok, 4000))]);
-    if (COIN.n !== n || COIN.base !== base) return null; // another coin or timeframe was chosen meanwhile
-    if (got?.candles?.length > 1) return r;
-  }
-  if (order[0]) COIN.chart.load(order[0], COIN.tf); // nobody answered: stay on the first one, the chart keeps retrying
-  return order[0] || null;
+chartMenu($('#coinChart'), () => ({ k: COIN.src?.k, chart: COIN.chart }));
+function makeCoinChart() {
+  return tvChart($('#coinChart'), { legend: $('#coinLegend'), focus: sendFocus });
+}
+function chartRow(k) {
+  const r = S.rows.get(k);
+  return r && talks(r) ? r : null;
+}
+function chooseDex(k) {
+  COIN.selected = k;
+  loadCoinChart(COIN.base);
+  renderCoin();
+  $('#coinSource').focus({ preventScroll: true });
+  $('.coin-left').scrollIntoView({ block: 'nearest' });
 }
 async function loadCoinChart(base) {
   const n = (COIN.n = (COIN.n || 0) + 1),
-    src = await coinCandles(base, n);
-  if (!src || COIN.n !== n || COIN.base !== base) return;
+    rows = coinRows(base),
+    src = rows.find((r) => r.k === COIN.selected) || lead(rows, talks) || rows[0];
+  if (!src) return;
   COIN.src = src;
+  if (COIN.selected !== src.k) COIN.selected = '';
+  const got = await COIN.chart.load(COIN.selected ? src : allDexs(src), COIN.tf);
+  if (COIN.n !== n || COIN.base !== base) return;
+  COIN.covered = got?.total;
+  sendFocus();
   putIn($('#coinTrade'), tradeBtn(src, VN(src.venue)));
   COIN.chart.tick(S.rows.get(src.k), true);
+  COIN.chart.tickAll(chartRow);
   AL.sync();
   COIN.chart.setEvents(chartEvents(src));
   coinLiq();
@@ -6461,6 +6524,7 @@ setInterval(() => {
 function coinFrame() {
   const r = COIN.src?.base === COIN.base && dirty.rows.has(COIN.src?.k) && S.rows.get(COIN.src.k);
   if (r) COIN.chart.tick(r);
+  COIN.chart?.tickAll(chartRow);
   renderCoinRail(false);
 }
 const coinRows = (base) => marketsOf(base).sort((a, b) => (b.oi || 0) - (a.oi || 0) || (b.vol24 || 0) - (a.vol24 || 0));
@@ -6514,7 +6578,8 @@ function renderCoin() {
   if (COIN.actFor !== base) {
     COIN.actFor = base;
     $('#coinAct').innerHTML =
-      `<div class="seg small" id="coinTf">${MAIN_TFS.map((t) => `<button data-tf="${t}" class="${t === COIN.tf ? 'on' : ''}">${t}</button>`).join('')}</div><span class="grow"></span>${layerTools()}<button class="pillbtn tb" id="coinAlert" data-alerts data-tip="Tell me when it gets to a price">${ic('bellplus')}<span>Alert</span></button><button class="pillbtn tb" id="coinChartBtn" data-tip="The large chart: order book, trades, up to four charts">${ic('expand')}<span>Full chart</span></button><span id="coinTrade"></span>`;
+      `<select id="coinSource" class="pillbtn" aria-label="Chart source" data-tip="Each price is weighted by dollars traded in that candle. Up to six busy DEXs. The count shows how many supplied prices."></select><div class="seg small" id="coinTf">${MAIN_TFS.map((t) => `<button data-tf="${t}" class="${t === COIN.tf ? 'on' : ''}">${t}</button>`).join('')}</div><span class="grow"></span>${layerTools()}<button class="pillbtn tb" id="coinAlert" data-alerts data-tip="Tell me when it gets to a price">${ic('bellplus')}<span>Alert</span></button><button class="pillbtn tb" id="coinChartBtn" data-tip="The large chart: order book, trades, up to four charts">${ic('expand')}<span>Full chart</span></button><span id="coinTrade"></span>`;
+    $('#coinSource').onchange = (e) => chooseDex(e.target.value);
     $('#coinTf').onclick = (e) => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -6526,46 +6591,43 @@ function renderCoin() {
     $('#coinAlert').onclick = (e) => AL.toggle(e.currentTarget);
     $('#coinChartBtn').onclick = () => {
       keepUI('chart', 'full'); // "Chart" in the menu opens the large chart from now on, until Overview is asked for there
-      openChart((COIN.src?.base === COIN.base ? COIN.src : lead(coinRows(COIN.base), talks) || L).k);
+      openChart((COIN.src || L).k, !COIN.selected);
     };
   }
-  // the page can open before every venue has said its markets, or while the leading one is slow: the chart goes to it once it can
-  if (COIN.src?.base === base && COIN.src.k !== L.k && COIN.fit !== base && settled()) {
-    COIN.fit = base;
-    loadCoinChart(base);
+  chartChoices($('#coinSource'), rs, COIN.selected, VN);
+  $('#coinAll').setAttribute('aria-pressed', String(!COIN.selected));
+  // The first snapshot can arrive before the markets outside Solana.
+  if (COIN.selected && !rs.some((r) => r.k === COIN.selected)) loadCoinChart(base);
+  if (!COIN.selected && COIN.covered && COIN.covered < new Set(rs.map((r) => r.venue)).size && settled()) {
+    COIN.covered = null;
+    COIN.chart.refill();
   }
-  // side: what is going on, where it trades, the share behind a stock, the large accounts and what a move would close
   putIn(
     $('#coinSide'),
     readCard(k, med, F?.rate1h, F?.ch24) +
-      whereCard(rs, { vdot, VN, max: stk?.quote ? 4 : 6 }) +
       (stk?.quote ? listedCard(stk, med) : '') +
       bigCard(w, med, rs, VN) +
       moveCard(w),
   );
   fitRail();
   // each venue, then the spot market
-  $('#coinVenTitle').textContent = `${base} perps on each DEX`;
-  $('#coinVenRef').textContent = `Prices of one moment, gaps from ${VN(L.venue)}`;
+  $('#coinVenRef').textContent = `Choose a DEX to chart it · gaps from ${VN(L.venue)}`;
   CHIST.load(base);
   loadPast(base, rs);
   loadSpot(base);
-  putIn(
-    $('#coinVenBody'),
-    venueRows(rs, {
-      vdot,
-      VN,
-      gap: (r) => gapBy(r, L),
-      price: (r) => priceBy(r, L),
-      avg: (r) => PAST.avg.get(r.k),
-      borrow: isBorrow,
-      tint: fhText,
-      noSpread,
-      lead: L.k,
-      span: innerWidth <= 760 ? 3 : 7,
-      out: (r) => arrow(r.venue, r, VN(r.venue)),
-    }),
-  );
+  showVenues($('#coinVenBody'), rs, {
+    vdot,
+    VN,
+    gap: (r) => gapBy(r, L),
+    price: (r) => priceBy(r, L),
+    avg: (r) => PAST.avg.get(r.k),
+    borrow: isBorrow,
+    tint: fhText,
+    noSpread,
+    lead: L.k,
+    selected: COIN.selected,
+    out: (r) => arrow(r.venue, r, VN(r.venue)),
+  });
   $('#coinSpot').hidden = !sp.length;
   if (sp.length) {
     $('#coinSpotTitle').textContent =
@@ -6576,30 +6638,19 @@ function renderCoin() {
 /** on a wide window the right column is as tall as the chart and never scrolls: its least useful lines leave until the others fit */
 function fitRail() {
   const el = $('#coinSide'),
-    rows = [...el.querySelectorAll('.wt-r:not(.rest)')],
     share = [...el.querySelectorAll('.cs-r')],
-    list = [
-      ...rows.slice(4).reverse(),
-      ...share.slice(2).reverse(),
-      rows[3],
-      el.querySelector('.ag-r.two'),
-      rows[2],
-      el.querySelector('.ag-p'),
-      rows[1],
-    ].filter(Boolean);
-  const sig = `${innerWidth}|${el.clientHeight}|${el.childElementCount}|${rows.length}|${share.length}|${el.querySelectorAll('.ag-r').length}|${Math.round((el.querySelector('.ag-p')?.textContent.length || 0) / 10)}`;
+    list = [...share.slice(2).reverse(), el.querySelector('.ag-r.two'), el.querySelector('.ag-p')].filter(Boolean);
+  const sig = `${innerWidth}|${el.clientHeight}|${el.childElementCount}|${share.length}|${el.querySelectorAll('.ag-r').length}|${Math.round((el.querySelector('.ag-p')?.textContent.length || 0) / 10)}`;
   if (el._fit === sig) {
     if (el._cut && !el.querySelector('.gone')) for (const x of list.slice(0, el._cut)) x.classList.add('gone');
-    return whereRest(el);
+    return;
   }
   for (const x of el.querySelectorAll('.gone')) x.classList.remove('gone');
   el._fit = sig;
   el._cut = 0;
-  whereRest(el);
   if (innerWidth < 900) return;
   while (el._cut < list.length && el.scrollHeight > el.clientHeight) {
     list[el._cut++].classList.add('gone');
-    whereRest(el);
   }
 }
 /** the listed share behind a stock's perp, in four lines */
@@ -6824,10 +6875,11 @@ function unitOf(base) {
   const g = anyOf(base)?.group;
   return g === 'Crypto' ? base : g === 'Stocks' && !isIndex(base) ? 'shares' : 'contracts';
 }
+$('#coinAll').onclick = () => chooseDex('');
 $('#coinVenBody')?.addEventListener('click', (e) => {
   if (e.target.closest('a')) return;
   const tr = e.target.closest('[data-k]');
-  if (tr) openChart(tr.dataset.k);
+  if (tr) chooseDex(tr.dataset.k);
 });
 // a coin's post: its price, then the lines of its summary that fit in a post with the link
 const coinPost = (base, price) => {
@@ -6853,7 +6905,7 @@ async function shareCoin(base) {
         side: {
           big: base,
           price: px(top.mid),
-          change: `${pct(ch)} today`,
+          change: `${pct(ch)} in 24h`,
           col: ch >= 0 ? '#42e05e' : '#ff5f5f',
           rows: [
             [`Funding ${FUNIT_LABEL[FUNIT.u]}`, rate(fd), fd > F_HI ? '#ff9f0a' : fd < 0 ? '#4da3ff' : '#e8e8e8'],
@@ -6900,6 +6952,35 @@ const POS = createPositions({
   },
 });
 S.onWhales = () => S.view === 'positions' && POS.whales();
+window.addEventListener('prism:wallets', () => {
+  // a wallet was named: every list that shows it says so
+  if (S.view === 'positions') POS.named();
+  if (S.view === 'flow') renderTape(true);
+  waitsAll();
+});
+// ------------------------------------------------------------------ your wallets: one's own accounts, by their public address (mywallets.js), and their lines on the charts (mylines.js)
+LAYERS.mine ??= true;
+const MYW = createMyWallets({
+  $,
+  UI,
+  keepUI,
+  putIn,
+  openCoin,
+  AL,
+  ink: (n) => cv(n),
+  icon: vdot,
+  name: VN,
+  mark: (b) => (anyOf(b) ? logo(anyOf(b)) : monogram(b)),
+  row: (k) => S.rows.get(k),
+  rowsOf: (b) => marketsOf(b),
+  answers: talks,
+  fair: (r) => talks(r) && !isBorrow(r),
+  day: (b) => usualDay(b),
+  where: () => (S.view === 'wallets' ? 'wallets' : LAYERS.mine && /^(chart|coin)$/.test(S.view) ? 'chart' : ''),
+  busy: () => S.paused,
+  redraw: () => S.view !== 'wallets' && setLayer('mine', !!LAYERS.mine),
+});
+OVER.draw = createLines({ of: MYW.of, on: () => LAYERS.mine, ink: (n) => cv(n) });
 /** one of the whales, from anywhere */
 function openWallet(w) {
   if (S.view !== 'positions') setView('positions');
@@ -7151,22 +7232,6 @@ function drawSeries(c, rows, col, fmt) {
 
 // ------------------------------------------------------------------ search palette + tooltips
 const pal = { list: [], i: 0 };
-const PAGES = [
-  ['markets', 'Markets', 'perps table', '1'],
-  ['spot', 'Spot', 'coins shares tokens', ''],
-  ['chart', 'Chart', 'candles', '2'],
-  ['positions', 'Whales', 'positions large accounts wallets liquidations long short', '3'],
-  ['carry', 'Funding', 'carry rates', '4'],
-  ['stocks', 'Stocks', 'earnings weekend shares', '5'],
-  ['when', 'When', 'hours sessions calendar events zones weekday', '6'],
-  ['map', 'Map', 'heatmap treemap', '7'],
-  ['flow', 'Tape', 'trades liquidations', '8'],
-  ['assets', 'Compare', 'assets DEXs across', '9'],
-  ['network', 'DEXs', 'venues network latency', '0'],
-  ['screener', 'Signals', 'screener rsi unusual leaders', 'S'],
-  ['predictions', 'Predictions', 'polymarket odds', 'P'],
-  ['alerts', 'Alerts', 'notify', 'A'],
-];
 function openPalette() {
   $('#palette').hidden = false;
   $('#palInput').value = '';
@@ -7198,20 +7263,23 @@ function renderPalette() {
     const coins = [...by.values()].sort((a, b) => (b.coin === q) - (a.coin === q) || b.oi - a.oi).slice(0, 3);
     pal.list = [...coins, ...pal.list].slice(0, 43);
   }
-  // pages too: "funding", "predictions", "alerts"
-  if (q.length > 1) {
-    const pages = PAGES.filter(
-      ([, l, w]) =>
-        `${l} ${w}`
-          .toUpperCase()
-          .split(/\s+/)
-          .some((x) => x.startsWith(q)) || l.toUpperCase().startsWith(q),
-    )
-      .slice(0, 3)
-      .map(([page, l, w, k]) => ({ page, l, w, key: k }));
-    const exact = pal.list.some((r) => (r.coin || r.base) === q);
-    pal.list = exact ? [...pal.list.slice(0, 1), ...pages, ...pal.list.slice(1)] : [...pages, ...pal.list];
+  // pages, things to do, words and named layouts too; then, when nothing fits, what is a typing mistake away
+  const rest = findRest(q, { layouts: LAY.list() });
+  if (rest.sure || !pal.list.length) {
+    const exact = pal.list.some((r) => (r.coin || r.base) === q),
+      more = exact ? rest.named : rest.list;
+    pal.list = exact ? [...pal.list.slice(0, 1), ...more, ...pal.list.slice(1)] : [...more, ...pal.list];
   }
+  // an asset named in full: what holding it costs is said at once
+  const named = pal.list[0]?.coin === q && pal.list[0];
+  if (named) pal.list.splice(1, 0, { cmd: { kind: 'funding', coin: q }, r: named.r });
+  if (q && !rest.sure && !pal.list.some((r) => r.k || r.coin))
+    pal.list.unshift(
+      ...nearAssets(
+        q,
+        oiRows().map((r) => [r.base, r.name]),
+      ).map(foundCoin),
+    );
   // the address of a wallet, alone or in a link
   const wallet = $('#palInput').value.match(/0x[0-9a-f]{40}(?![0-9a-f])/i)?.[0];
   if (wallet) pal.list = [{ wallet: wallet.toLowerCase() }];
@@ -7238,21 +7306,87 @@ function renderPalette() {
     pal.list = [...mine, ...pal.list.filter((r) => !FAV.has(r.base))].slice(0, 43);
   }
   pal.i = Math.min(pal.i, Math.max(0, pal.list.length - 1));
+  const none = !pal.list.length;
+  const say = none && (q ? nothing($('#palInput').value) : 'Connecting to the DEXs…');
+  if (none) pal.list = findRest('wallet').actions.concat(findRest('help').actions);
   $('#palList').innerHTML =
-    pal.list
-      .map((r, i) =>
-        r.cmd
-          ? cmdRow(r, i)
-          : r.wallet
-            ? `<div class="pal-row pal-page pal-cmd on" data-i="${i}"><b>${ic('search')}Open wallet ${esc(r.wallet.slice(0, 6))}…${esc(r.wallet.slice(-4))}</b><span class="sub">on Hyperliquid</span></div>`
-            : r.page
-              ? `<div class="pal-row pal-page${i === pal.i ? ' on' : ''}" data-i="${i}"><b>${r.l}</b><span class="sub">page</span><span></span><span class="sub">${r.key}</span></div>`
-              : r.coin
-                ? `<div class="pal-row pal-coin${i === pal.i ? ' on' : ''}" data-i="${i}">${mk(r.r, { venue: false })}<span class="sub">across ${r.n} DEX${r.n > 1 ? 's' : ''}</span><span class="${cls(r.r.ch24, 1)}">${pct(r.r.ch24, 1)}</span><span class="sub">${usd(r.oi)} OI</span></div>`
-                : `<div class="pal-row${i === pal.i ? ' on' : ''}" data-i="${i}">${mk(r)}<span>${px(r.mid)}</span><span class="${cls(r.ch24, 1)}">${pct(r.ch24, 1)}</span><span class="sub">${usd(r.oi)} OI</span></div>`,
-      )
-      .join('') || '<div class="note">No market found.</div>';
+    (say ? `<div class="pal-none" role="status">${esc(say)}</div>` : '') + pal.list.map(palRow).join('');
   $('#palList .on')?.scrollIntoView({ block: 'nearest' });
+}
+/** an asset, all its markets in one line */
+function foundCoin(b) {
+  const rs = coinRows(b);
+  return { coin: b, r: rs[0], oi: rs.reduce((s, r) => s + (r.oi || 0), 0), n: rs.length };
+}
+/** one answer of the search */
+function palRow(r, i) {
+  const at = (c, html) => `<div class="pal-row ${c}${i === pal.i ? ' on' : ''}" data-i="${i}">${html}</div>`,
+    key = (k) => `<span class="sub k">${k || ''}</span>`,
+    figs = (x, oi) =>
+      `<span class="${cls(x.ch24, 1)}">${pct(x.ch24, 1)}</span><span class="sub k">${usd(oi)} OI</span>`;
+  if (r.cmd) return cmdRow(r, i);
+  if (r.wallet)
+    return at(
+      'pal-page pal-cmd',
+      `<b>${ic('search')}Open wallet ${esc(r.wallet.slice(0, 6))}…${esc(r.wallet.slice(-4))}</b><span class="sub">on Hyperliquid</span>`,
+    );
+  if (r.page) return at('pal-page', `<b>${r.l}</b><span class="sub">page</span><span></span>${key(r.key)}`);
+  if (r.act) return at('pal-page pal-cmd', `<b>${ic(r.icon)}${r.l}</b>${key(r.key)}`);
+  if (r.layout)
+    return at(
+      'pal-page pal-cmd',
+      `<b>${ic('map')}${esc(r.layout.n)}</b><span class="sub">your layout, ${r.layout.p.length} chart${r.layout.p.length > 1 ? 's' : ''}</span>`,
+    );
+  if (r.word)
+    return at(
+      'pal-page pal-word',
+      `<span><b>${r.l}</b><small>${esc(r.say)}</small></span><span class="sub">see it on ${PAGES.find((p) => p[0] === r.go)[1]}</span>`,
+    );
+  if (r.coin)
+    return at(
+      'pal-coin',
+      `${mk(r.r, { venue: false })}<span class="sub">across ${r.n} DEX${r.n > 1 ? 's' : ''}</span>${figs(r.r, r.oi)}`,
+    );
+  return at('', `${mk(r)}<span>${px(r.mid)}</span>${figs(r, r.oi)}`);
+}
+/** one of the things the search can do */
+function runAction(act) {
+  if (act === 'alert') return AL.open();
+  if (act === 'theme') return $('#themeToggle').click();
+  if (act === 'share') return $('#topShare').click();
+  if (act === 'settings') return SETS.open();
+  if (act === 'help') return keysOpen(true);
+  if (act === 'cost') return runCommand({ kind: 'cost', coin: 'BTC', long: true, usd: 1e4 });
+  if (act === 'wallet') {
+    goView('positions');
+    $('#psView [data-v="whales"]').click(); // the field is above the list of whales
+    return $('#psFind input').focus();
+  }
+  const n = act.slice(-1); // charts1, charts2, charts4
+  S.layout = n;
+  localStorage.setItem('sl:layout', n);
+  if (n !== '1') localStorage.setItem('sl:multi', n);
+  if (S.view === 'chart') setPanes();
+  else {
+    openChart(S.chartSel);
+    if (tv.panes.length && tv.panes.length !== +n) setPanes();
+  }
+}
+/** the charts kept under a name, in place of those on screen */
+function putLayout(x) {
+  const n = String(x.p.length);
+  S.layout = x.fit ? 'fit' : n;
+  localStorage.setItem('sl:layout', S.layout);
+  localStorage.setItem('sl:fitCount', n);
+  localStorage.setItem('sl:panes', JSON.stringify(x.p));
+  localStorage.removeItem('sl:set'); // the set kept for the M key was another
+  destroyPanes();
+  tv.active = 0;
+  S.chartSel = x.p[0].k;
+  S.tf = x.p[0].tf;
+  closeMenus();
+  if (S.view === 'chart') setPanes();
+  else openChart(S.chartSel);
 }
 /** the coin a word names: its ticker, or its full name */
 function coinNamed(w) {
@@ -7264,7 +7398,16 @@ function coinNamed(w) {
   }
   return by;
 }
+/** what an asset costs to hold for a day, all its DEXs together */
+function fundSay(b) {
+  const h = figOf(b, '')?.rate1h;
+  if (h == null) return 'not published';
+  const day = Math.abs(h) * 24 * 1e4;
+  return day < 0.005 ? 'nobody pays now' : `${h > 0 ? 'longs pay' : 'shorts pay'} $${day.toFixed(2)} a day on $10K`;
+}
 const cmdRow = ({ cmd: c, r }, i) => {
+  if (c.kind === 'funding')
+    return `<div class="pal-row pal-page pal-cmd${i === pal.i ? ' on' : ''}" data-i="${i}"><b>${ic('funding')}${esc(c.coin)} funding</b><span class="sub">${fundSay(c.coin)}</span></div>`;
   const now = r.mid,
     [icon, t, sub] =
       c.kind === 'chart'
@@ -7288,6 +7431,7 @@ function runCommand(c) {
     return openChart(r.k);
   }
   openCoin(c.coin);
+  if (c.kind === 'funding') return void setTimeout(() => $('#coinHist').scrollIntoView({ block: 'start' }), 60);
   BOOKS.ask(c.long, c.usd);
   setTimeout(() => $('#coinBook').scrollIntoView({ block: 'start' }), 60);
 }
@@ -7297,6 +7441,9 @@ function pickPalette(chart) {
   closePalette();
   if (r.cmd) return runCommand(r.cmd);
   if (r.wallet) return openWallet(r.wallet);
+  if (r.act) return runAction(r.act);
+  if (r.layout) return putLayout(r.layout);
+  if (r.word) return goView(r.go);
   if (r.page) return r.page === 'alerts' ? AL.open() : goView(r.page);
   if (r.coin) return chart ? openChart(r.r.k) : openCoin(r.coin);
   if (chart || S.view === 'chart') openChart(r.k);
@@ -7324,29 +7471,9 @@ function showInTable(k) {
     renderTable(true);
   }
   openXp(k, { toggle: false });
-  rowEls.get(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  rowEls.get(id)?.scrollIntoView({ block: 'start', behavior: FLASH_REDUCED ? 'auto' : 'smooth' });
 }
-document.addEventListener(
-  'pointerdown',
-  () => {
-    $('#tipcard').hidden = true;
-  },
-  true,
-);
-document.addEventListener('mouseover', (e) => {
-  const el = e.target.closest('[data-tip]'),
-    tip = $('#tipcard');
-  if (!el || !el.dataset.tip || el.getAttribute('aria-expanded') === 'true') {
-    tip.hidden = true;
-    return;
-  }
-  tip.textContent = el.dataset.tip;
-  tip.hidden = false;
-  const b = el.getBoundingClientRect();
-  tip.style.left = `${Math.min(window.innerWidth - 310, Math.max(6, b.left))}px`;
-  const th = tip.offsetHeight;
-  tip.style.top = `${b.bottom + 6 + th > window.innerHeight && b.top - th - 6 > 0 ? b.top - th - 6 : b.bottom + 6}px`;
-});
+createTips($('#tipcard'));
 
 // ------------------------------------------------------------------ views, theme, wiring
 // where you were on each page: the scroll of every scrolled box in it, put back when you return (coin pages start at the top)
@@ -7375,6 +7502,7 @@ function putScroll(v) {
 const PAGE_TITLE = {
   map: 'Map',
   positions: 'Whales',
+  wallets: 'Your wallets',
   assets: 'Compare',
   carry: 'Funding',
   stocks: 'Stocks',
@@ -7481,6 +7609,7 @@ function setView(v) {
     else if (NAV.restoring && POS.own) POS.wallet.close(false);
     POS.load();
   }
+  if (v === 'wallets') MYW.open();
   if (v === 'when') paintWhen();
   if (v === 'carry') {
     $('#carryFee').value = FEE ?? '';
@@ -7712,6 +7841,7 @@ $('#wlBody').onclick = (e) => {
   const row = e.target.closest('.wl-row');
   if (row && row.dataset.k !== S.chartSel) {
     S.chartSel = row.dataset.k;
+    tv.nextAll = false;
     loadTv(true);
     $('.wl-body .wl-row.on')?.scrollIntoView({ block: 'nearest' });
   }
@@ -7762,6 +7892,14 @@ $('#palInput').oninput = () => {
   pal.i = 0;
   renderPalette();
 };
+$('#palette .pal-foot').onclick = (e) => {
+  const t = e.target.closest('button')?.textContent;
+  if (!t) return;
+  $('#palInput').value = t;
+  pal.i = 0;
+  renderPalette();
+  $('#palInput').focus();
+};
 $('#palList').onclick = (e) => {
   const r = e.target.closest('.pal-row');
   if (r) {
@@ -7794,6 +7932,15 @@ function applyTheme(t) {
     destroyPanes();
     if (S.view === 'chart') loadTv(true);
   }
+  if (COIN.chart) {
+    COIN.n++;
+    COIN.chart.destroy();
+    COIN.chart = null;
+    if (S.view === 'coin') {
+      COIN.chart = makeCoinChart();
+      loadCoinChart(COIN.base);
+    }
+  }
   if (S.open) openXp(S.open, { toggle: false });
   Object.assign(dirty, { pulse: true, net: true, book: true, order: true });
   schedule();
@@ -7811,9 +7958,26 @@ $$('[data-goto]').forEach(
     }),
 );
 
+let keysFrom = null; // what had the focus before Help
 const keysOpen = (v) => {
+  if (v) keysFrom = document.activeElement;
   $('#keys').hidden = !v;
+  if (v) $('#keysClose').focus();
+  else keysFrom?.focus?.();
 };
+const SETS = createSettings({ esc });
+$('#setsBtn').onclick = () => SETS.open();
+// the four things of the first visit, and of Help
+const FIRST = createFirst({
+  before: $('#sum'),
+  run: (id) => {
+    if (id === 'cost' || id === 'wallet') return runAction(id);
+    if (id === 'alert') return AL.open({ k: coinRows('ETH')[0]?.k, metric: 'price' });
+    POS.pick('BTC');
+    goView('positions');
+  },
+});
+fillHelp($('#keys'), { first: FIRST, close: () => keysOpen(false), esc });
 $('#keysBtn').onclick = () => keysOpen(true);
 const LINKS = createMyLinks({
   VN,
@@ -7907,6 +8071,10 @@ $$('.grid th[data-s]').forEach((th) => {
   });
 });
 document.addEventListener('keydown', (e) => {
+  if (SETS.isOpen) {
+    if (e.key === 'Escape') SETS.close();
+    return;
+  }
   if (LINKS.isOpen) {
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -7982,6 +8150,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
   } else if (e.key === 's' || e.key === 'S') setView('screener');
   else if (e.key === 'p' || e.key === 'P') setView('predictions');
+  else if (e.key === 'y' || e.key === 'Y') setView('wallets');
   else if ((e.key === 'c' || e.key === 'C') && CHAT.on) {
     e.preventDefault();
     chatOpen($('#chat').hidden);
@@ -8040,7 +8209,9 @@ document.addEventListener('keydown', (e) => {
     )?.click();
   } else if (e.key === 'Enter' && S.view === 'coin') $('#coinChartBtn')?.click();
   else if (e.key === 'b' || e.key === 'B') {
-    const b = S.view === 'coin' ? COIN.base : S.rows.get(S.view === 'chart' ? S.chartSel : S.open)?.base;
+    const b =
+      S.rows.get(document.activeElement?.dataset?.k)?.base ||
+      (S.view === 'coin' ? COIN.base : S.rows.get(S.view === 'chart' ? S.chartSel : S.open)?.base);
     if (b) {
       setStar(b);
       toast(FAV.has(b) ? `${b} starred` : `${b}: star removed`);
@@ -8497,11 +8668,16 @@ function renderStockCal() {
     return m ? `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : null;
   };
   const short = (d) => new Date(`${d}T00:00:00Z`).toUTCString().slice(5, 11);
-  const up = STK.rows.filter((s) => s.earnings).sort((a, b) => a.earnings.date.localeCompare(b.earnings.date));
+  // what is typed above filters the reports too
+  const q = ($('#stkSearch').value || '').trim().toLowerCase(),
+    asked = (s) => !q || s.base.toLowerCase().includes(q) || (anyOf(s.base)?.name || '').toLowerCase().includes(q);
+  const up = STK.rows
+    .filter((s) => s.earnings && asked(s))
+    .sort((a, b) => a.earnings.date.localeCompare(b.earnings.date));
   const cutoff = new Date(Date.now() - 45 * 86400_000).toISOString().slice(0, 10);
   const done = STK.rows
     .map((s) => ({ s, h: s.history?.[0], d: mdy(s.history?.[0]?.date) }))
-    .filter((x) => x.d && x.d >= cutoff)
+    .filter((x) => x.d && x.d >= cutoff && asked(x.s))
     .sort((a, b) => b.d.localeCompare(a.d));
   let html = up.length
     ? '<div class="cal-sec cal-g soon"><b>Next reports</b><span class="r">EPS expected</span><span class="r">a year ago</span></div>'
@@ -8524,7 +8700,7 @@ function renderStockCal() {
         .join('');
   $('#stkCal').innerHTML =
     html ||
-    `<div class="sub pad">${STK.rows.length ? 'No reports scheduled in the next two months.' : 'Loading the calendar…'}</div>`;
+    `<div class="sub pad">${STK.rows.length ? (q ? 'No report in the next two months for what you typed.' : 'No reports scheduled in the next two months.') : 'Loading the calendar…'}</div>`;
 }
 $('#stkBody').addEventListener('pointerover', (e) => {
   if (e.pointerType !== 'touch') SK.b?.heat(e.target.closest('tr[data-b]')?.dataset.b || null);
@@ -8878,7 +9054,9 @@ if (coinGo) {
   const want = decodeURIComponent(coinGo[1]).toUpperCase(),
     t0 = Date.now();
   let said = false;
+  const here = location.pathname;
   const go = () => {
+    if (location.pathname !== here) return; // gone to another page meanwhile
     if (coinRows(want).length) return openCoin(want);
     if (!said && Date.now() - t0 > 1200) {
       said = true;
@@ -8887,6 +9065,7 @@ if (coinGo) {
     if (Date.now() - t0 > 20_000 && S.rows.size > 50) {
       toast(`No perp named ${want} on the DEXs here`);
       history.replaceState(null, '', '/');
+      setView('markets');
       return;
     }
     setTimeout(go, 500);
@@ -8905,6 +9084,7 @@ if (chartOf) {
     };
   go();
 }
+createRows();
 connect();
 // back and forward (trackpad swipe, mouse buttons, ⌘[ ⌘]): show the page the address now names, without adding an entry
 NAV.ready = true;

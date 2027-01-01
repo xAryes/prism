@@ -20,6 +20,7 @@ import {
   walletIn,
 } from '/alertwords.js';
 import { createTelegram } from '/telegram.js';
+import { named } from '/mine.js';
 
 const KEY = 'sl:alerts',
   LAST = 'sl:alertLast',
@@ -71,7 +72,7 @@ export function createAlerts({
   const F = { k: null, metric: 'price', win: 'ch1h', scope: 'coin', repeat: false, text: '', edit: null, q: null };
   const row = (a) => S.rows.get(a.k),
     name = (a) => (a.metric === 'liq' && a.scope === 'any' ? 'Any market' : row(a)?.base || a.k.split(':')[1] || a.k),
-    say = (a, verb = '') => sayAlert(a, name(a), verb);
+    say = (a, verb = '') => (named(walletIn(a)) ? `Whale ${named(walletIn(a))}` : sayAlert(a, name(a), verb));
 
   // ---------- storage ----------
   function store() {
@@ -456,6 +457,14 @@ export function createAlerts({
     save();
     play('set');
     note(`Alert set · ${say(a)}`);
+  }
+  /** the level of an alert that follows something else: the liquidation of a position (mywallets.js). Should the price be past it already, it rings at the next one */
+  function setLevel(id, v) {
+    const a = st.list.find((x) => x.id === id);
+    if (!a) return;
+    a.value = +v.toFixed(pxDecimals(v));
+    st.last.set(id, a.op === 'below' ? a.value * 2 : 0);
+    save();
   }
   function seen(id) {
     let n = 0;
@@ -941,6 +950,9 @@ export function createAlerts({
     check,
     trades,
     addPrice,
+    add,
+    remove,
+    setLevel,
     open,
     openFor,
     close,
