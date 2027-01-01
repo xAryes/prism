@@ -2,6 +2,7 @@
 //   "sol 4h"           → { kind: 'chart', coin: 'SOL', tf: '4h' }
 //   "btc 50k", "sol +5%", "eth > 2,000" → { kind: 'alert', coin, value }
 //   "long sol 10k", "short btc"        → { kind: 'cost', coin, long, usd }
+//   "sol funding"     → { kind: 'funding', coin }
 // `find(word)` gives a coin's ticker for a ticker or a name, or null; `price(coin)` its price now; `level(text, price)` reads a level.
 export function parseCommand(text, { find, price, level, tfs }) {
   const ws = String(text || '')
@@ -33,6 +34,7 @@ export function parseCommand(text, { find, price, level, tfs }) {
     return usd >= 1 && usd <= 1e9 ? { kind: 'cost', coin, long: side, usd } : null;
   }
   if (!r) return null;
+  if (/^(fund|funding|rate)$/i.test(r)) return { kind: 'funding', coin };
   const t = tfs.find((x) => x === r || x === r.toLowerCase() || (r === r.toUpperCase() && r.toLowerCase() === x));
   if (t) return { kind: 'chart', coin, tf: t };
   const p = price(coin),

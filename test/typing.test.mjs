@@ -48,6 +48,8 @@ test('a line typed in the search', () => {
   assert.deepEqual(say('eth > 2,000'), { kind: 'alert', coin: 'ETH', value: 2000 });
   assert.deepEqual(say('long sol 10k'), { kind: 'cost', coin: 'SOL', long: true, usd: 10_000 });
   assert.deepEqual(say('short btc'), { kind: 'cost', coin: 'BTC', long: false, usd: null });
+  assert.deepEqual(say('sol funding'), { kind: 'funding', coin: 'SOL' });
+  assert.deepEqual(say('funding eth'), { kind: 'funding', coin: 'ETH' });
   assert.equal(say('sol'), null);
   assert.equal(say('sol 1'), null); // a hundred times under its price: not an alert somebody means
 });
