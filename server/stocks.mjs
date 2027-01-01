@@ -122,7 +122,7 @@ const listed = (base) => (base in LISTED ? LISTED[base] : base),
 const tickers = () => [...new Set([...perpsBy().keys()].map(listed).filter(Boolean))];
 
 /** Nasdaq keeps shares and funds apart: the side that answered is remembered */
-const isFund = (t) => (st.kinds[t] || (classify(t).cat === 'Indices & ETFs' ? 'etf' : 'stocks')) === 'etf';
+const isFund = (t) => (st.kinds[t] || (['Indices', 'ETFs'].includes(classify(t).cat) ? 'etf' : 'stocks')) === 'etf';
 async function quotes(list = tickers()) {
   for (const t of list) {
     try {

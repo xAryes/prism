@@ -258,7 +258,8 @@ export function kindSays(base, name, { cat, group }) {
   const n = name || base;
   if (cat === 'Before the IPO')
     return `${n} has not listed its shares: this price is what traders think they will be worth.`;
-  if (cat === 'Indices & ETFs') return `${n}, an index or a fund that is traded like a share.`;
+  if (cat === 'Indices') return `${n}, an index: many shares in one figure.`;
+  if (cat === 'ETFs') return `${n}, a fund that is traded like a share.`;
   if (group === 'Stocks') return `${n}, a listed company. ${SHARE}`;
   if (group === 'Commodities') return `${n}, in dollars.`;
   if (group === 'FX') return 'An exchange rate between two currencies.';

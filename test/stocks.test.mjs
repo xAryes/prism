@@ -8,7 +8,7 @@ const ink = (t) => t.length * 7.4, // a little wider than the letters of the pag
     'SAMSUNG PURRDAT MINIMAX SKHYNIX UNITREE GOOGL KIOXIA QCOM CRWD SP500 SNOW NVDA NDX KORU SOXL GPRO ANT MU TSLA AAPL COIN MSTR SPCX'.split(
       ' ',
     ),
-  CATS = ['Indices & ETFs', 'Tech', 'Semiconductors', 'Crypto stocks', 'Other stocks', 'Recent IPOs'];
+  CATS = ['Indices', 'Tech', 'Semiconductors', 'Crypto stocks', 'Other stocks', 'Recent IPOs'];
 /** the same days each time: moves of up to 5%, open interest of up to $100M */
 const day = (seed) => {
   let s = seed;

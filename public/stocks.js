@@ -5,14 +5,16 @@ import { figure } from './insight.js';
 import { BAYER, cells, flute, rgb, shades, still } from './light.js';
 
 const CELL = 3,
+  // on the picture, the small kinds stand together: a kind is at least as wide as its name
   KINDS = [
-    ['Indices & ETFs', 'Indices & ETFs'],
-    ['Tech', 'Tech'],
-    ['Semiconductors', 'Chips'],
-    ['Crypto stocks', 'Crypto'],
-    ['Other stocks', 'Others'],
-    ['Recent IPOs', 'Recent IPOs', 'IPOs'],
-    ['Before the IPO', 'Before the IPO', 'Pre-IPO'],
+    [['Indices', 'ETFs'], 'Indices & ETFs', 'Indices'],
+    [['Tech'], 'Tech'],
+    [['AI infrastructure'], 'AI infrastructure', 'AI infra'],
+    [['Semiconductors'], 'Chips'],
+    [['Crypto stocks'], 'Crypto stocks', 'Crypto'],
+    [['Consumer', 'Finance', 'Health', 'Industry', 'Other stocks'], 'Other stocks', 'Others'],
+    [['Recent IPOs'], 'Recent IPOs', 'IPOs'],
+    [['Before the IPO'], 'Before the IPO', 'Pre-IPO'],
   ];
 const mid = (l) => {
     const s = [...l].sort((a, b) => a - b),
@@ -25,11 +27,16 @@ const mid = (l) => {
 const rose = (r) => r.v > 0.0005,
   fell = (r) => r.v < -0.0005;
 // the kinds the sentence of the page can name: those whose stocks are alike
-const ALIKE = { Tech: 'Tech stocks', Chips: 'Chip makers', Crypto: 'Crypto stocks', 'Recent IPOs': 'Recent IPOs' };
+const ALIKE = {
+  Tech: 'Tech stocks',
+  Chips: 'Chip makers',
+  'Crypto stocks': 'Crypto stocks',
+  'Recent IPOs': 'Recent IPOs',
+};
 /** the stocks kind by kind, and the middle change of each kind */
 export const kinds = (R, brief) =>
   KINDS.map(([cat, name, short]) => {
-    const rows = R.filter((r) => r.cat === cat);
+    const rows = R.filter((r) => cat.includes(r.cat));
     return { name: brief && short ? short : name, rows, m: mid(rows.map((r) => r.v)) };
   }).filter((g) => g.rows.length);
 /** Where everything stands in W × H: the two stocks that moved most on each side, then those with the most money open, as many as have room for a logo, a name and a figure.

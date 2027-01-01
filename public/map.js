@@ -1,21 +1,13 @@
 // The Map: every asset as a tile, larger with more money in it, and light for what moves. A tile stays dark while nothing happens and fills from the bottom with
 // green or red as its move grows, so the eye goes where something happens. Tiles too small to be read are put together. app.js brings the assets.
+import { catName, catTag } from './kinds.js';
 import { esc, usd, px, pct, cls, apr } from './format.js';
 import { figure, sides, times } from './insight.js';
 import { BAYER, cells, rgb, shades } from './light.js';
 
 const CELL = 3,
   HEAD = 24,
-  GAP = 1,
-  SHORT = {
-    'Indices & ETFs': 'Indices',
-    'Exchange coins': 'Exchanges',
-    'Before the IPO': 'Pre-IPO',
-    'Gaming & NFT': 'Gaming',
-    'Layer 1 & 2': 'L1 & L2',
-    Semiconductors: 'Chips',
-    Infrastructure: 'Infra',
-  };
+  GAP = 1;
 /** a full light: the size of a move (of a rate, of an amount) from which a tile is entirely lit */
 export const CAP = { ch5: 0.005, ch1h: 0.02, ch24: 0.08, usual: 2, rate1h: 0.5 / 8760, net: 1e7 }; // funding: nine assets in ten pay less than 35% a year
 /** how lit a tile is, 0 to 1. Amounts go from a thousand dollars to ten million: ten times more is one step brighter */
@@ -229,7 +221,7 @@ export function tiles(gl, W, H, k, u = 1) {
     if (head)
       heads.push({
         g: g.g,
-        name: G.w < (g.g.length * 7.2 + 14) * u ? SHORT[g.g] || g.g : g.g,
+        name: G.w < (g.g.length * 7.2 + 14) * u ? catTag(g.g) : catName(g.g),
         x: G.x,
         y: G.y,
         w: G.w,
@@ -328,7 +320,7 @@ export function createMap(o) {
     const group = (l, g, s) =>
       figure(
         l,
-        g ? esc((innerWidth <= 760 && SHORT[g.g]) || g.g) : '--',
+        g ? esc(innerWidth <= 760 ? catTag(g.g) : catName(g.g)) : '--',
         !g
           ? ''
           : one
