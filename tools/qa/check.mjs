@@ -9,6 +9,17 @@ const port = process.argv[2] || '3800',
   widths = (process.argv[3] || '1280,1440,1920').split(',').map(Number),
   lanes = +process.argv[5] || 3;
 const PAGES = process.argv[4]?.split(',') || ALL;
+const replay = process.env.PRISM_DEMO_CHECK === '1';
+// Some URLs and view IDs differ. A broken route can otherwise pass by showing Markets.
+const views = {
+  '/chart': 'coin',
+  '/funding': 'carry',
+  '/tape': 'flow',
+  '/compare': 'assets',
+  '/dexs': 'network',
+  '/spot': 'markets',
+  '/signals': 'screener',
+};
 const b = await launch(),
   jobs = widths.flatMap((w) => PAGES.map((p) => [w, p]));
 let bad = 0,
@@ -18,6 +29,13 @@ async function look(w, path) {
   const p = await b.newPage({ viewport: { width: w, height: 900 } }),
     errs = [];
   await p.addInitScript(() => sessionStorage.setItem('sl:boot', '1')); // past the start screen, which waits for a click
+  if (replay) {
+    await p.route(/^https?:/, (route) => {
+      if (new URL(route.request().url()).origin === 'http://localhost:' + port) return route.continue();
+      errs.push('external request: ' + route.request().url());
+      return route.abort();
+    });
+  }
   p.on('pageerror', (e) => errs.push(`error: ${e.message}`));
   p.on('console', (m) => {
     if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(`says: ${m.text().slice(0, 160)}`);
@@ -27,18 +45,29 @@ async function look(w, path) {
   });
   try {
     await p.goto(`http://localhost:${port}${path}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
-    await p.waitForTimeout(6000);
-    const cdp = engine === 'chrome' ? await p.context().newCDPSession(p) : null;
+    if (replay) {
+      await p.waitForFunction(
+        () =>
+          document.querySelector('#demo')?.innerText.includes('Demo: recorded on') &&
+          /live|answering/.test(document.querySelector('#venuesNow b')?.innerText || '') &&
+          document.querySelector('.view:not([hidden])')?.innerText.trim(),
+        null,
+        { timeout: 15000 },
+      );
+    }
+    await p.waitForTimeout(replay ? 1200 : 6000);
+    const cdp = !replay && engine === 'chrome' ? await p.context().newCDPSession(p) : null;
     await cdp?.send('Performance.enable');
     const m = async () =>
       !cdp ? {} : Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
     const a = await m();
-    await p.waitForTimeout(4000);
+    if (!replay) await p.waitForTimeout(4000);
     const c = await m();
     const o = await p.evaluate(() => ({
       page: document.documentElement.scrollWidth - innerWidth,
       view: [...document.querySelectorAll('.view')].find((v) => !v.hidden)?.id,
     }));
+    if (replay && o.view !== 'view-' + (views[path] || path.split('/')[1])) errs.push('wrong page opened');
     const busy = Math.round(((c.TaskDuration - a.TaskDuration) / 4) * 100),
       flag = errs.length || o.page > 0 || busy > 60;
     if (flag) bad++;
@@ -48,7 +77,7 @@ async function look(w, path) {
     );
   } catch (e) {
     bad++;
-    console.log(`✗ ${w} ${path} ${e.message.split('\n')[0]}`);
+    console.log(`✗ ${w} ${path} ${e.message.split('\n')[0]} ${errs.slice(0, 3).join(' | ')}`);
   }
   await p.close();
 }

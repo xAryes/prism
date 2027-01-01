@@ -21,6 +21,22 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Check every page against the recording in Chrome
+        run: |
+          node bin/prism.mjs --demo --no-open --port 3860 &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3860/api/health | grep -q '"demo"'
+          PRISM_DEMO_CHECK=1 node tools/qa/check.mjs 3860 390,1440
   format:
     runs-on: ubuntu-latest
     timeout-minutes: 5

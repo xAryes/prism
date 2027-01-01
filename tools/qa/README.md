@@ -16,6 +16,8 @@ passes alone.
 | `tabs.mjs 3800` | Nine tabs in one browser: does each get its live data |
 | `names.mjs 3800` | Every asset has a name, a family and one price. A market more than a few percent away is another thing under the same ticker |
 
+For offline checks, start `npm run demo`, then run `PRISM_DEMO_CHECK=1 node tools/qa/check.mjs 3860 390,1440`. This is the short check in GitHub Actions. It needs the demo banner, waits for prices and checks the right view opened. It blocks requests to other sites and skips the CPU measurement.
+
 The pages are listed once, in `pages.mjs`: a new page goes there and every check opens it. `page.mjs` opens one page for a test of your own.
 
 `preview.mjs` serves this checkout's `public/` on :3812 with the data of the Prism running on :3800. You can try pages without a second server asking the DEXs.
