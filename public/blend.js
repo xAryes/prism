@@ -55,6 +55,14 @@ export function liveBlend(keys, seed, step, since) {
   let time = since;
   return {
     keys,
+    // A theme change or a switch to Full chart should resume from the trades already seen.
+    remember(data, bar) {
+      const tail = data.candles.at(-1);
+      if (tail.time > bar.time || (tail.time === bar.time && tail.volume > bar.volume)) return;
+      if (tail.time === bar.time) data.candles.pop();
+      data.candles.push({ ...bar });
+      data.seed = [...weights];
+    },
     trade(t) {
       const k = t.venue + ':' + t.sym;
       if (!Number.isFinite(t.t) || !sources.has(k) || !(t.usd > 0) || !Number.isFinite(t.usd) || t.t / 1000 < time)

@@ -162,3 +162,20 @@ test('only recorded hours, no forward fill across fractional bars, no made-up ze
   );
   assert.deepEqual(samples([{ time: 0 }], x.pts, 14400), [16]);
 });
+
+test('reopening the same chart keeps the running volume and the right weights across the boundary', () => {
+  const x = combine([part(A, bar(0, 100, 5)), part(B, bar(0, 100.1, 7))], 2, 60);
+  const live = liveBlend(x.keys, x.seed, 60, 0);
+  live.trade({ venue: 'a', sym: 'A', t: 1200, usd: 3 });
+  live.remember(x, bar(0, 100.1, 15));
+  assert.deepEqual(x.seed, [
+    [A.k, 8],
+    [B.k, 7],
+  ]);
+  assert.equal(x.candles.length, 1);
+  live.trade({ venue: 'b', sym: 'A', t: 60100, usd: 2 });
+  live.remember(x, bar(60, 100.2, 2));
+  assert.deepEqual(x.seed, [[B.k, 2]]);
+  assert.equal(x.candles.length, 2);
+  assert.equal(x.candles[0].volume, 15);
+});
