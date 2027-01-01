@@ -1938,6 +1938,7 @@ html[data-id='c'] .footbar a {
     order: 2;
     flex: 1 0 calc(100% + 22px);
     margin: 0 -8px 0 -14px;
+    height: 43px; /* said, not worked out: with the charts only it came out twice as high and covered their tools */
     padding: 0 8px 7px;
     overflow-x: auto;
     scrollbar-width: none;

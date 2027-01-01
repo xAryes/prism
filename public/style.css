@@ -2896,7 +2896,7 @@ body:has(#view-chart:not([hidden]) .tv.fit-only) .footbar {
     display: flex !important;
     flex: 1;
   }
-  #view-chart:has(.tv.fit-only) {
+  #view-chart:not([hidden]):has(.tv.fit-only) {
     height: auto !important;
     min-height: 0;
     overflow: hidden !important;
