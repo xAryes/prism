@@ -2567,19 +2567,23 @@ html[data-id] #brandName .mark {
 }
 .coin-chart {
   position: relative;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   height: 520px;
   border-right: 1px solid var(--line2);
 }
 .coin-chart-host {
-  position: absolute;
-  inset: 26px 0 0 0;
+  position: relative;
+  grid-row: 2;
 }
 .coin-legend {
-  position: absolute;
-  left: 10px;
-  top: 4px;
-  z-index: 3;
+  margin: 4px 10px;
   font-size: 11px;
+  line-height: 1.6;
+}
+.coin-legend .ichip {
+  display: flex;
+  width: fit-content;
 }
 .coin-side {
   padding: 10px 12px;
