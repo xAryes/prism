@@ -43,6 +43,14 @@ const empty = {
   fundheat: { rows: [], hours: [] },
   wallet: null,
 };
+// Rewind even the markets whose price changed only once during the recording.
+const rewind = {};
+for (const name of ['rows', 'xrows']) {
+  const changed = new Set(ticks.flatMap((t) => Object.keys(t?.[name] || {})));
+  rewind[name] = events[name].rows
+    .filter((r) => changed.has(r.k))
+    .map(({ k, mid, bid, ask }) => ({ k, mid, bid, ask }));
+}
 function stream(out, write) {
   const send = (name, d) => write('event: ' + name + '\ndata: ' + JSON.stringify(d) + '\n\n');
   send('hello', { cid: 'demo' });
@@ -50,7 +58,8 @@ function stream(out, write) {
   let i = 0;
   const step = () => {
     if (out.writableLength > 4e6) return out.destroy();
-    const tick = ticks[i++ % ticks.length];
+    const tick = i === ticks.length ? rewind : ticks[i];
+    i = (i + 1) % (ticks.length + 1);
     for (const name of ['rows', 'xrows']) {
       const rows = Object.values(tick?.[name] || {});
       if (rows.length) send(name, { part: true, rows });
