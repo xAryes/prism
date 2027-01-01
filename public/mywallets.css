@@ -1,0 +1,677 @@
+/* Your wallets (mywallets.js): what one holds oneself, and the names given to any wallet */
+#view-wallets .page {
+  height: 100%;
+  min-height: 0;
+}
+.mw [hidden] {
+  display: none !important;
+}
+/* ---------- nothing yet: one field ---------- */
+.mw.none > :not(.mw-no),
+.mw:not(.none) > .mw-no {
+  display: none;
+}
+.mw-no {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: min(520px, 100%);
+  margin: auto;
+  padding: 40px 20px 12vh;
+  text-align: center;
+}
+.mw-no h1 {
+  margin: 0;
+  font: 600 26px/1.15 var(--sans);
+  letter-spacing: -0.04em;
+  color: var(--fg);
+}
+.mw-no > p {
+  max-width: 440px;
+  margin: 0;
+  font: 400 14px/1.45 var(--sans);
+  letter-spacing: -0.008em;
+  color: var(--fg2);
+  text-wrap: balance;
+}
+.mw-add {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  margin: 0;
+}
+.mw-add .field {
+  width: 190px;
+}
+.mw-add[data-big] {
+  width: 100%;
+  flex-wrap: wrap;
+}
+.mw-add[data-big] .field {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+.mw-add[data-big] .pillbtn {
+  height: 42px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+.mw-bad {
+  margin: 0;
+  font: 400 13px/1.35 var(--sans);
+  letter-spacing: -0.008em;
+  color: var(--dn);
+}
+.mw-bad:empty {
+  display: none;
+}
+.mw-add[data-big] .mw-bad {
+  flex-basis: 100%;
+  text-align: left;
+}
+.mw-add:not([data-big]) .mw-bad {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 5;
+  width: max-content;
+  max-width: min(320px, 90vw);
+  padding: 7px 10px;
+  border: 1px solid var(--line2);
+  border-radius: 7px;
+  background: var(--bg2);
+}
+.mw .sm-c b.up {
+  color: var(--up);
+}
+.mw .sm-c b.dn {
+  color: var(--dn);
+}
+/* ---------- which wallet ---------- */
+.mw-bar .ic {
+  width: 14px;
+  height: 14px;
+}
+.mw-bar #mwSeg:empty {
+  display: none;
+}
+.mw-exn {
+  padding: 0 8px;
+  font: 500 13.5px/28px var(--sans);
+  letter-spacing: -0.015em;
+  color: var(--fg);
+}
+#mwAge {
+  font: 400 12.5px var(--sans);
+  letter-spacing: -0.008em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+#mwDrop.ex .ic {
+  display: none;
+}
+/* the name of a wallet and its pencil, here and on Whales */
+:is(#mwName, #pwName) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  white-space: nowrap;
+}
+#mwName {
+  padding-left: 8px;
+  font: 500 13px var(--mono);
+  letter-spacing: -0.03em;
+  color: var(--fg);
+}
+:is(#mwName, #pwName) b {
+  font-weight: 500;
+}
+:is(#mwName, #pwName) b.nmd,
+.wr-a.nmd {
+  font-family: var(--sans);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+:is(#mwName, #pwName) small {
+  font: 400 12.5px var(--mono);
+  letter-spacing: -0.03em;
+  color: var(--muted);
+}
+.nm-e {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.nm-e:hover {
+  background: var(--bg3);
+  color: var(--fg);
+}
+.nm-e .ic {
+  width: 13px;
+  height: 13px;
+}
+.field.nm-f {
+  width: 168px;
+}
+.wr-a {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* ---------- the positions, and beside them the profit and the orders ---------- */
+.mw-m {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+}
+.mw-l,
+.mw-r {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mw-l {
+  border-right: 1px solid var(--line2);
+  container: mwl / inline-size;
+}
+#mwPos {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.mw-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.5fr) repeat(3, minmax(70px, 0.9fr)) minmax(158px, 1.6fr) minmax(86px, 0.9fr);
+  align-items: center;
+  column-gap: 12px;
+  height: 34px;
+  padding: 0 16px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.mw-row.hd {
+  flex: none;
+  border-bottom: 1px solid var(--line2);
+}
+.mw-row.hd:empty {
+  display: none;
+}
+.mw-row.hd > * {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 400 12.5px var(--sans);
+  letter-spacing: -0.008em;
+  color: var(--muted);
+  text-align: right;
+}
+.mw-row.hd > :first-child {
+  text-align: left;
+}
+.mw-row.hd button {
+  cursor: pointer;
+}
+.mw-row.hd button:is(:hover, .on) {
+  color: var(--fg);
+}
+.mw-p {
+  padding: 8px 0 9px;
+  border-bottom: 1px solid var(--line);
+}
+.mw-row > b,
+.mw-o > b {
+  font: 500 13.5px var(--mono);
+  letter-spacing: -0.03em;
+  text-align: right;
+  color: var(--fg);
+}
+.mw-row > b.q,
+.mw-o > b.q {
+  font-weight: 400;
+  color: var(--fg2);
+}
+.mw-row > b.up {
+  color: var(--up);
+}
+.mw-row > b.dn {
+  color: var(--dn);
+}
+.mw-row > b small {
+  display: inline-block;
+  min-width: 92px;
+  font: 400 12.5px var(--sans);
+  letter-spacing: -0.008em;
+  color: var(--muted);
+}
+.mw-row > b.near {
+  font-weight: 600;
+}
+.mw-row > b.near small {
+  color: var(--fg);
+}
+.mw .nm {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  font: 400 13.5px var(--sans);
+  letter-spacing: -0.008em;
+  color: var(--muted);
+}
+.mw .nm :is(.logo, .mono) {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  font-size: 7px;
+}
+.mw .nm b {
+  font: 600 14.5px var(--sans);
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+.mw .nm:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mw .nm i {
+  font-style: normal;
+  font-weight: 500;
+}
+.mw .nm i.up {
+  color: var(--up);
+}
+.mw .nm i.dn {
+  color: var(--dn);
+}
+.mw .nm small {
+  font: 400 12.5px var(--mono);
+}
+.mw .nm :is(b, i, small, em.k) {
+  flex: none;
+}
+.mw .nm em {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-style: normal;
+  color: var(--fg2);
+}
+/* the line under a position: what it would pay elsewhere, and its alerts */
+.mw-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  min-height: 26px;
+  padding: 0 16px 0 45px;
+}
+.mw-f {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: 400 13px/1.35 var(--sans);
+  letter-spacing: -0.008em;
+  color: var(--muted);
+}
+button.mw-f {
+  cursor: pointer;
+}
+.mw-f.say {
+  color: var(--fg);
+}
+button.mw-f:hover {
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-color: var(--line2);
+  text-underline-offset: 3px;
+}
+.mw-f .vic {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+.mw-f .ic {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.mw-f[aria-expanded='true'] .ic {
+  transform: rotate(180deg);
+}
+.mw-al {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 5px;
+  font: 400 12.5px var(--sans);
+  letter-spacing: -0.008em;
+  color: var(--muted);
+}
+.mw-al > .ic {
+  width: 13px;
+  height: 13px;
+}
+.mw-c {
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+  font: 500 12.5px var(--sans);
+  letter-spacing: -0.008em;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg2);
+}
+.mw-c:hover {
+  border-color: var(--dim);
+  color: var(--fg);
+}
+.mw-c.on {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+}
+/* the same position on the other DEXs */
+.mw-dex {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 0 28px;
+  margin: 6px 16px 4px 45px;
+}
+.mw-dex p {
+  grid-column: 1 / -1;
+  margin: 0 0 4px;
+  font: 400 12.5px/1.4 var(--sans);
+  letter-spacing: -0.008em;
+  color: var(--muted);
+}
+.mw-dex > span {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto 84px;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  border-top: 1px solid var(--line);
+  font: 400 13px var(--sans);
+  letter-spacing: -0.008em;
+  color: var(--fg2);
+  white-space: nowrap;
+}
+.mw-dex .vic {
+  width: 15px;
+  height: 15px;
+}
+.mw-dex b {
+  font-weight: 500;
+  color: var(--fg);
+}
+.mw-dex em {
+  font-style: normal;
+}
+.mw-dex i {
+  font: 400 12px var(--mono);
+  letter-spacing: -0.03em;
+  text-align: right;
+  color: var(--muted);
+}
+.mw-dex .here b::after {
+  content: ' here';
+  font-weight: 400;
+  color: var(--muted);
+}
+.mw-more {
+  margin: 0;
+  padding: 10px 16px;
+  font: 400 13px/1.4 var(--sans);
+  letter-spacing: -0.008em;
+  color: var(--muted);
+}
+.mw-more:empty {
+  display: none;
+}
+/* ---------- the right side ---------- */
+.mw-r {
+  overflow: auto;
+}
+.mw-t {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 34px;
+  padding: 0 16px;
+}
+.mw-t > b {
+  font: 600 14px var(--sans);
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+.mw-t .grow {
+  flex: 1;
+}
+.mw-t .sub {
+  font: 400 12.5px var(--sans);
+  color: var(--muted);
+}
+.mw-pic {
+  flex: 1 1 200px;
+  min-height: 190px;
+  max-height: 380px;
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line2);
+}
+.mw-air {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  cursor: crosshair;
+}
+.mw-air canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+#mwMarks span {
+  position: absolute;
+  font: 400 12.5px/16px var(--sans);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--muted);
+  pointer-events: none;
+}
+#mwMarks .hi {
+  top: 2px;
+}
+#mwMarks .lo {
+  bottom: 2px;
+}
+#mwMarks b {
+  font-weight: 600;
+}
+#mwMarks .up {
+  color: var(--up);
+}
+#mwMarks .dn {
+  color: var(--dn);
+}
+#mwDays {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 26px;
+  font: 400 12.5px var(--sans);
+  letter-spacing: -0.01em;
+  color: var(--muted);
+}
+#mwOrders {
+  flex: none;
+  padding-bottom: 10px;
+}
+.mw-o {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 66px 66px 50px 46px;
+  align-items: center;
+  column-gap: 8px;
+  height: 28px;
+  padding: 0 16px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.mw-o.hd {
+  height: 24px;
+}
+.mw-o.hd span {
+  font: 400 12px var(--sans);
+  text-align: right;
+  color: var(--muted);
+}
+.mw-o.hd span:first-child {
+  text-align: left;
+}
+.mw-o > b {
+  font-size: 12.5px;
+}
+.mw-o .nm {
+  font-size: 13px;
+}
+.mw-o .nm b {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.mw-o .nm :is(.logo, .mono) {
+  width: 16px;
+  height: 16px;
+  font-size: 6px;
+}
+/* your positions on a chart (mylines.js): over the candles, out of the way of the pointer */
+.mw-lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+/* one column: the page scrolls as a whole */
+@media (max-width: 1099px) {
+  #view-wallets .page {
+    height: auto;
+    min-height: 100%;
+  }
+  .mw-m {
+    display: block;
+  }
+  .mw-l {
+    border-right: 0;
+  }
+  #mwPos,
+  .mw-r {
+    overflow: visible;
+  }
+  .mw-pic {
+    height: 240px;
+  }
+}
+/* a narrower window: the entry is on the chart */
+@container mwl (max-width: 730px) {
+  .mw-row {
+    grid-template-columns: minmax(140px, 1.5fr) repeat(2, minmax(70px, 0.9fr)) minmax(154px, 1.6fr) minmax(84px, 0.9fr);
+    column-gap: 10px;
+  }
+  .mw-row > :nth-child(3) {
+    display: none;
+  }
+}
+/* a phone: each figure under its name */
+@container mwl (max-width: 640px) {
+  .mw-row.hd {
+    display: none;
+  }
+  .mw-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px 10px;
+    height: auto;
+  }
+  .mw-row .nm {
+    grid-column: 1 / 3;
+    min-height: 32px;
+  }
+  .mw-row > b {
+    text-align: left;
+  }
+  .mw-row > b::before {
+    content: attr(data-l);
+    display: block;
+    margin-bottom: 1px;
+    font: 400 12px var(--sans);
+    letter-spacing: -0.008em;
+    color: var(--muted);
+  }
+  .mw-row > b[data-l='Profit'] {
+    grid-area: 1 / 3;
+    text-align: right;
+  }
+  .mw-row > b small {
+    display: inline;
+    margin-left: 6px;
+  }
+  .mw-row > b[data-l='Entry'] {
+    display: none;
+  }
+  .mw-sub {
+    padding: 7px 16px 0;
+  }
+  .mw-c {
+    height: 32px;
+    padding: 0 11px;
+  }
+  .mw-dex {
+    margin: 6px 16px 4px;
+  }
+}
+@media (max-width: 760px) {
+  .mw-bar {
+    row-gap: 6px;
+  }
+  .mw-bar .mw-add {
+    flex: 1 1 100%;
+  }
+  .mw-bar .mw-add .field {
+    flex: 1;
+  }
+  .mw-o > :nth-child(5) {
+    display: none;
+  }
+  .mw-o {
+    grid-template-columns: minmax(0, 1fr) 62px 62px 46px;
+    height: 34px;
+  }
+}
