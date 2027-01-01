@@ -1,0 +1,300 @@
+/* ---------- find an asset (finder.js) ---------- */
+.fdr {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  width: 240px;
+}
+.fdr > .ic {
+  position: absolute;
+  left: 9px;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.fdr > .field {
+  width: 100%;
+  height: 30px;
+  margin: 0;
+  padding: 0 10px 0 30px;
+}
+.fdr-l {
+  position: fixed;
+  z-index: 190;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--raised);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.35);
+  overscroll-behavior: contain;
+}
+.fdr-h {
+  padding: 7px 10px 6px;
+  color: var(--muted);
+  font: 400 12px var(--sans);
+}
+.fdr-r {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.fdr-r .mks {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.fdr-r .mks :is(.logo, .mono) {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  font-size: 7px;
+}
+.fdr-r .mks b {
+  font: 600 14px var(--sans);
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+.fdr-r .mks em {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 13px var(--sans);
+  color: var(--muted);
+}
+.fdr-r.on,
+.fdr-r:hover {
+  background: var(--hover, color-mix(in srgb, var(--fg) 8%, transparent));
+}
+.fdr-v {
+  flex: none;
+  color: var(--fg2);
+  font: 400 13px var(--sans);
+  white-space: nowrap;
+}
+.fdr-v b {
+  font: 500 13px var(--mono);
+}
+@media (max-width: 760px) {
+  .fdr {
+    width: 100%;
+  }
+  .fdr > .field {
+    height: 40px;
+    font-size: 16px; /* under it a phone zooms in */
+  }
+  .fdr-r {
+    height: 46px;
+  }
+}
+.filters > .fdr {
+  width: 220px;
+}
+/* ---------- Funding: why this side pays ---------- */
+.fd-a {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line2);
+}
+.fd-a > .fd-r {
+  flex: 1;
+  border-left: 0;
+}
+.fw {
+  flex: none;
+  padding: 14px 16px 14px;
+  border-bottom: 1px solid var(--line2);
+}
+.fw header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fw header .py-x {
+  margin: -2px -4px -2px auto;
+}
+.fw header :is(.logo, .mono) {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  font-size: 7px;
+}
+.fw h2 {
+  margin: 0;
+  font: 600 17px/22px var(--sans);
+  letter-spacing: -0.03em;
+  color: var(--fg);
+}
+.fw p {
+  margin: 6px 0 10px;
+  font: 400 13.5px/1.45 var(--sans);
+  letter-spacing: -0.008em;
+  color: var(--fg2);
+}
+.fw dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 5px 14px;
+  margin: 0;
+  font: 400 13px/19px var(--sans);
+  letter-spacing: -0.008em;
+}
+.fw dt {
+  color: var(--muted);
+}
+.fw dt:is(.pl, .ps) {
+  font-weight: 500;
+}
+.fw dd {
+  display: flow-root;
+  margin: 0;
+  color: var(--fg2);
+}
+.fw dd > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+}
+.fw dd b {
+  font: 500 13px var(--mono);
+  letter-spacing: -0.03em;
+  color: var(--fg);
+}
+.fw h2 b {
+  font: inherit;
+}
+:is(.fw, .fdr-v) .pl,
+.fw dd b.pl {
+  color: var(--pay-l);
+}
+:is(.fw, .fdr-v) .ps,
+.fw dd b.ps {
+  color: var(--pay-s);
+}
+.fw > .pillbtn {
+  margin-top: 12px;
+}
+@media (max-width: 1099px) {
+  .fd-a {
+    display: block;
+    border-left: 0;
+    border-top: 1px solid var(--line2);
+  }
+}
+/* ---------- Whales: a press on the title of a column sorts by it ---------- */
+.wr-s {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.wr-s i {
+  font-style: normal;
+  opacity: 0;
+}
+.wr-s:is(:hover, :focus-visible) i {
+  opacity: 0.6;
+}
+.wr-s:hover,
+.wr-s.on {
+  color: var(--fg);
+}
+.wr-s.on i {
+  opacity: 1;
+}
+.page.ps[data-v='whales'] .fdr {
+  display: none;
+}
+
+/* ---------- the categories, one line that scrolls when it must ---------- */
+.cats {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 0 8px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cats button {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: 500 13px/28px var(--sans);
+  letter-spacing: -0.012em;
+  color: var(--fg2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cats button:hover {
+  color: var(--fg);
+}
+.cats button.on {
+  background: var(--bg3);
+  color: var(--fg);
+}
+.cats small {
+  font: 400 12px var(--mono);
+  color: var(--muted);
+}
+@media (max-width: 760px) {
+  .cats button {
+    height: 36px;
+    line-height: 36px;
+  }
+}
+.fw dd.at {
+  display: flex;
+  align-items: center;
+}
+.fw > .pillbtn {
+  padding-left: 0;
+}
+
+.pal-coin .mks {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.pal-coin .mks > .mk {
+  flex: none;
+  width: auto;
+}
+.pal-coin .mks .n2 {
+  display: none;
+}
+.pal-coin .mks em {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 13px var(--sans);
+  color: var(--muted);
+}
+.wr.hd span:nth-child(n + 4) .wr-s {
+  flex-direction: row-reverse;
+}

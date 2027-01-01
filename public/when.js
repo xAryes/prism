@@ -362,7 +362,7 @@ export function createWhen(o) {
         const t = top(r.hours),
           l = low(r.hours),
           d = top(daysOf(r));
-        return `<tr class="mrow${r.base === st.base ? ' on' : ''}" data-b="${esc(r.base)}"><td>${o.name(r.base)}</td><td>${strip(r.hours, H0)}</td><td class="r"><span class="wh-t"><b>${here(t)}</b><em>${times(r.hours[t])}</em></span></td><td class="r"><span class="wh-t"><b class="q">${here(l)}</b><em>${times(r.hours[l])}</em></span></td><td class="r">${times(r.hours[H0])}</td><td class="r"><span class="wh-t d"><b>${DAYS[d].slice(0, 3)}</b><em>${times(daysOf(r)[d])}</em></span></td><td class="r">${size(r.hour)}</td></tr>`;
+        return `<tr class="mrow${r.base === st.base ? ' on' : ''}" data-b="${esc(r.base)}"><td><span class="mks">${o.name(r.base)}</span></td><td>${strip(r.hours, H0)}</td><td class="r"><span class="wh-t"><b>${here(t)}</b><em>${times(r.hours[t])}</em></span></td><td class="r"><span class="wh-t"><b class="q">${here(l)}</b><em>${times(r.hours[l])}</em></span></td><td class="r">${times(r.hours[H0])}</td><td class="r"><span class="wh-t d"><b>${DAYS[d].slice(0, 3)}</b><em>${times(daysOf(r)[d])}</em></span></td><td class="r">${size(r.hour)}</td></tr>`;
       }).concat(R.length ? [] : ['<tr class="empty"><td colspan="7">Reading a month of hours…</td></tr>']),
     );
   }
@@ -409,6 +409,14 @@ export function createWhen(o) {
     st.group = b.dataset.v;
     o.keepUI('when', { group: st.group });
     pick('');
+  });
+  o.finder($('#whFind'), {
+    list: () => (st.d?.rows || []).map((r) => ({ base: r.base, oi: r.oi })),
+    say: (a) => {
+      const r = st.d.rows.find((x) => x.base === a.base);
+      return r ? `busiest at <b>${here(top(r.hours))}</b>` : '';
+    },
+    pick,
   });
   $('#whPick').addEventListener('click', (e) => {
     if (e.target.closest('[data-off]')) pick('');

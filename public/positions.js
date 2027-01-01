@@ -4,7 +4,7 @@
 import { esc, usd, px, pct, cls } from './format.js';
 import { sides, lean, figure, waiting } from './insight.js';
 import { createWallet, isWallet } from './wallet.js';
-import { listOf } from './whalelist.js';
+import { firstWay, listOf } from './whalelist.js';
 import { holdings } from './whaledex.js';
 import { isMine, nameOf, pathTo } from './mine.js';
 import { BAYER, cells as sheet, flute, rgb, shades, still } from './light.js';
@@ -93,7 +93,7 @@ const SORT = {
   up: (r) => r.short.r[1] || null,
 };
 
-/** o: { $, groupOf(base), name(base) → html of an asset, mark(base) → its logo, price(base) → the price now, openCoin, moved(wallet or ''): the address of the page, ours(wallet): opens one of somebody's own on its page, whales: the wallets somebody follows (alerts.js), UI, keepUI, sortHead, sortMark, sortBy, putIn, ink(name) → hex of a CSS colour } */
+/** o: { $, groupOf(base), name(base) → html of an asset, mark(base) → its logo, price(base) → the price now, openCoin, finder(field, what it finds): finder.js, moved(wallet or ''): the address of the page, ours(wallet): opens one of somebody's own on its page, whales: the wallets somebody follows (alerts.js), UI, keepUI, sortHead, sortMark, sortBy, putIn, ink(name) → hex of a CSS colour } */
 export function createPositions(o) {
   const { $, putIn } = o,
     st = {
@@ -106,6 +106,7 @@ export function createPositions(o) {
       view: o.UI.ps?.view || 'whales',
       list: o.UI.ps?.list || 'top',
       dex: '',
+      order: { ...o.UI.ps?.order }, // the column each list is sorted by
       own: false, // the whale beside the list was picked: it is not only the first one
       sort: { key: 'all', dir: -1, ...o.UI.pssort },
       sheet: null,
@@ -113,7 +114,7 @@ export function createPositions(o) {
       raf: 0,
       grow: 0,
     };
-  const keep = () => o.keepUI('ps', { base: st.base, group: st.group, view: st.view, list: st.list });
+  const keep = () => o.keepUI('ps', { base: st.base, group: st.group, view: st.view, list: st.list, order: st.order });
   const get = (u) =>
     fetch(u)
       .then((r) => r.json())
@@ -130,7 +131,7 @@ export function createPositions(o) {
           'Reading the largest accounts…',
           `It takes a few minutes after a start: ${d?.of ? `${d.of.toLocaleString('en-US')} accounts to look at.` : 'thousands of accounts to look at.'}`,
           [
-            'They hold on Hyperliquid',
+            'Their share of Hyperliquid',
             'Winning now',
             'If prices fall 5%',
             'If prices rise 5%',
@@ -154,7 +155,7 @@ export function createPositions(o) {
       $('#psSum'),
       `<div class="sm-h"><h1>${Math.abs(part - 0.5) < 0.02 ? 'Hyperliquid whales are split.' : `Hyperliquid whales are ${lean(L, H)}.`}</h1><p>${d.accounts.toLocaleString('en-US')} accounts with $500K open or more.${by.length > 3 ? ` Among their largest, ${say(by[0])} and ${say(by[1])} lean long, ${say(by.at(-1))} and ${say(by.at(-2))} short.` : ''}</p></div>` +
         figure(
-          'They hold on Hyperliquid',
+          'Their share of Hyperliquid',
           `${Math.round(((L + H) / 2 / oi) * 100)}%<small>of positions</small>`,
           `${usd(L)} long, ${usd(H)} short`,
           `Of what is open on Hyperliquid, each contract counted once.\nEvery account with $500K open or more, among the ${d.of.toLocaleString('en-US')} most active.\nPositions of $100K or more are counted`,
@@ -260,7 +261,7 @@ export function createPositions(o) {
       box,
       EDGES.map((p) => {
         const v = p ? goneBy(lv, p) : 0;
-        return `<span style="left:${((((1 + p) * mid - lv.lo) / (lv.hi - lv.lo)) * 100).toFixed(2)}%" class="${p === 0 ? 'z' : Math.abs(p) === 0.05 ? 'm' : ''}"><i></i><b>${p === 0 ? 'now' : pct(p, 0)}</b><u>${px(mid * (1 + p))}</u>${p ? `<em class="${v ? (p < 0 ? 'up' : 'dn') : ''}">${v ? usd(v) : 'none'}</em>` : '<small>← liquidated →</small>'}</span>`;
+        return `<span style="left:${((((1 + p) * mid - lv.lo) / (lv.hi - lv.lo)) * 100).toFixed(2)}%" class="${p === 0 ? 'z' : Math.abs(p) === 0.05 ? 'm' : ''}"><i></i><b>${p === 0 ? 'now' : pct(p, 0)}</b><u>${px(mid * (1 + p))}</u>${p ? `<em class="${v ? (p < 0 ? 'up' : 'dn') : ''}">${v ? usd(v) : 'none'}</em>` : ''}</span>`;
       }).join(''),
     );
   }
@@ -407,7 +408,7 @@ export function createPositions(o) {
     const box = $('#psWhales'),
       filter = $('#psDex'),
       multi = !!st.d?.venues && ['top', 'near'].includes(st.list),
-      l = listOf(st.list, st.d, o.whales, multi ? st.dex : ''),
+      l = listOf(st.list, st.d, o.whales, multi ? st.dex : '', st.order[st.list]),
       n = o.whales.wallets.length,
       at = box.contains(document.activeElement) && document.activeElement;
     filter.hidden = !multi;
@@ -508,6 +509,19 @@ export function createPositions(o) {
     if (wallet.a) wallet.close();
     else if (tr.dataset.b === st.base && st.one?.base === st.base) return o.openCoin(st.base);
     one(tr.dataset.b);
+  });
+  o.finder($('#psAssetFind'), {
+    list: () => (st.d?.rows || []).map((r) => ({ base: r.base, oi: all(r) })),
+    say: (a) => `<b>${usd(a.oi)}</b> held`,
+    word: 'asset the whales hold',
+    pick: (b) => {
+      if (wallet.a) wallet.close();
+      st.group = '';
+      shape();
+      table();
+      one(b);
+      document.querySelector(`#psBody tr[data-b="${CSS.escape(b)}"]`)?.scrollIntoView({ block: 'center' });
+    },
   });
   /** a wallet opened from this page is a step in the history: Back returns to the list, where it was */
   const asked = () => new URLSearchParams(location.search).get('w') || '',
@@ -611,6 +625,20 @@ export function createPositions(o) {
     table();
   });
   $('#psWhales').addEventListener('click', (e) => {
+    const col = e.target.closest('[data-sort]');
+    if (col) {
+      // once: from its first side · again: the other way · a third time: back to the order of the list
+      const i = +col.dataset.sort,
+        was = st.order[st.list],
+        way = firstWay(st.list, i);
+      if (was?.i !== i) st.order[st.list] = { i, dir: way };
+      else if (was.dir === way) was.dir = -way;
+      else delete st.order[st.list];
+      keep();
+      whales();
+      $('#psWhales').scrollTop = 0;
+      return $(`#psWhales [data-sort="${i}"]`)?.focus({ preventScroll: true });
+    }
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (!isWallet(a)) return;
     if (e.target.closest('button.star')) return o.whales.follow(a);

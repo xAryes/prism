@@ -57,7 +57,9 @@ import { createAlerts } from '/alerts.js';
 import { glow as cardGlow } from '/glow.js';
 import { parseLevel } from '/alertwords.js';
 import { parseCommand } from '/command.js';
-import { PAGES, findRest, nearAssets, nothing } from '/search.js';
+import { PAGES, findRest, nothing } from '/search.js';
+import { catName, catTag, findAssets, findCats, fitsAsset } from '/kinds.js';
+import { createFinder } from '/finder.js';
 import { createTips } from '/tips.js';
 import { createRows } from '/rows.js';
 import { createNewer } from '/newer.js';
@@ -548,14 +550,11 @@ function matches(r, text) {
     .split(/[\s,]+/)
     .filter(Boolean);
   if (!ws.length) return true;
-  const sym = r.sym.toUpperCase(),
-    name = (r.name || '').toUpperCase(),
-    vn = VN(r.venue).toUpperCase(),
-    v = r.venue.toUpperCase();
-  return ws.every(
-    (w) =>
-      r.base.toUpperCase().includes(w) || sym.includes(w) || name.includes(w) || vn.startsWith(w) || v.startsWith(w),
-  );
+  if (fitsAsset(ws.join(' '), r)) return true;
+  // with the name of a DEX beside it ("sol aster"), or that name alone: a letter or two would be all the markets of a DEX
+  const dex = (w) => w.length > 2 && (VN(r.venue).toUpperCase().startsWith(w) || r.venue.toUpperCase().startsWith(w)),
+    rest = ws.filter((w) => !dex(w));
+  return rest.length < ws.length && (!rest.length || !!fitsAsset(rest.join(' '), r));
 }
 const flowOf = (r) => (S.win === 30 ? r.f30 : r.f5);
 const loadGroups = () =>
@@ -607,19 +606,10 @@ const lateLogos = () =>
       if (h.startsWith('<img')) el.outerHTML = h;
     }
   });
-// what an asset is: a word and a quiet colour, the same everywhere (style: .kt)
-const KINDS = {
-  coin: 'Crypto',
-  stock: 'Stock',
-  index: 'Index',
-  pre: 'Pre-IPO',
-  metal: 'Metal',
-  energy: 'Energy',
-  fx: 'FX',
-};
+// what an asset is: a word and a quiet colour, the same everywhere (style: .kt). The words are in kinds.js
 const kindOf = (r) =>
   r.group === 'Stocks'
-    ? r.cat === 'Indices & ETFs'
+    ? r.cat === 'Indices' || r.cat === 'ETFs'
       ? 'index'
       : r.cat === 'Before the IPO'
         ? 'pre'
@@ -634,7 +624,7 @@ const kindOf = (r) =>
 /** in a table coins carry no tag, they are nine lines out of ten; always: on the asset's own page and in the search */
 const kindTag = (r, always = false) => {
   const k = kindOf(r);
-  return k === 'coin' && !always ? '' : `<span class="kt ${k}">${KINDS[k]}</span>`;
+  return k === 'coin' && !always ? '' : `<span class="kt ${k}">${catTag(r.cat)}</span>`;
 };
 /** a name that only repeats the ticker ("BNB BNB") says nothing */
 const noEcho = (o, base) => {
@@ -1302,7 +1292,7 @@ function buildCats() {
             .filter((c) => counts.get(c))
             .map(
               (c) =>
-                `<button data-c="${esc(c)}" class="${S.cat === c ? 'on' : ''}">${esc(c)}<span class="n">${counts.get(c)}</span></button>`,
+                `<button data-c="${esc(c)}" class="${S.cat === c ? 'on' : ''}">${esc(catName(c))}<span class="n">${counts.get(c)}</span></button>`,
             ),
         ].join('')
       : '';
@@ -1456,7 +1446,7 @@ function filtered() {
       inScope(r.venue, S.venue) &&
       (!S.group || (S.group === '*' ? FAV.has(r.base) : r.group === S.group)) &&
       (!S.cat || r.cat === S.cat) &&
-      matches(r, S.q);
+      matches(A ? { ...r, venue: '' } : r, S.q);
   const list = (
     A
       ? basesOf()
@@ -1969,7 +1959,7 @@ function updateXp(force) {
           day: shareDay([s.quote]),
           cap: capFmt,
           daysTo,
-          fund: s.cat === 'Indices & ETFs',
+          fund: s.cat === 'Indices' || s.cat === 'ETFs',
         }),
       );
     }
@@ -2682,7 +2672,7 @@ const CMP = createCompare({
     for (const b of basesOf()) {
       const f = figOf(b, one ? '' : S.venue);
       if (!f || (kind && f.L.group !== kind) || (one && !f.rs.some((r) => r.venue === S.venue))) continue;
-      if (q ? !f.rs.some((r) => matches(r, q)) : f.n < 2 && !one) continue;
+      if (q ? !fitsAsset(q, f.L) : f.n < 2 && !one) continue;
       out.push(f);
     }
     return out.sort((a, b) => FAV.has(b.base) - FAV.has(a.base) || b.oi - a.oi);
@@ -2727,6 +2717,7 @@ const PAYERS = createPayers({
   putIn,
   logo: (b) => markOf(b),
   open: (b) => openCoin(b),
+  picked: (b) => FDG.picked(b),
   usual: (b) => (b ? COINS.m.get(b)?.fr : STATE.d?.fund),
   more: (b) =>
     fetch(`/api/fundheat?h=${FH.h}&base=${encodeURIComponent(b)}`)
@@ -3225,6 +3216,11 @@ const FDG = createFunding({
   flips: () => CH.flips || [],
   pairs: topPairs,
   mark: (b) => markOf(b),
+  finder: assetFinder,
+  rates: (b) =>
+    marketsOf(b)
+      .filter((r) => r.rate1h != null && talks(r) && !isBorrow(r) && r.oi >= 1e5)
+      .sort((x, y) => y.rate1h - x.rate1h),
   venue: (v) => `<span>${vdot(v)}${VN(v)}</span>`,
   per: () => FUNIT_LABEL[FUNIT.u],
   payers: PAYERS,
@@ -6100,6 +6096,7 @@ if (UI.list === false) listShown(false);
 const PM = {
   f: localStorage.getItem('sl:pmf') || '',
   read: 0,
+  empty: 0,
   since: 0,
   last: null,
   timer: null,
@@ -6140,7 +6137,6 @@ const pmBoard = () =>
     price: pmPrice,
     group: (b) => coinRows(b)[0]?.group,
     named: pmNamed,
-    open: (b) => openCoin(b),
     icon: (n) => ic(n),
     go: (slug) => `/go/polymarket?sym=${encodeURIComponent(slug)}`,
     logo: (b) => {
@@ -6194,6 +6190,7 @@ async function loadPredictions() {
       }
     }
   } catch {
+    B.unavailable();
     wait = 8000;
   }
   clearTimeout(PM.timer);
@@ -6934,6 +6931,7 @@ async function shareCoin(base) {
 
 // ------------------------------------------------------------------ positions: the large accounts (positions.js)
 const POS = createPositions({
+  finder: assetFinder,
   $,
   UI,
   keepUI,
@@ -7064,6 +7062,7 @@ const renderMacro = () =>
   week().set({ ev: S.macro?.events || [], notes: SES.data?.clock?.notes || [], reports: SES.data?.reports || [] });
 const WHEN = createWhen({
   $,
+  finder: assetFinder,
   UI,
   keepUI,
   sortHead,
@@ -7261,50 +7260,83 @@ function closePalette() {
   $('#palette').hidden = true;
   $('#palInput').blur();
 }
+/** every asset once, with what is open on all its DEXs: what every search looks in */
+/** "Find an asset" in a field. x: finder.js, its list with only { base, oi } */
+function assetFinder(input, x) {
+  const named = (a) => {
+    const r = anyOf(a.base);
+    return { ...a, name: r?.name, cat: r?.cat, group: r?.group };
+  };
+  return createFinder(input, {
+    ...x,
+    list: () => x.list().map(named),
+    mark: (a) =>
+      `${markOf(a.base)}<b>${esc(a.base)}</b>${a.name && a.name.toUpperCase() !== a.base ? `<em>${esc(a.name)}</em>` : ''}`,
+    tag: (a) => {
+      const r = anyOf(a.base);
+      return r ? kindTag(r, true) : '';
+    },
+  });
+}
+const assetList = () =>
+  basesOf().map((b) => {
+    const f = figOf(b, '');
+    return { base: b, name: f.L.name, cat: f.L.cat, group: f.L.group, oi: f.oi };
+  });
 function renderPalette() {
-  const q = $('#palInput').value.trim().toUpperCase();
-  pal.list = oiRows()
-    .filter((r) => matches(r, q))
-    .sort((a, b) => (q && b.base === q) - (q && a.base === q) || (b.oi || 0) - (a.oi || 0))
-    .slice(0, 40);
-  // coins first: the coin page for every coin whose ticker starts with what was typed (all its venues in one place)
-  if (q) {
-    const by = new Map();
-    for (const r of oiRows())
-      if (r.base.startsWith(q) || (q.length > 2 && (r.name || '').toUpperCase().startsWith(q))) {
-        const x = by.get(r.base) || { coin: r.base, r, oi: 0, n: 0 };
-        x.oi += r.oi || 0;
-        x.n++;
-        if ((r.oi || 0) > (x.r.oi || 0)) x.r = r;
-        by.set(r.base, x);
-      }
-    const coins = [...by.values()].sort((a, b) => (b.coin === q) - (a.coin === q) || b.oi - a.oi).slice(0, 3);
-    pal.list = [...coins, ...pal.list].slice(0, 43);
+  const typed = $('#palInput').value,
+    q = typed.trim().toUpperCase(),
+    all = assetList(),
+    size = (a, b) => b.oi - a.oi;
+  if (!q) {
+    // nothing typed: what was starred, then the largest
+    const mine = all.filter((a) => FAV.has(a.base)).sort(size);
+    pal.list = [...mine, ...all.filter((a) => !FAV.has(a.base)).sort(size)].slice(0, 12).map((a) => foundCoin(a.base));
+  } else {
+    // an asset is one line, however many DEXs trade it
+    const found = findAssets(q, all),
+      sure = found.filter((a) => fitsAsset(q, a) > 2),
+      exact = found.length && fitsAsset(q, found[0]) === 6,
+      cats = findCats(q, all).slice(0, 4),
+      // pages, things to do, words and named layouts
+      rest = findRest(q, { layouts: LAY.list() }),
+      more = rest.sure || !found.length ? (exact ? rest.named : rest.list) : [],
+      coins = (sure.length ? sure : cats.length ? found.slice(0, 8) : found).slice(0, 12).map((a) => foundCoin(a.base)),
+      // "funding" is the page before anything else, "sp" is the S&P before the page called Spot
+      named = more.filter((x) => x.page && q.length > 2 && x.l.toUpperCase().startsWith(q)),
+      left = more.filter((x) => !named.includes(x));
+    pal.list = exact
+      ? [
+          coins[0],
+          { cmd: { kind: 'funding', coin: coins[0].coin }, r: coins[0].r },
+          ...named,
+          ...coins.slice(1),
+          ...left,
+        ]
+      : [
+          ...named,
+          ...(sure.length ? coins : []),
+          ...cats.map((c) => ({ cats: c })),
+          ...(sure.length ? [] : coins),
+          ...left,
+        ];
+    // with the name of a DEX beside it, its market there
+    const ws = q.split(/\s+/);
+    if (ws.length > 1 && !found.length)
+      pal.list.unshift(
+        ...oiRows()
+          .filter((r) => matches(r, q))
+          .sort((a, b) => (b.oi || 0) - (a.oi || 0))
+          .slice(0, 8),
+      );
   }
-  // pages, things to do, words and named layouts too; then, when nothing fits, what is a typing mistake away
-  const rest = findRest(q, { layouts: LAY.list() });
-  if (rest.sure || !pal.list.length) {
-    const exact = pal.list.some((r) => (r.coin || r.base) === q),
-      more = exact ? rest.named : rest.list;
-    pal.list = exact ? [...pal.list.slice(0, 1), ...more, ...pal.list.slice(1)] : [...more, ...pal.list];
-  }
-  // an asset named in full: what holding it costs is said at once
-  const named = pal.list[0]?.coin === q && pal.list[0];
-  if (named) pal.list.splice(1, 0, { cmd: { kind: 'funding', coin: q }, r: named.r });
-  if (q && !rest.sure && !pal.list.some((r) => r.k || r.coin))
-    pal.list.unshift(
-      ...nearAssets(
-        q,
-        oiRows().map((r) => [r.base, r.name]),
-      ).map(foundCoin),
-    );
   // the address of a wallet, alone or in a link
-  const wallet = $('#palInput').value.match(/0x[0-9a-f]{40}(?![0-9a-f])/i)?.[0];
+  const wallet = typed.match(/0x[0-9a-f]{40}(?![0-9a-f])/i)?.[0];
   if (wallet) pal.list = [{ wallet: wallet.toLowerCase() }];
   // a line that asks for something: a chart at a timeframe, a price alert, the cost of a trade
   const cmd =
     q &&
-    parseCommand($('#palInput').value, {
+    parseCommand(typed, {
       tfs: TFS,
       level: parseLevel,
       find: coinNamed,
@@ -7314,18 +7346,9 @@ function renderPalette() {
       },
     });
   if (cmd) pal.list = [{ cmd, r: coinRows(cmd.coin)[0] }, ...pal.list];
-  if (!q && FAV.size) {
-    const mine = [...FAV]
-      .map((b) => {
-        const rs = coinRows(b);
-        return rs.length ? { coin: b, r: rs[0], oi: rs.reduce((s, r) => s + (r.oi || 0), 0), n: rs.length } : null;
-      })
-      .filter(Boolean);
-    pal.list = [...mine, ...pal.list.filter((r) => !FAV.has(r.base))].slice(0, 43);
-  }
   pal.i = Math.min(pal.i, Math.max(0, pal.list.length - 1));
   const none = !pal.list.length;
-  const say = none && (q ? nothing($('#palInput').value) : 'Connecting to the DEXs…');
+  const say = none && (q ? nothing(typed) : 'Connecting to the DEXs…');
   if (none) pal.list = findRest('wallet').actions.concat(findRest('help').actions);
   $('#palList').innerHTML =
     (say ? `<div class="pal-none" role="status">${esc(say)}</div>` : '') + pal.list.map(palRow).join('');
@@ -7355,6 +7378,11 @@ function palRow(r, i) {
       'pal-page pal-cmd',
       `<b>${ic('map')}${esc(r.layout.n)}</b><span class="sub">your layout, ${r.layout.p.length} chart${r.layout.p.length > 1 ? 's' : ''}</span>`,
     );
+  if (r.cats)
+    return at(
+      'pal-page pal-cmd',
+      `<b>${ic('map')}${esc(catName(r.cats.cat))}</b><span class="sub">${r.cats.n} ${r.cats.group === 'Stocks' && !['Indices', 'ETFs'].includes(r.cats.cat) ? (r.cats.n > 1 ? 'stocks' : 'stock') : r.cats.n > 1 ? 'assets' : 'asset'} on Markets</span>`,
+    );
   if (r.word)
     return at(
       'pal-page pal-word',
@@ -7363,7 +7391,7 @@ function palRow(r, i) {
   if (r.coin)
     return at(
       'pal-coin',
-      `${mk(r.r, { venue: false })}<span class="sub">across ${r.n} DEX${r.n > 1 ? 's' : ''}</span>${figs(r.r, r.oi)}`,
+      `<span class="mks">${mk(r.r, { venue: false })}${r.r.name && r.r.name.toUpperCase() !== r.coin ? `<em>${esc(r.r.name)}</em>` : ''}${kindTag(r.r, true)}</span><span>${px(figOf(r.coin, '')?.px ?? r.r.mid)}</span>${figs(r.r, r.oi)}`,
     );
   return at('', `${mk(r)}<span>${px(r.mid)}</span>${figs(r, r.oi)}`);
 }
@@ -7408,13 +7436,8 @@ function putLayout(x) {
 }
 /** the coin a word names: its ticker, or its full name */
 function coinNamed(w) {
-  const u = String(w).toUpperCase();
-  let by = null;
-  for (const r of oiRows()) {
-    if (r.base.toUpperCase() === u) return r.base;
-    if (!by && u.length > 2 && (r.name || '').toUpperCase() === u) by = r.base;
-  }
-  return by;
+  const a = findAssets(w, assetList())[0];
+  return a && fitsAsset(w, a) === 6 ? a.base : null;
 }
 /** what an asset costs to hold for a day, all its DEXs together */
 function fundSay(b) {
@@ -7462,6 +7485,7 @@ function pickPalette(chart) {
   if (r.act) return runAction(r.act);
   if (r.layout) return putLayout(r.layout);
   if (r.word) return goView(r.go);
+  if (r.cats) return openCat(r.cats);
   if (r.page) return r.page === 'alerts' ? AL.open() : goView(r.page);
   if (r.coin) return chart ? openChart(r.r.k) : openCoin(r.coin);
   if (chart || S.view === 'chart') openChart(r.k);
@@ -7469,6 +7493,17 @@ function pickPalette(chart) {
     if (S.view !== 'markets') setView('markets');
     showInTable(r.k);
   }
+}
+/** Markets with only the assets of a category */
+function openCat({ cat, group }) {
+  S.group = group;
+  S.cat = cat;
+  S.q = $('#search').value = '';
+  savePrefs();
+  buildCats();
+  setView('markets');
+  Object.assign(dirty, { order: true, pulse: true });
+  schedule();
 }
 function showInTable(k) {
   const r = S.rows.get(k);
@@ -8353,7 +8388,7 @@ const sinceClose = (all) =>
             : null;
         })
         .filter(Boolean);
-const STK = { at: 0, rows: [], sel: null, timer: 0 };
+const STK = { at: 0, rows: [], sel: null, timer: 0, cat: UI.stkCat || '' };
 async function loadStocks() {
   clearTimeout(STK.timer);
   try {
@@ -8465,9 +8500,10 @@ function renderStudies() {
   const sm = d.summary,
     sq = ($('#stkSearch').value || '').trim().toLowerCase(),
     hit = (x) =>
-      !sq ||
-      x.base.toLowerCase().includes(sq) ||
-      (STK.rows.find((s) => s.base === x.base)?.quote?.name || rowOf(x.base)?.name || '').toLowerCase().includes(sq),
+      (!STK.cat || catOf(x.base) === STK.cat) &&
+      (!sq ||
+        stkFits(sq, x.base) ||
+        (STK.rows.find((s) => s.base === x.base)?.quote?.name || '').toLowerCase().includes(sq)),
     none = sq ? `Nothing matches “${esc(sq)}”.` : '';
   if (!d.at) {
     $('#stuEarnBody').innerHTML = $('#stuWkBody').innerHTML =
@@ -8531,16 +8567,18 @@ function stockRows() {
     })
     .filter(Boolean);
 }
-/** the shares that pass the search, in the order picked */
+const catOf = (b) => anyOf(b)?.cat || 'Other stocks',
+  stkFits = (q, b) => !!fitsAsset(q, anyOf(b) || { base: b });
+/** the shares that pass the search and the category, in the order picked */
 function stkShown(all = stockRows()) {
   const q = ($('#stkSearch').value || '').trim().toLowerCase(),
     rows = all.filter(
       (s) =>
-        !q ||
-        s.base.toLowerCase().includes(q) ||
-        (anyOf(s.base)?.name || '').toLowerCase().includes(q) ||
-        (s.quote?.name || '').toLowerCase().includes(q) ||
-        (s.facts?.sector || '').toLowerCase().includes(q),
+        (!STK.cat || catOf(s.base) === STK.cat) &&
+        (!q ||
+          stkFits(q, s.base) ||
+          (s.quote?.name || '').toLowerCase().includes(q) ||
+          (s.facts?.sector || '').toLowerCase().includes(q)),
     );
   return sortBy(rows, KSORT, {
     base: (s) => s.base,
@@ -8603,6 +8641,19 @@ function renderStocks() {
   const q = ($('#stkSearch').value || '').trim().toLowerCase(),
     all = stockRows(),
     open = xp.stock && xp.el?.isConnected ? xp.stock.base : null;
+  // the categories there are, the fullest first. One that has gone is no longer a choice
+  const many = new Map();
+  for (const s of all) many.set(catOf(s.base), (many.get(catOf(s.base)) || 0) + 1);
+  if (STK.cat && all.length && !many.has(STK.cat)) STK.cat = '';
+  putIn(
+    $('#stkCat'),
+    [['', all.length], ...[...many].sort((a, b) => b[1] - a[1])]
+      .map(
+        ([c, n]) =>
+          `<button type="button" data-c="${esc(c)}" class="${c === STK.cat ? 'on' : ''}" aria-pressed="${c === STK.cat}">${c ? esc(catName(c)) : 'All'}<small>${n}</small></button>`,
+      )
+      .join(''),
+  );
   let rows = stkShown(all);
   if (open) {
     const at = new Map([...$('#stkBody').children].filter((x) => x.dataset.b).map((x, i) => [x.dataset.b, i]));
@@ -8692,7 +8743,7 @@ function renderStockCal() {
   const short = (d) => new Date(`${d}T00:00:00Z`).toUTCString().slice(5, 11);
   // what is typed above filters the reports too
   const q = ($('#stkSearch').value || '').trim().toLowerCase(),
-    asked = (s) => !q || s.base.toLowerCase().includes(q) || (anyOf(s.base)?.name || '').toLowerCase().includes(q);
+    asked = (s) => (!STK.cat || catOf(s.base) === STK.cat) && (!q || stkFits(q, s.base));
   const up = STK.rows
     .filter((s) => s.earnings && asked(s))
     .sort((a, b) => a.earnings.date.localeCompare(b.earnings.date));
@@ -8762,6 +8813,13 @@ const userStocks = () => {
   renderStudies();
 };
 $('#stkSearch').oninput = userStocks;
+$('#stkCat').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-c]');
+  if (!b) return;
+  STK.cat = b.dataset.c === STK.cat ? '' : b.dataset.c;
+  keepUI('stkCat', STK.cat);
+  userStocks();
+});
 sortHead('#stkTable', KSORT, 'ksort', userStocks, true);
 
 // ------------------------------------------------------------------ the DEXs, side by side (dexs.js)

@@ -62,6 +62,7 @@
     <link rel="stylesheet" href="/display.css" />
     <link rel="stylesheet" href="/pages.css" />
     <link rel="stylesheet" href="/mywallets.css" />
+    <link rel="stylesheet" href="/finder.css" />
     <link rel="stylesheet" href="/help.css" />
   </head>
   <body>
@@ -276,11 +277,13 @@
                 ><input
                   class="field"
                   id="stkSearch"
-                  placeholder="Filter stocks"
+                  placeholder="Find a stock"
+                  aria-label="Find a stock"
                   autocomplete="off"
                   spellcheck="false"
                 />
               </div>
+              <div class="cats" id="stkCat" role="group" aria-label="Kind of stock"></div>
               <div class="tablecard">
                 <table class="grid" id="stkTable">
                   <thead>
@@ -509,20 +512,12 @@
           <div class="fd-m">
             <div class="fd-l">
               <div class="fd-h">
+                <input id="pyFind" class="field fd-o h" placeholder="Find an asset" aria-label="Find an asset" />
                 <div class="seg" id="fdMode" role="group" aria-label="What to show">
                   <button type="button" data-v="hours">Who pays</button
                   ><button type="button" data-v="pairs">Gaps between DEXs</button>
                 </div>
-                <span class="fd-o h fd-n"
-                  ><b>What $10,000 costs a day</b><span id="pyAll"></span
-                  ><input
-                    id="pyFind"
-                    class="field"
-                    list="pyNames"
-                    placeholder="Find an asset"
-                    aria-label="Find an asset in the funding"
-                    autocomplete="off"
-                    spellcheck="false" /><datalist id="pyNames"></datalist></span
+                <span class="fd-o h fd-n"><b>What $10,000 costs a day</b><span id="pyAll"></span></span
                 ><span class="fd-o p fd-f"
                   ><div class="dd pick vdd">
                     <button type="button" class="pickb" aria-haspopup="menu" aria-expanded="false">
@@ -619,7 +614,10 @@
                 </button>
               </div>
             </div>
-            <aside class="fd-r fd-o h" id="fdLists"></aside>
+            <aside class="fd-a fd-o h">
+              <section class="fw" id="fdWhy" aria-live="polite"></section>
+              <div class="fd-r" id="fdLists"></div>
+            </aside>
           </div>
         </div>
       </section>
@@ -638,6 +636,8 @@
                   ><button type="button" data-v="FX">FX</button>
                 </div>
                 <div id="whPick" hidden></div>
+                <span class="grow"></span>
+                <input id="whFind" class="field" placeholder="Find an asset" aria-label="Find an asset" />
               </div>
               <div class="wh-p">
                 <div class="wh-a">
@@ -1014,13 +1014,14 @@
                   />
                 </form>
                 <div class="seg" id="psList" role="group" aria-label="Which whales">
-                  <button type="button" data-v="top">Biggest</button
+                  <button type="button" data-v="top">Largest</button
                   ><button type="button" data-v="best">Best traders</button
-                  ><button type="button" data-v="waits">Orders</button
+                  ><button type="button" data-v="waits">Open orders</button
                   ><button type="button" data-v="near">Near liquidation</button
-                  ><button type="button" data-v="moves">Just moved</button
+                  ><button type="button" data-v="moves">Latest trades</button
                   ><button type="button" data-v="mine">Following <b></b></button>
                 </div>
+                <input id="psAssetFind" class="field" placeholder="Find an asset" aria-label="Find an asset" />
                 <div class="seg" id="psGroup" role="group" aria-label="Kind of asset">
                   <button type="button" data-v="">All</button><button type="button" data-v="Crypto">Crypto</button
                   ><button type="button" data-v="Stocks">Stocks</button
@@ -1041,20 +1042,20 @@
                       >
                         <span>Long</span><span>Total</span><span>Short</span>
                       </th>
-                      <th data-s="lean" data-tip="The side with more dollars">Ahead</th>
+                      <th data-s="lean" data-tip="The side with more dollars">Lean</th>
                       <th
                         data-s="wl"
                         class="r"
-                        data-tip="The average price at which the longs came in, and what they have won or lost since"
+                        data-tip="The average entry price of the longs, and what they have won or lost since"
                       >
-                        Longs <span class="ps-lg">came in at</span><span class="ps-sm">P&amp;L</span>
+                        Longs <span class="ps-lg">entered at</span><span class="ps-sm">P&amp;L</span>
                       </th>
                       <th
                         data-s="ws"
                         class="r"
-                        data-tip="The average price at which the shorts came in, and what they have won or lost since"
+                        data-tip="The average entry price of the shorts, and what they have won or lost since"
                       >
-                        Shorts <span class="ps-lg">came in at</span><span class="ps-sm">P&amp;L</span>
+                        Shorts <span class="ps-lg">entered at</span><span class="ps-sm">P&amp;L</span>
                       </th>
                       <th data-s="dn" class="r" data-tip="Longs liquidated if the price falls 5%">
                         <span class="ps-lg">Liquidated at</span><span class="ps-sm">Liq. at</span> −5%

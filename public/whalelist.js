@@ -15,21 +15,44 @@ export const since = (t, now = Date.now()) => {
 };
 const DID = { opened: 'Opened', closed: 'Closed', added: 'Added to', cut: 'Cut', turned: 'Turned' };
 const HEADS = {
-  top: ['Biggest position', 'All positions', 'Profit on all', 'To liquidation'],
+  top: ['Largest position', 'Total open', 'Profit', 'To liquidation'],
   near: ['Position', 'Liquidated at', 'Profit', 'To liquidation'],
-  moves: ['What it did', 'Size', 'Result', 'Ago'],
-  mine: ['Biggest position', 'Last change', 'Profit on all', 'To liquidation'],
-  best: ['Biggest position', 'Return, 30 days', 'Profit, 30 days', 'Profit, 7 days'],
-  waits: ['Waits to', 'At', 'Size', 'Away'],
+  moves: ['Change', 'Size', 'Profit taken', 'When'],
+  mine: ['Largest position', 'Last change', 'Profit', 'To liquidation'],
+  best: ['Largest position', 'Return, 30 days', 'Profit, 30 days', 'Profit, 7 days'],
+  waits: ['Open order', 'Price', 'Size', 'Distance'],
 };
 const TIPS = {
-  top: 'Positions of $100K or more on the selected DEXs, added up',
+  top: 'All its positions of $100K or more, added up',
   near: 'The liquidation price published by this DEX',
   moves: 'How much was bought or sold',
   mine: 'The last change of $100K or more, over a week',
   best: 'Of what the account is worth. Hyperliquid’s own count',
   waits: 'The price of its order. The average one when it has left several close to each other',
 };
+// what each of the four columns is sorted by, and a word for it
+const BY = {
+  top: [(x) => x.p?.usd, (x) => x.usd, (x) => x.pnl, (x) => gapOf(x.p)],
+  near: [(x) => x.p.usd, null, (x) => x.pnl, (x) => gapOf(x.p)],
+  moves: [(x) => x.m?.base, (x) => x.m?.usd, (x) => x.m?.pnl, (x) => (x.m ? -x.m.t : null)],
+  mine: [(x) => x.p?.usd, null, (x) => x.pnl, (x) => gapOf(x.p)],
+  best: [(x) => x.p?.usd, (x) => x.roi, (x) => x.m, (x) => x.w],
+  waits: [(x) => x.o.base, null, (x) => x.o.usd, (x) => Math.abs(x.o.off)],
+};
+const gapOf = (p) => (!p || p.past || p.off == null ? null : Math.abs(p.off));
+/** the side a column starts from: names from A, distances and times from the nearest, money from the largest */
+export const firstWay = (list, i) => ((i === 3 && list !== 'best') || (i === 0 && /moves|waits/.test(list)) ? 1 : -1);
+/** the rows by a column. What has no figure there stays at the end, whichever way it goes */
+export function sortRows(rows, list, sort) {
+  const f = sort && BY[list]?.[sort.i];
+  if (!f) return rows;
+  return [...rows].sort((a, b) => {
+    const x = f(a),
+      y = f(b);
+    if (x == null || y == null) return (x == null) - (y == null);
+    return sort.dir * (typeof x === 'string' ? x.localeCompare(y) : x - y);
+  });
+}
 const edge = (p) =>
   !p
     ? ['--', 'q']
@@ -62,10 +85,10 @@ const together = (b, mark) =>
         .join('')}</div>`
     : '';
 
-/** list: top, best, waits, near, moves or mine · d: /api/whales · f: { said: { list, moves }, wallets } of the wallets followed → { rows, html({ mark, on: the wallet beside the list, follows }) } */
-export function listOf(list, d, f, dex = '') {
+/** list: top, best, waits, near, moves or mine · d: /api/whales · f: { said: { list, moves }, wallets } of the wallets followed · sort: { i: the column, dir } → { rows, html({ mark, on: the wallet beside the list, follows }) } */
+export function listOf(list, d, f, dex = '', sort = null) {
   const mine = list === 'mine',
-    rows = !d
+    all = !d
       ? []
       : mine
         ? f.wallets.map((a) => f.said?.list.find((x) => x.a === a) || { a, n: shortOf(a), wait: !f.said })
@@ -77,7 +100,8 @@ export function listOf(list, d, f, dex = '') {
               ? (d.wait || []).map((o) => ({ a: o.a, n: o.n, o }))
               : list === 'near'
                 ? nearest(d, dex).map((p) => ({ a: p.a, n: p.n, p, pnl: p.pnl, dexes: p.dexes }))
-                : (d.moves || []).map((m) => ({ a: m.a, n: shortOf(m.a), m }));
+                : (d.moves || []).map((m) => ({ a: m.a, n: shortOf(m.a), m })),
+    rows = sortRows(all, list, sort).slice(0, 100);
   const cells = (x, mark) => {
     if (x.m?.kind) {
       const m = x.m;
@@ -132,7 +156,14 @@ export function listOf(list, d, f, dex = '') {
   return {
     rows,
     html: (o) => {
-      const h = HEADS[list];
+      const h = HEADS[list],
+        head = (t, i) => {
+          const tip = i === 1 ? ` data-tip="${TIPS[list]}"` : '',
+            on = sort?.i === i;
+          return BY[list][i]
+            ? `<span><button type="button" class="wr-s${on ? ' on' : ''}" data-sort="${i}"${tip} aria-label="${t}, ${on ? (sort.dir > 0 ? 'sorted from the lowest' : 'sorted from the highest') : 'sort by it'}">${t}<i>${on && sort.dir > 0 ? '↑' : '↓'}</i></button></span>`
+            : `<span${tip}>${t}</span>`;
+        };
       if (!rows.length && dex && dex !== 'hyperliquid') {
         const name = dex === 'gmx' ? 'GMX' : 'Lighter';
         const message =
@@ -155,7 +186,7 @@ export function listOf(list, d, f, dex = '') {
                 ? '<span>Nothing yet. A change of $500K or more shows here once a wallet has been read twice.</span>'
                 : `<span>${{ best: 'Reading who made the most in the last 30 days…', waits: 'Reading their open orders…' }[list] || 'None right now.'}</span>`
         }</div>`;
-      return `${list === 'best' ? together(d?.best, o.mark) : ''}<div class="wr hd${list === 'waits' ? ' wt' : ''}"><span></span><span>Wallet</span><span>${h[0]}</span><span data-tip="${TIPS[list]}">${h[1]}</span><span>${h[2]}</span><span>${h[3]}</span><span></span></div>${rows.map((x) => row(x, o)).join('')}`;
+      return `${list === 'best' ? together(d?.best, o.mark) : ''}<div class="wr hd${list === 'waits' ? ' wt' : ''}"><span></span><span>Wallet</span>${h.map(head).join('')}<span></span></div>${rows.map((x) => row(x, o)).join('')}`;
     },
   };
 }

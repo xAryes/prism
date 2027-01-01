@@ -439,6 +439,12 @@ export function whalesOf(base) {
       }
     : { base };
 }
+/** how far the largest position of an account is from its liquidation, one way or the other */
+const gapOf = (x) => {
+  const at = x?.[2][2],
+    now = x && markOf(x[3]);
+  return at && now && !passed(x[2], now) ? Math.abs(at / now - 1) : Infinity;
+};
 /** Accounts in words the pages read: what each has open in all, what that makes, and its largest position. l: these ones, with all they hold, in this order */
 function people(l, also) {
   const by = new Map(l?.map((a) => [a, []]));
@@ -466,8 +472,13 @@ function people(l, also) {
     return { ...o, usd: Math.round(o.usd), pnl: Math.round(o.pnl), top };
   });
   if (!l) out.sort((x, y) => (y.top?.[4] || 0) - (x.top?.[4] || 0)); // by the largest single bet: by all it has open, those with forty positions on both sides would come first
+  // sorted by another column, a list of the largest only would be wrong: the first of each of them are sent too
+  const more = new Set(also);
+  if (!l)
+    for (const by of [(o) => -o.usd, (o) => -o.pnl, (o) => o.pnl, (o) => gapOf(o.top)])
+      for (const o of [...out].sort((x, y) => by(x) - by(y)).slice(0, 30)) more.add(o.a);
   return out
-    .filter((o, i) => i < (l ? 200 : 60) || also?.has(o.a))
+    .filter((o, i) => i < (l ? 200 : 60) || more.has(o.a))
     .map(({ top, ...o }) => ({ ...o, p: top ? told(top[0], top[1], top[2], top[3]) : null }));
 }
 /** Who made the most in thirty days, and what they hold together: the assets where they lean the most, net, in dollars */

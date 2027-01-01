@@ -23,7 +23,7 @@ const { xm } = await import('../server/store.mjs'),
   { levels, toldOrder } = await import('../server/whaleorders.mjs'),
   { didOf } = await import('../server/who.mjs'),
   { sayAlert, sayMove, sayMoves, told, walletIn } = await import('../public/alertwords.js'),
-  { listOf, since } = await import('../public/whalelist.js');
+  { firstWay, listOf, since, sortRows } = await import('../public/whalelist.js');
 for (const [base, mid] of [
   ['BTC', 50000],
   ['ETH', 2100],
@@ -155,6 +155,13 @@ test('the lists of the page', () => {
   assert.match(listOf('mine', whales(), { ...f, said: starsOf([B]) }).html(o), /Opened \$200K/);
   assert.match(listOf('mine', whales(), { said: null, wallets: [] }).html(o), /Follow a whale/);
   assert.deepEqual([since(0, 1000), since(0, 720_000), since(0, 3 * 3600_000), since(0, 2 * 86_400_000)], ['now', '12 min', '3 h', '2 d']); // prettier-ignore
+});
+test('a list sorted by one of its columns', () => {
+  const l = [{ pnl: 5 }, { pnl: null }, { pnl: -9 }, { pnl: 40 }];
+  assert.deepEqual(sortRows(l, 'top', { i: 2, dir: -1 }).map((x) => x.pnl), [40, 5, -9, null]); // prettier-ignore
+  assert.deepEqual(sortRows(l, 'top', { i: 2, dir: 1 }).map((x) => x.pnl), [-9, 5, 40, null]); // prettier-ignore
+  assert.equal(sortRows(l, 'top', null), l);
+  assert.deepEqual([firstWay('top', 2), firstWay('top', 3), firstWay('best', 3), firstWay('waits', 0)], [-1, 1, -1, 1]); // prettier-ignore
 });
 test('a liquidation is measured from the mark price, not from the middle of the book', () => {
   const m = xm.get('hyperliquid:BTC');

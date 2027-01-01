@@ -389,38 +389,17 @@ export function createPayers(o) {
     const b = on(e);
     if (!b) return;
     if (st.pin === b) return o.open(b);
-    st.pin = b;
+    pick(b);
+  });
+  /** the asset somebody asked for, by its name or from the lists. '': all of them again */
+  function pick(b) {
+    st.pin = b || null;
+    o.picked(st.pin);
+    if (!st.l.length) return;
+    place();
     dim();
     hours();
-  });
-  // an asset the picture has no room for: typed, it comes in, and the hours are its own
-  const find = $('#pyFind');
-  find.addEventListener('focus', () =>
-    putIn(
-      $('#pyNames'),
-      [...st.l]
-        .sort((a, b) => b.oi - a.oi)
-        .map((c) => `<option value="${esc(c.base)}"></option>`)
-        .join(''),
-    ),
-  );
-  const take = () => {
-    const q = find.value.trim().toUpperCase(),
-      c = q && st.l.find((x) => x.base.toUpperCase() === q);
-    find.classList.toggle('bad', !!q && !c && !st.l.some((x) => x.base.toUpperCase().startsWith(q)));
-    if (!c) return;
-    st.pin = c.base;
-    find.value = '';
-    find.blur();
-    place();
-    hours();
-  };
-  // picked from the list: at once. Typed: with Enter, as S is an asset too on the way to SOL
-  find.addEventListener('input', (e) => {
-    find.classList.remove('bad');
-    if (!e.inputType || e.inputType === 'insertReplacementText') take();
-  });
-  find.addEventListener('change', take);
+  }
   function hourAt(i) {
     if (i === st.at) return;
     st.at = i;
@@ -440,9 +419,7 @@ export function createPayers(o) {
     const b = e.target.closest('[data-open]');
     if (b) return o.open(b.dataset.open);
     if (e.target.closest('.py-x')) {
-      st.pin = null;
-      dim();
-      hours();
+      pick(null);
     }
   });
   const again = new ResizeObserver(() => {
@@ -468,6 +445,7 @@ export function createPayers(o) {
       hours();
     },
     heat: (b) => heat(b, true),
+    pick,
     /** for the share image */
     told: () => ({ l: st.l, n: st.n }),
   };
