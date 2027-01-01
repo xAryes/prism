@@ -1319,8 +1319,7 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
           if (clearOf(k, k + w, y - HALF, y + HALF)) x = k;
         }
       x ??= at;
-      if (x == null) return;
-      seats.push([x, x + w, y]);
+      if (x != null) seats.push([x, x + w, y]);
       if (line != null) {
         g.strokeStyle = ink;
         g.globalAlpha = hot ? 1 : 0.75;
@@ -1329,7 +1328,7 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
         g.moveTo(line, y);
         g.lineTo(plotW, y);
         g.stroke();
-        if (x < line) {
+        if (x != null && x < line) {
           // the label found its room further back than the order: a thin line leads to it
           g.globalAlpha = 0.4;
           g.lineWidth = 1;
@@ -1345,6 +1344,7 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
         g.fill();
         g.globalAlpha = 1;
       }
+      if (x == null) return; // no room for its label: its line says where it is
       g.fillStyle = hot ? ink : light ? '#fff' : '#0b0b0b';
       g.strokeStyle = ink;
       g.lineWidth = 1;
@@ -1358,7 +1358,8 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
     };
     for (const side of ['buy', 'sell']) {
       const buy = side === 'buy',
-        word = buy ? 'Whale buys' : 'Whale sells',
+        slim = plotW < 480, // a phone: the price of a line is read on the scale
+        word = `${slim ? '' : 'Whale '}${buy ? 'buys' : 'sells'}`.replace(/^./, (c) => c.toUpperCase()),
         out = [];
       let shown = 0;
       for (const o of waits[side]) {
@@ -1370,7 +1371,13 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
         }
         if (++shown > 4) break;
         const x = atLg(lgOfTime(o.t / 1000));
-        label(o, buy, Math.round(y), `${word} ${usd(o.usd)} at ${px(o.px)}`, Math.max(0, Math.min(x ?? 0, right)));
+        label(
+          o,
+          buy,
+          Math.round(y),
+          `${word} ${usd(o.usd)}${slim ? '' : ` at ${px(o.px)}`}`,
+          Math.max(0, Math.min(x ?? 0, right)),
+        );
       }
       const far = out[0]; // the largest of all is out of sight: it is said at the edge of the chart, with how far it is
       if (far && far === waits[side].find((o) => candles.priceToCoordinate(o.px) != null))
@@ -1378,7 +1385,7 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
           far,
           buy,
           buy ? plotH - 14 : top + HALF,
-          `${buy ? '↓' : '↑'} ${word} ${usd(far.usd)} at ${px(far.px)}, ${pct(far.off, 1)}`,
+          `${buy ? '↓' : '↑'} ${word} ${usd(far.usd)} at ${px(far.px)}${slim ? '' : `, ${pct(far.off, 1)}`}`,
           null,
         );
     }
