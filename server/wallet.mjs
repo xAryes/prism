@@ -57,9 +57,9 @@ export function tell(a, states, book, fills, market) {
       base: m.base,
       side: s > 0 ? 'long' : 'short',
       usd: Math.round(Math.abs(s) * at),
-      px: r(at / m.mult),
-      e: r(e / m.mult),
-      liq: liq > 0 ? r(liq / m.mult) : null,
+      px: r(at / m.mult, 7),
+      e: r(e / m.mult, 7),
+      liq: liq > 0 ? r(liq / m.mult, 7) : null,
       off: liq > 0 ? r(liq / at - 1, 4) : null,
       pnl: Math.round(s * (at - e)),
       fund: Math.round(num(x.cumFunding?.sinceOpen) || 0), // paid when above zero
@@ -83,8 +83,33 @@ export function tell(a, states, book, fills, market) {
     pos: pos
       .sort((p, q) => q.usd - p.usd)
       .slice(0, 40)
-      .map(({ k, ...p }) => ({ ...p, last: last[k] ?? null })),
+      .map((p) => ({ ...p, last: last[p.k] ?? null })),
   };
+}
+/** Every order of an account that waits, the nearest to the price first, its stops included: what whoever owns it wants to see. whaleorders.mjs tells only the large ones, added up.
+ *  list: frontendOpenOrders · market(k), as for tell() → { n: how many, list: the first of them }. usd: null for a stop that closes whatever is held by then */
+export function ordersIn(list, market, most = 40) {
+  const out = [];
+  for (const o of list || []) {
+    const m = market(o.coin),
+      now = m && (m.mid ?? m.mark),
+      px = num(o.isTrigger ? o.triggerPx : o.limitPx),
+      q = num(o.sz);
+    if (!(now > 0) || !(px > 0)) continue; // a spot order, or a market Prism does not list
+    out.push({
+      k: o.coin,
+      base: m.base,
+      side: o.side === 'B' ? 'buy' : 'sell',
+      kind: !o.isTrigger ? 'limit' : /^take/i.test(o.orderType || '') ? 'take' : 'stop',
+      usd: q > 0 ? Math.round(q * px) : null,
+      px: r(px / m.mult, 7),
+      off: r(px / now - 1, 4),
+      t: o.timestamp,
+      close: !!(o.reduceOnly || o.isPositionTpsl) || undefined,
+    });
+  }
+  out.sort((p, q) => Math.abs(p.off) - Math.abs(q.off));
+  return { n: out.length, list: out.slice(0, most) };
 }
 /** null: not an address · 'wait': too many of them in a minute */
 export function walletOf(address) {
@@ -105,12 +130,13 @@ export function walletOf(address) {
     hl({ type: 'userFills', user: a }, 0),
     ordersOf(a, true, 0),
   ]).then(([s, x, book, fills, orders]) => {
-    const w = tell(a, [s, x], book, fills, (k) => xm.get(`hyperliquid:${k}`)),
+    const market = (k) => xm.get(`hyperliquid:${k}`),
+      w = tell(a, [s, x], book, fills, market),
       wait = levels(orders, t, Math.min(100_000, Math.max(500, w.av * 0.02)))
         .map((o) => toldOrder(a, o))
         .filter(Boolean)
         .sort((p, q) => q.usd - p.usd);
-    return { ...w, wait: wait.slice(0, 8), waits: wait.length };
+    return { ...w, wait: wait.slice(0, 8), waits: wait.length, orders: ordersIn(orders, market) };
   });
   memo.set(a, { at: t, v });
   v.catch(() => memo.delete(a));
