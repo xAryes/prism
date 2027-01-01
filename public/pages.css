@@ -1135,8 +1135,105 @@ div.sm-c:hover {
 }
 /* the whales one by one (whalelist.js): a row is a wallet */
 .page.ps[data-v='whales'] :is(#psGroup, .ps-l .tablecard),
-.page.ps[data-v='assets'] :is(#psList, #psWhales) {
+.page.ps[data-v='assets'] :is(#psList, #psWhales, #psFind) {
   display: none;
+}
+/* two lines over the whales: what is shown and the search, then which of them */
+.page.ps[data-v='whales'] .ps-l .filters {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.page.ps[data-v='whales'] #psList {
+  flex-basis: 100%;
+}
+.page.ps[data-v='whales'] .wr-sep {
+  display: none;
+}
+/* any wallet, by its address */
+#psFind {
+  position: relative;
+  flex: 1;
+  min-width: 190px;
+}
+#psFind .ic {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  color: var(--muted);
+  pointer-events: none;
+}
+#psFind .field {
+  width: 100%;
+  padding-left: 31px;
+}
+#psFind.bad .field {
+  border-color: var(--dn);
+}
+/* what the best of the month hold, as one */
+.wr-net {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 10px 14px 11px 12px;
+  border-bottom: 1px solid var(--line2);
+  font: 400 13px var(--sans);
+  letter-spacing: -0.008em;
+  color: var(--muted);
+}
+.wr-net > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.wr-net :is(.logo, .mono) {
+  width: 18px;
+  height: 18px;
+  font-size: 6px;
+}
+.wr-net b {
+  font: 600 13px var(--sans);
+  color: var(--fg);
+}
+.wr-net b.n {
+  font: 500 13px var(--mono);
+  letter-spacing: -0.03em;
+}
+.wr-net i {
+  font-style: normal;
+  font-weight: 500;
+}
+.wr-net i.up {
+  color: var(--up);
+}
+.wr-net i.dn {
+  color: var(--dn);
+}
+.wr-at {
+  display: none;
+}
+.pw-all {
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: 400 13px var(--sans);
+  letter-spacing: -0.008em;
+  color: var(--muted);
+}
+.pw-all:hover {
+  color: var(--fg);
+}
+.pw-r.pw-o {
+  grid-template-columns: minmax(150px, 1.6fr) repeat(4, minmax(64px, 1fr));
+}
+.pw-r.pw-o.hd {
+  margin-top: 10px;
 }
 .wr-sep {
   width: 1px;
@@ -1353,6 +1450,16 @@ div.sm-c:hover {
   }
   .wr.mv > :nth-child(5) {
     display: none;
+  }
+  .wr.wt > b > .wr-at {
+    display: inline;
+    color: var(--muted);
+  }
+  .wr.wt > :nth-child(6)::after {
+    content: ' away' !important;
+  }
+  .wr.bs > :nth-child(6)::after {
+    content: ' in 7 days' !important;
   }
   .wr.mv > .ago::after {
     content: ' ago';
@@ -4214,10 +4321,70 @@ button.py-n {
   text-align: right;
   white-space: nowrap;
 }
-button:is(.tp-r1, .tp-r2) {
+/* who is behind an order, and what it did with it */
+.tp-w {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 500 12.5px var(--mono);
+  letter-spacing: -0.03em;
+  color: var(--fg);
+  white-space: nowrap;
+}
+button.tp-w {
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line2);
+  text-underline-offset: 3px;
+}
+button.tp-w:hover {
+  text-decoration-color: currentColor;
+}
+.tape .tp-who {
+  max-width: 290px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-left: 22px;
+  color: var(--fg2);
+}
+.tape th:nth-child(6) {
+  padding-left: 22px;
+}
+.tape .tp-who span:not(.tp-w),
+.tp-by span:not(.tp-w) {
+  margin-left: 9px;
+  font: 400 13px var(--sans);
+  letter-spacing: -0.008em;
+  color: var(--fg2);
+}
+:is(.tp-who, .tp-by) i {
+  font-style: normal;
+}
+:is(.tp-who, .tp-by) i.up {
+  color: var(--up);
+}
+:is(.tp-who, .tp-by) i.dn {
+  color: var(--dn);
+}
+.tp-by {
+  grid-column: 2 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 17px;
+}
+.tp-r2:has(.tp-by) {
+  height: 46px;
+  align-content: center;
+  row-gap: 2px;
+}
+button:is(.tp-r1, .tp-r2),
+.tp-r2[role] {
   cursor: pointer;
 }
-button:is(.tp-r1, .tp-r2):hover {
+button:is(.tp-r1, .tp-r2):hover,
+.tp-r2[role]:hover {
   background: var(--hover);
 }
 .tp-d {
@@ -4297,7 +4464,12 @@ button:is(.tp-r1, .tp-r2):hover {
   opacity: 0.85;
 }
 @container tpl (max-width: 940px) {
-  .tape > * > tr:not(.empty) > :is(:nth-child(6), :nth-child(7)) {
+  .tape > * > tr:not(.empty) > :nth-child(7) {
+    display: none;
+  }
+}
+@container tpl (max-width: 760px) {
+  .tape > * > tr:not(.empty) > :nth-child(6) {
     display: none;
   }
   .tape > * > tr:not(.empty) > :nth-child(5) {

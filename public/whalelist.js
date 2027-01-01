@@ -17,12 +17,16 @@ const HEADS = {
   near: ['Position', 'Liquidated at', 'Profit', 'To liquidation'],
   moves: ['What it did', 'Size', 'Result', 'Ago'],
   mine: ['Biggest position', 'Last change', 'Profit', 'To liquidation'],
+  best: ['Biggest position', 'Return, 30 days', 'Profit, 30 days', 'Profit, 7 days'],
+  waits: ['Waits to', 'At', 'Size', 'Away'],
 };
 const TIPS = {
   top: 'What it has open on Hyperliquid, its positions of $100K or more added up',
   near: 'The price at which Hyperliquid closes this position by force',
   moves: 'How much was bought or sold',
   mine: 'The last change of $100K or more, over a week',
+  best: 'Of what the account is worth. Hyperliquid’s own count',
+  waits: 'The price of its order. The average one when it has left several close to each other',
 };
 const edge = (p) =>
   !p
@@ -34,10 +38,21 @@ const edge = (p) =>
         : [far(p.off), Math.abs(p.off) < 0.05 ? '' : 'q'];
 const pos = (p, mark, { more = 0, word = '', size = true } = {}) =>
   p
-    ? `<span class="wr-p">${word ? `<em>${word}</em>` : ''}${mark(p.base)}<b>${esc(p.base)}</b><i class="${p.side === 'long' ? 'up' : 'dn'}">${p.side}</i>${size ? `<b class="n">${usd(p.usd)}</b>` : ''}${more > 0 ? `<small data-tip="and ${more} more position${more > 1 ? 's' : ''} of $100K or more">+${more}</small>` : ''}</span>`
-    : '<span class="wr-p"><em>Nothing of $100K or more</em></span>';
+    ? `<span class="wr-p">${word ? `<em>${word}</em>` : ''}${mark(p.base)}<b>${esc(p.base)}</b><i class="${p.side === 'long' ? 'up' : 'dn'}">${p.side}</i>${size ? `<b class="n">${usd(p.usd)}</b>` : ''}${more > 0 ? `<small data-tip="and ${more} more position${more > 1 ? 's' : ''}">+${more}</small>` : ''}</span>`
+    : '<span class="wr-p"><em>Nothing open now</em></span>';
+/** who made the most in a month, as one: where they lean the most */
+const together = (b, mark) =>
+  b?.net.length
+    ? `<div class="wr-net"><span>Together they are</span>${b.net
+        .slice(0, 3)
+        .map(
+          (x) =>
+            `<span data-tip="${x.long} of them long, ${x.short} short. The difference, in dollars">${mark(x.base)}<b>${esc(x.base)}</b><i class="${x.usd > 0 ? 'up' : 'dn'}">${x.usd > 0 ? 'long' : 'short'}</i><b class="n">${usd(Math.abs(x.usd))}</b></span>`,
+        )
+        .join('')}</div>`
+    : '';
 
-/** list: top, near, moves or mine · d: /api/whales · f: { said: { list, moves }, wallets } of the wallets followed → { rows, html({ mark, on: the wallet beside the list, follows }) } */
+/** list: top, best, waits, near, moves or mine · d: /api/whales · f: { said: { list, moves }, wallets } of the wallets followed → { rows, html({ mark, on: the wallet beside the list, follows }) } */
 export function listOf(list, d, f) {
   const mine = list === 'mine',
     rows = !d
@@ -46,11 +61,15 @@ export function listOf(list, d, f) {
         ? f.wallets.map((a) => f.said?.list.find((x) => x.a === a) || { a, n: shortOf(a), wait: !f.said })
         : list === 'top'
           ? d.who || []
-          : list === 'near'
-            ? (d.near || []).map((p) => ({ a: p.a, n: p.n, p, pnl: p.pnl }))
-            : (d.moves || []).map((m) => ({ a: m.a, n: shortOf(m.a), m }));
+          : list === 'best'
+            ? d.best?.list || []
+            : list === 'waits'
+              ? (d.wait || []).map((o) => ({ a: o.a, n: o.n, o }))
+              : list === 'near'
+                ? (d.near || []).map((p) => ({ a: p.a, n: p.n, p, pnl: p.pnl }))
+                : (d.moves || []).map((m) => ({ a: m.a, n: shortOf(m.a), m }));
   const cells = (x, mark) => {
-    if (x.m) {
+    if (x.m?.kind) {
       const m = x.m;
       return [
         pos(m, mark, { word: DID[m.kind], size: false }),
@@ -59,6 +78,22 @@ export function listOf(list, d, f) {
         [since(m.t), since(m.t) === 'now' ? 'q' : 'q ago'],
       ];
     }
+    if (x.o) {
+      const o = x.o;
+      return [
+        `<span class="wr-p"><i class="${o.side === 'buy' ? 'up' : 'dn'}">${o.side === 'buy' ? 'Buy' : 'Sell'}</i>${mark(o.base)}<b>${esc(o.base)}</b>${o.close ? `<em data-tip="This order only closes a position">to close its ${o.side === 'buy' ? 'short' : 'long'}</em>` : ''}</span>`,
+        [px(o.px), ''],
+        [usd(o.usd), ''],
+        [`<span class="wr-at">at ${px(o.px)}, </span>${far(o.off)}`, Math.abs(o.off) < 0.02 ? '' : 'q'],
+      ];
+    }
+    if (list === 'best')
+      return [
+        x.at ? pos(x.p, mark, { more: x.n1 - 1 }) : '<span class="wr-p"><em>Reading…</em></span>',
+        [pct(x.roi, 0), 'q'],
+        [much(x.m), cls(x.m)],
+        [much(x.w), cls(x.w)],
+      ];
     const m = mine && f.said?.moves.find((y) => y.a === x.a);
     return [
       x.wait ? '<span class="wr-p"><em>Reading…</em></span>' : pos(x.p, mark, { more: x.n1 - 1 }),
@@ -76,7 +111,7 @@ export function listOf(list, d, f) {
   const row = (x, { mark, on, follows }) => {
     const y = follows(x.a),
       [p, ...c] = cells(x, mark);
-    return `<div class="wr${x.m ? ' mv' : ''}${x.a === on ? ' on' : ''}" data-a="${esc(x.a)}"><button type="button" class="star${y ? ' on' : ''}" aria-pressed="${y}" aria-label="${y ? 'Stop following' : 'Follow'} ${esc(x.n)}">${ic('star')}</button><button type="button" class="wr-a" aria-label="Open ${esc(x.n)}">${esc(x.n)}</button>${p}${c.map(([v, k]) => `<b class="${k}">${v}</b>`).join('')}${ic('right')}</div>`;
+    return `<div class="wr${x.m?.kind ? ' mv' : x.o ? ' wt' : list === 'best' ? ' bs' : ''}${x.a === on ? ' on' : ''}" data-a="${esc(x.a)}"><button type="button" class="star${y ? ' on' : ''}" aria-pressed="${y}" aria-label="${y ? 'Stop following' : 'Follow'} ${esc(x.n)}">${ic('star')}</button><button type="button" class="wr-a" aria-label="Open ${esc(x.n)}">${esc(x.n)}</button>${p}${c.map(([v, k]) => `<b class="${k}">${v}</b>`).join('')}${ic('right')}</div>`;
   };
   return {
     rows,
@@ -85,14 +120,14 @@ export function listOf(list, d, f) {
       if (!rows.length)
         return `<div class="wr-no">${
           mine
-            ? '<b>Follow a whale</b><span>Press the star of a whale. Prism rings when it opens, adds, cuts or closes $100K or more, here and on Telegram.</span>'
+            ? '<b>Follow a whale</b><span>Press the star of a whale, or paste any wallet above and follow it. Prism rings when it opens, adds, cuts or closes $100K or more, here and on Telegram.</span>'
             : !d?.accounts || list === 'top'
               ? '<span>Reading the largest accounts…</span>'
               : list === 'moves'
                 ? '<span>Nothing yet. A change of $500K or more shows here once a wallet has been read twice.</span>'
-                : '<span>None right now.</span>'
+                : `<span>${{ best: 'Reading who made the most in the last 30 days…', waits: 'Reading their open orders…' }[list] || 'None right now.'}</span>`
         }</div>`;
-      return `<div class="wr hd"><span></span><span>Wallet</span><span>${h[0]}</span><span data-tip="${TIPS[list]}">${h[1]}</span><span>${h[2]}</span><span>${h[3]}</span><span></span></div>${rows.map((x) => row(x, o)).join('')}`;
+      return `${list === 'best' ? together(d?.best, o.mark) : ''}<div class="wr hd"><span></span><span>Wallet</span><span>${h[0]}</span><span data-tip="${TIPS[list]}">${h[1]}</span><span>${h[2]}</span><span>${h[3]}</span><span></span></div>${rows.map((x) => row(x, o)).join('')}`;
     },
   };
 }

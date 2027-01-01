@@ -541,6 +541,24 @@ export function createPositions(o) {
     whales();
     $('#psWhales').scrollTop = 0;
   });
+  // any wallet, by its address: opened as soon as it is pasted
+  const find = $('#psFind'),
+    ask = find.elements.w,
+    look = (say) => {
+      const a = ask.value.trim().match(/0x[0-9a-f]{40}(?![0-9a-f])/i)?.[0]; // a link to an explorer holds one too
+      find.classList.toggle('bad', !!say && !a && !!ask.value.trim());
+      if (!a) return;
+      ask.value = '';
+      ask.blur();
+      wallet.open(a);
+      whales();
+    };
+  find.addEventListener('submit', (e) => {
+    e.preventDefault();
+    look(true);
+  });
+  ask.addEventListener('input', () => look(false));
+  ask.addEventListener('change', () => look(true));
   press('#psGroup', (v) => {
     st.group = v;
     keep();

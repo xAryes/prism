@@ -764,8 +764,12 @@
                       <th>Side</th>
                       <th class="r">Size</th>
                       <th class="r">Price</th>
+                      <th
+                        data-tip="The wallet behind the order, and what it did with it. Hyperliquid and Lighter say it, the other DEXs do not"
+                      >
+                        Who
+                      </th>
                       <th class="r">Quantity</th>
-                      <th class="r" data-tip="From the DEX's own clock to this machine">Delay</th>
                     </tr>
                   </thead>
                   <tbody id="tapeBody"></tbody>
@@ -973,8 +977,22 @@
                   ><button type="button" data-v="assets">By asset</button>
                 </div>
                 <span class="wr-sep"></span>
+                <form id="psFind" role="search">
+                  <i data-ic="search"></i
+                  ><input
+                    class="field"
+                    name="w"
+                    placeholder="Paste any Hyperliquid wallet, 0x…"
+                    aria-label="A Hyperliquid wallet"
+                    autocomplete="off"
+                    spellcheck="false"
+                    maxlength="80"
+                  />
+                </form>
                 <div class="seg" id="psList" role="group" aria-label="Which whales">
                   <button type="button" data-v="top">Biggest</button
+                  ><button type="button" data-v="best">Best traders</button
+                  ><button type="button" data-v="waits">Orders</button
                   ><button type="button" data-v="near">Near liquidation</button
                   ><button type="button" data-v="moves">Just moved</button
                   ><button type="button" data-v="mine">Following <b></b></button>

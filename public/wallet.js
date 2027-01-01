@@ -1,7 +1,8 @@
-// One of the large accounts, in place of the asset picked on the Positions page: what it has made since its first day, as light above and below zero, then what
+// One account of Hyperliquid, a whale or any other, in place of the asset picked on the Whales page: what it has made since its first day, as light above and below zero, then what
 // it holds, what that has cost in funding, and when each was last traded. server/wallet.mjs reads it; nothing here says who is behind an address.
 import { esc, usd, px, pct, cls } from './format.js';
 import { figure } from './insight.js';
+import { since } from './whalelist.js';
 import { BAYER, cells as sheet, clamp, rgb, shades, still } from './light.js';
 
 const CELL = 3,
@@ -127,12 +128,15 @@ export function createWallet(o) {
       for (const id of ['#pwFig', '#pwRows', '#pwMarks', '#pwDays']) putIn($(id), '');
       return;
     }
-    const p = w.pos[0];
+    const p = w.pos[0],
+      never = !p && !w.made && !w.av; // an address Hyperliquid has never seen trade
     putIn(
       $('#pwSay'),
-      `<h2>${esc(sayOf(w))}.</h2><p>${
+      `<h2>${never ? 'This wallet has never traded on Hyperliquid' : esc(sayOf(w))}.</h2><p>${
         !p
-          ? 'It has closed what it held.'
+          ? never
+            ? 'Prism reads the perps of Hyperliquid only, for now.'
+            : 'It has closed what it held.'
           : `Entered at <b>${px(p.e)}</b>.${
               p.liq && p.off
                 ? ` Liquidated at <b>${px(p.liq)}</b>, if ${esc(p.base)} ${p.off < 0 ? 'falls' : 'rises'} <b>${pct(Math.abs(p.off), 1).replace('+', '')}</b>.`
@@ -162,17 +166,30 @@ export function createWallet(o) {
           'Its value on Hyperliquid now',
         ),
     );
+    const few = w.wait?.length ? 6 : 12; // what it waits for has its place on the screen too
     putIn(
       $('#pwRows'),
       `<div class="pw-r hd"><span>Holds</span><span>Size</span><span>Entry</span><span>Profit</span><span>Funding</span><span>Liq. at</span></div>${w.pos
-        .slice(0, 12)
+        .slice(0, st.all ? 40 : few)
         .map(
           (q) =>
             `<div class="pw-r" data-b="${esc(q.base)}"><span class="nm">${o.mark(q.base)}<b>${esc(q.base)}</b><i class="${q.side === 'long' ? 'up' : 'dn'}">${q.side}</i></span><b>${usd(q.usd)}</b><b class="q">${px(q.e)}</b><b class="${cls(q.pnl)}">${much(q.pnl)}</b><b class="q">${much(-q.fund)}</b><b class="q">${q.liq ? px(q.liq) : 'far'}</b></div>`,
         )
-        .join('')}${w.n1 > 12 ? `<div class="sub">and ${w.n1 - 12} smaller</div>` : ''}`,
+        .join(
+          '',
+        )}${w.pos.length > few ? `<button type="button" class="pw-all">${st.all ? 'Show fewer' : `and ${w.n1 - few} smaller`}</button>` : ''}${waiting(w)}`,
     );
   }
+  /** its orders that wait, the largest first: what it would do next */
+  const waiting = (w) =>
+    w.wait?.length
+      ? `<div class="pw-r pw-o hd"><span>Waits to</span><span>Size</span><span>At</span><span>Away</span><span>Since</span></div>${w.wait
+          .map(
+            (q) =>
+              `<div class="pw-r pw-o" data-b="${esc(q.base)}"><span class="nm"><i class="${q.side === 'buy' ? 'up' : 'dn'}">${q.side === 'buy' ? 'Buy' : 'Sell'}</i>${o.mark(q.base)}<b>${esc(q.base)}</b></span><b>${usd(q.usd)}</b><b class="q">${px(q.px)}</b><b class="q">${pct(q.off, 1)}</b><b class="q">${since(q.t)}</b></div>`,
+          )
+          .join('')}${w.waits > w.wait.length ? `<div class="sub">and ${w.waits - w.wait.length} more</div>` : ''}`
+      : '';
   function starred() {
     const on = !!st.a && o.follows(st.a),
       b = $('#pwFollow');
@@ -206,8 +223,8 @@ export function createWallet(o) {
       if (!st.d)
         putIn(
           $('#pwSay'),
-          r?.status === 404
-            ? '<h2>Prism does not follow this wallet.</h2><p>It follows the Hyperliquid accounts with $500K open or more.</p>'
+          r?.status === 429
+            ? '<h2>Too many wallets at once.</h2><p>Hyperliquid answers so many a minute. This one is asked again in a moment.</p>'
             : '<h2>Hyperliquid did not answer.</h2><p>It is asked again in a moment.</p>',
         );
       return;
@@ -226,7 +243,7 @@ export function createWallet(o) {
       if (!quiet) o.moved(a);
       return;
     }
-    Object.assign(st, { a, d: null, at: 0, hot: -1, grow: 0 });
+    Object.assign(st, { a, d: null, at: 0, hot: -1, grow: 0, all: false });
     $('#psAsset').hidden = true;
     $('#psWallet').hidden = false;
     $('#pwHover').textContent = '';
@@ -249,6 +266,10 @@ export function createWallet(o) {
   $('#pwBack').addEventListener('click', () => close());
   $('#pwFollow').addEventListener('click', () => st.a && o.follow(st.a));
   $('#pwRows').addEventListener('click', (e) => {
+    if (e.target.closest('.pw-all')) {
+      st.all = !st.all;
+      return words();
+    }
     const b = e.target.closest('[data-b]')?.dataset.b;
     if (b) o.pick(b);
   });

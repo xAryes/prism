@@ -104,6 +104,7 @@ import {
 import { createHist } from '/coinhist.js';
 import * as INS from '/insight.js';
 import { createPositions } from '/positions.js';
+import { isWallet } from '/wallet.js';
 import { createWhen } from '/when.js';
 import { createFunding } from '/funding.js';
 
@@ -836,6 +837,7 @@ function connect() {
     }
     onTrades(d.map(tradeOne), old);
   }); // the first batch is each market's last trades: only the ones not held yet
+  on('who', (d) => whoIs(d));
   on('refs', (d) => {
     S.refs = d;
     dirty.pulse = true;
@@ -2296,6 +2298,26 @@ function inTime(list, t) {
   if (i) list.splice(i, 0, t);
   else list.unshift(t);
 }
+/** what the account of an order did with it, and what it holds now (server/who.mjs) */
+const didSay = (t) => {
+  const d = t.did;
+  if (!d) return '';
+  const it = `<i class="${d.side === 'long' ? 'up' : 'dn'}">${d.side}</i>`;
+  return d.kind === 'opened'
+    ? `opened a ${it}`
+    : d.kind === 'closed'
+      ? `closed its ${it}`
+      : d.kind === 'turned'
+        ? `turned ${it}, ${usd(d.usd)}`
+        : `${d.kind === 'added' ? 'added to' : 'cut'} its ${it}, now ${usd(d.usd)}`;
+};
+/** the account of an order, where the DEX says it: a press opens it. Lighter numbers its accounts, and has no page for them */
+const whoBtn = (t) =>
+  isWallet(t.a)
+    ? `<button type="button" class="tp-w" data-w="${esc(t.a)}">${esc(t.a.slice(0, 6))}…${esc(t.a.slice(-4))}</button>`
+    : t.a != null && t.did
+      ? `<span class="tp-w">account ${esc(t.a)}</span>`
+      : '';
 const orderId = (t) => `${t.venue}|${t.sym}|${t.t}|${t.side}`;
 /** the Tape's own list: every trade of the Solana venues and the large orders of the exchanges. Those of $10K or more are added up by asset and by venue */
 function toTape(t, old = false) {
@@ -2340,7 +2362,7 @@ const tapeScale = (rows) => {
   $('#tapeBody').style.setProperty('--z', (64 / top).toPrecision(4));
 };
 const tapeRow = (t, fresh) =>
-  `<tr class="${fresh ? 'fresh' : ''}${t.usd >= 100_000 || (t.liq && (S.tapeF.side !== 'liq' || t.usd >= 10_000)) ? ` big${t.usd >= 1e6 ? ' huge' : ''} ${t.side}` : t.usd < 10 ? ' dust' : ''}" data-k="${esc(t.venue + ':' + t.sym)}"><td class="sub">${hms(t.t)}</td><td>${mk(rowOf(t))}</td><td class="side-${t.side}">${t.liq ? `${t.side === 'buy' ? 'Short' : 'Long'}<span class="lqd"> liquidated</span>` : t.side === 'buy' ? 'Buy' : 'Sell'}${t.n > 1 ? ` <span class="sub" data-tip="${t.liq ? `Closed in ${t.n} pieces at once` : `${t.n} trades at the same instant, added up`}">${t.n} fills</span>` : ''}</td><td class="r tp-z"><i style="--u:${Math.round(t.usd)}"></i>${usd(t.usd)}</td><td class="r">${px(t.p)}</td><td class="r sub">${qty(t.q)}</td><td class="r sub">${t.lag != null ? ms(t.lag) : '--'}</td></tr>`;
+  `<tr class="${fresh ? 'fresh' : ''}${t.usd >= 100_000 || (t.liq && (S.tapeF.side !== 'liq' || t.usd >= 10_000)) ? ` big${t.usd >= 1e6 ? ' huge' : ''} ${t.side}` : t.usd < 10 ? ' dust' : ''}" data-k="${esc(t.venue + ':' + t.sym)}"><td class="sub"${t.lag != null ? ` data-tip="It reached Prism in ${ms(t.lag)}"` : ''}>${hms(t.t)}</td><td>${mk(rowOf(t))}</td><td class="side-${t.side}">${t.liq ? `${t.side === 'buy' ? 'Short' : 'Long'}<span class="lqd"> liquidated</span>` : t.side === 'buy' ? 'Buy' : 'Sell'}${t.n > 1 ? ` <span class="sub" data-tip="${t.liq ? `Closed in ${t.n} pieces at once` : `${t.n} trades at the same instant, added up`}">${t.n} fills</span>` : ''}</td><td class="r tp-z"><i style="--u:${Math.round(t.usd)}"></i>${usd(t.usd)}</td><td class="r">${px(t.p)}</td><td class="tp-who">${whoBtn(t)}${t.did ? `<span>${didSay(t)}</span>` : ''}</td><td class="r sub">${qty(t.q)}</td></tr>`;
 // 120 rows are drawn and more as you scroll down; on a phone 40, so that what stands under the list can be reached. While you read further down the list stays still and new trades wait behind a button
 const TAPE_ROWS = matchMedia('(max-width: 899px)').matches ? 40 : 120,
   TP = {
@@ -2435,6 +2457,18 @@ async function loadOrders() {
   S.tape = [...S.tape, ...old].sort((x, y) => y.t - x.t).slice(0, 5000);
   if (S.view === 'flow') renderTape(true);
 }
+/** what the account of a large order did, known half a second after the order */
+function whoIs(d) {
+  const id = orderId(d),
+    same = (t) => orderId(t) === id && (t.a == null || t.a === d.a),
+    t = S.tape.slice(0, 600).find(same),
+    b = S.big.top.find(same);
+  for (const x of [t, b]) if (x) Object.assign(x, { a: d.a, did: d.did });
+  const i = t ? TP.rows.indexOf(t) : -1,
+    el = i >= 0 && $('#tapeBody').children[i];
+  if (el) el.querySelector('.tp-who').innerHTML = `${whoBtn(t)}<span>${didSay(t)}</span>`;
+  if (b) renderFlowSide();
+}
 let sideAt = 0;
 const TPG = { b: null },
   tapePage = () =>
@@ -2450,6 +2484,8 @@ const TPG = { b: null },
       inks: () => ({ up: cv('--up'), dn: cv('--dn') }),
       open: (k) => coinOf(k),
       asset: (b) => openCoin(b),
+      wallet: (w) => openWallet(w),
+      who: (t) => [whoBtn(t), didSay(t)],
     }));
 /** the large orders since the server listens to them, an hour at most, over the DEXs picked (tape.js) */
 function renderFlowSide(now) {
@@ -3993,6 +4029,21 @@ const realAll = () => {
 setInterval(() => {
   if (LAYERS.topliq && !document.hidden) realAll();
 }, 60_000);
+/** where the large accounts wait to buy and to sell, on each large chart (the page of an asset has them with the rest, bigOf) */
+async function waitsFor(ch, base) {
+  if (!ch || !base || !LAYERS.waits) return;
+  const d = await fetch(`/api/waits?base=${encodeURIComponent(base)}`)
+    .then((x) => (x.ok ? x.json() : null))
+    .catch(() => null);
+  if (d && ch.cur?.base === base) ch.setWaits(d, openWallet);
+}
+const waitsAll = () => {
+  if (S.view === 'chart') for (const p of tv.panes) waitsFor(p.chart, S.rows.get(p.k)?.base);
+  if (S.view === 'coin') waitsFor(COIN.chart, COIN.base);
+};
+setInterval(() => {
+  if (!document.hidden) waitsAll();
+}, 45_000);
 async function loadPane(p) {
   const r = S.rows.get(p.k);
   if (!r || !tv.panes.includes(p)) return;
@@ -4005,6 +4056,7 @@ async function loadPane(p) {
   if (p.z) p.chart.zoomTo(p.z);
   paneLiq(p);
   realLiqs(p.chart, r.base);
+  waitsFor(p.chart, r.base);
   p.chart.setEvents(chartEvents(r));
   AL.sync();
   p.chart.setBubbles(S.bubbles, tradesFor(r.k).slice().reverse());
@@ -6193,6 +6245,7 @@ $('#tvBook').addEventListener('click', () => {
 });
 // ------------------------------------------------------------------ chart layers and the ruler, the same on every chart
 const LAYER_DEFS = [
+  ['Whales', [['waits', 'Their waiting orders', 'where they wait to buy and sell, on Hyperliquid']]],
   [
     'Liquidations',
     [
@@ -6287,6 +6340,7 @@ document.addEventListener('change', (e) => {
   setLayer(i.dataset.layer, i.checked);
   syncLayerUI();
   if (i.dataset.layer === 'topliq') realAll();
+  if (i.dataset.layer === 'waits') waitsAll();
   if ((i.dataset.layer === 'heat' || i.dataset.layer === 'levels') && i.checked) {
     loadLiq();
     if (xp.chart && S.open) liqFor(xp.chart, S.open, xp.tf);
@@ -6379,6 +6433,7 @@ async function loadCoinChart(base) {
   COIN.chart.setEvents(chartEvents(src));
   coinLiq();
   realLiqs(COIN.chart, base);
+  waitsFor(COIN.chart, base);
 }
 async function coinLiq() {
   const src = COIN.src,
@@ -7157,6 +7212,9 @@ function renderPalette() {
     const exact = pal.list.some((r) => (r.coin || r.base) === q);
     pal.list = exact ? [...pal.list.slice(0, 1), ...pages, ...pal.list.slice(1)] : [...pages, ...pal.list];
   }
+  // the address of a wallet, alone or in a link
+  const wallet = $('#palInput').value.match(/0x[0-9a-f]{40}(?![0-9a-f])/i)?.[0];
+  if (wallet) pal.list = [{ wallet: wallet.toLowerCase() }];
   // a line that asks for something: a chart at a timeframe, a price alert, the cost of a trade
   const cmd =
     q &&
@@ -7185,11 +7243,13 @@ function renderPalette() {
       .map((r, i) =>
         r.cmd
           ? cmdRow(r, i)
-          : r.page
-            ? `<div class="pal-row pal-page${i === pal.i ? ' on' : ''}" data-i="${i}"><b>${r.l}</b><span class="sub">page</span><span></span><span class="sub">${r.key}</span></div>`
-            : r.coin
-              ? `<div class="pal-row pal-coin${i === pal.i ? ' on' : ''}" data-i="${i}">${mk(r.r, { venue: false })}<span class="sub">across ${r.n} DEX${r.n > 1 ? 's' : ''}</span><span class="${cls(r.r.ch24, 1)}">${pct(r.r.ch24, 1)}</span><span class="sub">${usd(r.oi)} OI</span></div>`
-              : `<div class="pal-row${i === pal.i ? ' on' : ''}" data-i="${i}">${mk(r)}<span>${px(r.mid)}</span><span class="${cls(r.ch24, 1)}">${pct(r.ch24, 1)}</span><span class="sub">${usd(r.oi)} OI</span></div>`,
+          : r.wallet
+            ? `<div class="pal-row pal-page pal-cmd on" data-i="${i}"><b>${ic('search')}Open wallet ${esc(r.wallet.slice(0, 6))}…${esc(r.wallet.slice(-4))}</b><span class="sub">on Hyperliquid</span></div>`
+            : r.page
+              ? `<div class="pal-row pal-page${i === pal.i ? ' on' : ''}" data-i="${i}"><b>${r.l}</b><span class="sub">page</span><span></span><span class="sub">${r.key}</span></div>`
+              : r.coin
+                ? `<div class="pal-row pal-coin${i === pal.i ? ' on' : ''}" data-i="${i}">${mk(r.r, { venue: false })}<span class="sub">across ${r.n} DEX${r.n > 1 ? 's' : ''}</span><span class="${cls(r.r.ch24, 1)}">${pct(r.r.ch24, 1)}</span><span class="sub">${usd(r.oi)} OI</span></div>`
+                : `<div class="pal-row${i === pal.i ? ' on' : ''}" data-i="${i}">${mk(r)}<span>${px(r.mid)}</span><span class="${cls(r.ch24, 1)}">${pct(r.ch24, 1)}</span><span class="sub">${usd(r.oi)} OI</span></div>`,
       )
       .join('') || '<div class="note">No market found.</div>';
   $('#palList .on')?.scrollIntoView({ block: 'nearest' });
@@ -7236,6 +7296,7 @@ function pickPalette(chart) {
   if (!r) return;
   closePalette();
   if (r.cmd) return runCommand(r.cmd);
+  if (r.wallet) return openWallet(r.wallet);
   if (r.page) return r.page === 'alerts' ? AL.open() : goView(r.page);
   if (r.coin) return chart ? openChart(r.r.k) : openCoin(r.coin);
   if (chart || S.view === 'chart') openChart(r.k);
@@ -7642,6 +7703,8 @@ $('#mktBody').addEventListener('click', (e) => {
 });
 for (const id of ['#carryBody', '#tapeBody'])
   $(id).addEventListener('click', (e) => {
+    const w = e.target.closest('[data-w]');
+    if (w) return openWallet(w.dataset.w);
     const el = e.target.closest('[data-k]');
     if (el) coinOf(el.dataset.k);
   });

@@ -78,7 +78,7 @@ export function lightHour(C, F, { cell = CELL, step, zero, room, cap, up, dn, no
   });
 }
 
-/** o: { $, putIn, logo(base), icon(dex), name(dex), inks() → { up, dn }, open(key), asset(base) } */
+/** o: { $, putIn, logo(base), icon(dex), name(dex), inks() → { up, dn }, open(key), asset(base), wallet(address), who(order) → [its account, what it did], as html } */
 export function createTape(o) {
   const { $, putIn } = o,
     box = $('#tpAir'),
@@ -195,8 +195,12 @@ export function createTape(o) {
           )
           .join(''),
     );
+    const by = (t) => {
+      const [w, did] = t.liq ? ['', ''] : o.who(t);
+      return w || did ? `<span class="tp-by">${w}${did ? `<span>${did}</span>` : ''}</span>` : '';
+    };
     const one = (t) =>
-      `<button type="button" class="tp-r2" data-k="${esc(`${t.venue}:${t.sym}`)}"><span class="sub">${hms(t.t)}</span><span class="nm">${o.logo(t.base)}<b>${esc(t.base)}</b>${o.icon(t.venue)}</span><span class="${(t.side === 'buy') === !t.liq ? 'up' : 'dn'}">${t.liq ? (t.side === 'buy' ? 'short' : 'long') : t.side === 'buy' ? 'buy' : 'sell'}</span><em>${usd(t.usd)}</em></button>`;
+      `<div role="button" tabindex="0" class="tp-r2" data-k="${esc(`${t.venue}:${t.sym}`)}"><span class="sub">${hms(t.t)}</span><span class="nm">${o.logo(t.base)}<b>${esc(t.base)}</b>${o.icon(t.venue)}</span><span class="${(t.side === 'buy') === !t.liq ? 'up' : 'dn'}">${t.liq ? (t.side === 'buy' ? 'short' : 'long') : t.side === 'buy' ? 'buy' : 'sell'}</span><em>${usd(t.usd)}</em>${by(t)}</div>`;
     putIn(
       $('#bigTrades'),
       `<div class="tp-h"><b>The largest</b></div>` + (x.top.slice(0, 9).map(one).join('') || '<p>None yet.</p>'),
@@ -293,12 +297,21 @@ export function createTape(o) {
   });
   area.addEventListener('pointerleave', () => hot(null));
   const go = (e) => {
+    const w = e.target.closest('[data-w]');
+    if (w) return o.wallet(w.dataset.w);
     const k = e.target.closest('[data-k]'),
       b = e.target.closest('[data-b]');
     if (k) o.open(k.dataset.k);
     else if (b) o.asset(b.dataset.b);
   };
   for (const id of ['#tpSum', '#tpMarks', '#assetFlow', '#bigTrades', '#liqList']) $(id).addEventListener('click', go);
+  for (const id of ['#bigTrades', '#liqList'])
+    $(id).addEventListener('keydown', (e) => {
+      if (e.target.matches('.tp-r2') && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        go(e);
+      }
+    });
   new ResizeObserver(place).observe(box);
   new MutationObserver(wake).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   return {

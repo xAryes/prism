@@ -284,7 +284,7 @@ export function createAlerts({
     save();
     prime();
     play('set');
-    note(`Following ${shortOf(w)}. It rings when this whale moves $100K or more.`);
+    note(`Following ${shortOf(w)}. It rings when this wallet moves $100K or more, or a tenth of what it is worth.`);
     hear();
   }
 
@@ -718,7 +718,7 @@ export function createAlerts({
   function far(a) {
     if (a.metric === 'whale') {
       const m = st.wh?.moves.find((x) => x.a === walletIn(a));
-      return m ? `${sayMove(m)} · ${ago(m.t)}` : 'Rings when it moves $100K or more';
+      return m ? `${sayMove(m)} · ${ago(m.t)}` : 'Rings on its next large move';
     }
     if (!a.active) return `Rang ${ago(a.firedAt || a.createdAt)}${a.said ? ` · ${a.said}` : ''}`;
     const again =
