@@ -11,6 +11,7 @@ import { REC, late, lateOi, solanaHours, rets, sd, corrBeta, rsiNowThen, median 
 import { usualOf, daysOf, readOf, whenOf, dayVols, wholeMonth, rank, quant, sameSide } from './usual.mjs';
 import { whaleOf, whales } from './whales.mjs';
 import { oiAt, oiHours, takers, takerNet, fillFunding, funded, onlyFunded } from './record.mjs';
+import { recordedOi } from './onechart.mjs';
 import { middle } from '../public/format.js';
 
 const H = 3600,
@@ -833,6 +834,10 @@ export async function indicators(m, step, want, n, candles) {
   await Promise.allSettled([
     want.includes('oi') &&
       (async () => {
+        if (m.venue === 'all') {
+          out.oi = recordedOi([...a.ex.map(oiHours), solOi(m.base)]);
+          return;
+        }
         const l = m.x ? oiHours(m) : [];
         if (l.length > 12) {
           out.oi = { src: name, own: true, step: H, pts: [...l, [sec(), Math.round(m.oi)]] };
