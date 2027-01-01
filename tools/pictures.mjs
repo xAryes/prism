@@ -40,6 +40,11 @@ const logos = () =>
   [...document.images].every(
     (i) => !i.offsetParent || i.getBoundingClientRect().top > innerHeight || (i.complete && i.naturalWidth > 0),
   );
+/** Nor before the candles and the five figures are. */
+const figures = () =>
+  ![...document.querySelectorAll('.page, .tv')].some(
+    (e) => e.offsetParent && /loading…|Reading the largest accounts/.test(e.innerText),
+  );
 /** PNGs side by side, as one WebP: a quarter of the weight. Several of them get round corners and nothing between them. */
 const join = async ([srcs, gap, round, jpeg]) => {
   const all = await Promise.all(
@@ -73,6 +78,8 @@ async function one([name, how, ...paths]) {
     await page?.done();
     page = await open(path, { wait: 5000, tz: 'UTC', ...how, port, store: { 'sl:ui': '{"tour":1}' } });
     await page.p.mouse.move(2, how.h - 2);
+    await page.p.waitForFunction(figures, null, { timeout: 40_000 }).catch(() => console.log(`${name}: still loading`));
+    await page.p.waitForTimeout(1500);
     await page.p
       .waitForFunction(logos, null, { timeout: 30_000 })
       .catch(() => console.log(`${name}: a logo is missing`));
