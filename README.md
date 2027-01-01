@@ -55,7 +55,7 @@ The fifteen DEXs are Hyperliquid, Aster, Lighter, edgeX, Variational, GRVT, Exte
 |---|---|---|
 | `1` | Markets | What kind of day it is, then every asset, perps or spot: volume and funding against their usual, what the large accounts hold, where it trades |
 | `2` | Chart | One asset across DEXs, with volume-weighted candles, recorded open interest under **Indicators**, funding and large accounts. Choose a DEX in **Where it trades** to chart it alone. **Full chart** makes it large: one to four charts in 11 timeframes, indicators and drawings, the order book, the trades |
-| `3` | Whales | The largest accounts of Hyperliquid: what each holds, its profit, how far its liquidation is, what it has just done. The best traders of the month, and every large order that waits. A click opens one, its star follows it. Paste any wallet to open it too. **By asset** adds up what they hold of each, and what a fall or a rise would liquidate |
+| `3` | Whales | Filter large positions by Hyperliquid, GMX or Lighter. Open a wallet to see its positions, profit and any published liquidation prices. On Hyperliquid, follow a wallet, see its history, the best traders and waiting orders. **By asset** shows what a fall or rise would liquidate on Hyperliquid |
 | `4` | Funding | Which side pays on each asset and how much a day, then the same hour by hour |
 | `5` | Stocks | The perps against the shares: where Wall Street should open, how often that was right, the next reports |
 | `6` | When | The hours and the days at which an asset moves, and what is coming up |

@@ -49,6 +49,7 @@ one place.
 | `record.mjs`, `analytics.mjs` | What a DEX no longer says once it has passed, written down as it happens |
 | `costs.mjs` | What $10K pays to the book of each market when it is bought and sold once |
 | `whales.mjs` | The accounts of Hyperliquid with $500K open or more, and what those somebody follows have done |
+| `whales-dex.mjs` | GMX positions and a sample of Lighter accounts from the Tape. The page joins matching addresses in `whaledex.js` |
 | `whaleorders.mjs` | Where they wait to buy and to sell: their open orders, added up by price, market makers left out |
 | `wallet.mjs` | One account, opened: its profit since its first day, its positions, their funding, its last trade, its orders |
 | `who.mjs` | Who is behind a large order of the Tape, and what it did to what they hold |
@@ -91,6 +92,7 @@ The other routes are ordinary GET requests that answer in JSON. The most useful 
 | `/api/coins`, `/api/venues` | Every asset; every DEX |
 | `/api/candles?venue=&sym=&tf=` | Candles, in 11 timeframes |
 | `/api/book`, `/api/trades` | One market |
+| `/api/whales` | Hyperliquid lists and totals, plus open positions in `venues.gmx` and `venues.lighter` when available |
 | `/api/whales?f=0x…,0x…` | The large accounts somebody follows, forty at most: what they hold, and what they did in a week |
 | `/api/wallet?a=` | Any account of Hyperliquid. Those Prism does not follow: eight a minute at most, each costs a sixth of what may be asked. `orders` holds up to 40 that wait, stops included. The address is never written to the log |
 | `/api/waits?base=` | The orders of the large accounts that wait on one asset |

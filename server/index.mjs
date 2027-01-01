@@ -75,6 +75,7 @@ import { startAnalytics, liqTotals } from './analytics.mjs';
 import { startRecord, recordState } from './record.mjs';
 import { startDexHist, dexHist } from './dexhist.mjs';
 import { isWallet, knownOf, starsOf, startWhales, whales, whalesOf, whaleState } from './whales.mjs';
+import { noteLighter } from './whales-dex.mjs';
 import { walletOf } from './wallet.mjs';
 import { startWaits, waits, waitsOf, waitState } from './whaleorders.mjs';
 import {
@@ -850,6 +851,7 @@ setInterval(() => {
 // every trade of the DEXs outside Solana is heard all the time (tape.mjs); the large orders go to whoever reads the Tape
 const orders = startTape(
   (t) => {
+    if (t.venue === 'lighter') noteLighter(t);
     for (const c of clients.values()) if (c.big) c.xt.push(plain(t));
   },
   // half a second later: the order itself has reached the page by then
