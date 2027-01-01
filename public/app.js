@@ -97,6 +97,7 @@ import { marketCards, stockCards, card, line } from '/openrow.js';
 import { rsiMap, leaders } from '/scrcharts.js';
 import { createPayers, payHead } from '/payers.js';
 import { createDexs } from '/dexs.js';
+import { reach, followed, priceLine } from '/headlines.js';
 import { heardLinks, goUrl, openLink, joinLink, arrow, paid } from '/out.js';
 import { tradeBtn, tradeMenu } from '/trademenu.js';
 import { createMyLinks } from '/mylinks.js';
@@ -2856,6 +2857,10 @@ const SIG = createSignals({
   icon: vdot,
   face: (s) => NOW.face(s),
   logo: coinMark,
+  day: (b, way) => {
+    const l = sparkOf(b).s24;
+    return l?.length > 1 ? sparkSVG(l, 96, 22, way) : '';
+  },
   ink: (n) => cv(n),
   openCoin: (b) => openCoin(b),
   openChart: (k) => openChart(k),
@@ -5926,7 +5931,13 @@ document.addEventListener('click', (e) => {
 
 // ---------- headlines: beside the chart, under the order book, and on the asset's page ----------
 // The server reads those of the largest assets ahead of time, so the list is there when the asset is. Each one says what the price did since.
-const NEWS = { cache: new Map(), asked: new Map(), low: UI.low === 'news' ? 'news' : 'trades', all: false };
+const NEWS = {
+  cache: new Map(),
+  asked: new Map(),
+  bars: new Map(),
+  low: UI.low === 'news' ? 'news' : 'trades',
+  all: false,
+};
 const newsAge = (t) => {
   const m = Math.max(1, Math.round((Date.now() - t) / 60000));
   return m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
@@ -5949,22 +5960,83 @@ async function newsOf(base, done) {
     }, 3500);
   done?.(); // an old list was shown while the server reads a new one
 }
-/** one headline: the title, when, who says it, and the asset's move since it came out */
-function newsRow(a, base) {
+/** one headline: the title, when, who says it, and the asset's move since it came out; the hour after it instead, when that hour moved far */
+function newsRow({ a, hour, big }, i, base) {
   const b = a.base || base,
     now = figOf(b, '')?.px,
-    mv = a.px && now ? now / a.px - 1 : null;
-  return `<a class="nw-r" href="${esc(a.url)}" target="_blank" rel="noopener"><b>${esc(a.title)}</b><span>${a.base ? `<u>${esc(a.base)}</u>` : ''}<i>${newsAge(a.at)}</i>${esc(a.domain || '')}${mv == null ? '' : `<em class="${cls(mv, 1)}" data-tip="${esc(b)} since it came out: ${px(a.px)} to ${px(now)}">${pct(mv, 1)}<small>since</small></em>`}</span></a>`;
+    mv = a.px && now ? now / a.px - 1 : null,
+    said = big
+      ? `<em class="${cls(hour, 1)}" data-tip="${esc(b)} in the hour after it came out">${pct(hour, 1)}<small>in the hour after</small></em>`
+      : mv == null
+        ? ''
+        : `<em class="${cls(mv, 1)}" data-tip="${esc(b)} since it came out: ${px(a.px)} to ${px(now)}">${pct(mv, 1)}<small>since</small></em>`;
+  return `<a class="nw-r" data-i="${i}" data-t="${a.at}" href="${esc(a.url)}" target="_blank" rel="noopener">${a.base ? coinMark(a.base) : ''}<b>${esc(a.title)}</b><span><i>${newsAge(a.at)}</i><q>${esc(a.domain || '')}</q>${said}</span></a>`;
 }
-function newsInto(el, list, base) {
-  const sig = `${base}|${list.map((a) => a.url).join()}`;
+/** the price while these headlines came out, asked once a minute; done() when it is here */
+function newsBars(r, list, done) {
+  const R = reach(list),
+    id = `${r.k}|${R.tf}`,
+    h = NEWS.bars.get(id) || { asked: 0, bars: null };
+  if (Date.now() - h.asked > 60_000) {
+    h.asked = Date.now();
+    NEWS.bars.set(id, h);
+    fetch(`/api/candles?venue=${r.venue}&sym=${encodeURIComponent(r.sym)}&tf=${R.tf}&limit=${R.limit}`)
+      .then((x) => x.json())
+      .then((d) => {
+        const l = candlesOne(r.k, d)?.candles;
+        if (!l?.length) return;
+        h.bars = l;
+        h.at = Date.now();
+        done?.();
+      })
+      .catch(() => {});
+  }
+  return { ...R, ...h };
+}
+/** r: the market whose price is drawn over the list, none for the feed of every asset · all: every headline of the line, when the list shows only the first of them */
+function newsInto(el, list, base, r, done, all = list) {
+  const P = r && all.length > 1 ? newsBars(r, all, done) : null,
+    sig = `${base}|${list.map((a) => a.url).join()}|${P?.at || 0}|${el.clientWidth}`;
   if (el._sig === sig && (Date.now() - el._at < 15_000 || el.matches(':hover'))) return;
   el._sig = sig;
   el._at = Date.now();
+  const F = followed(all, P?.bars),
+    wide = el.clientWidth > 600,
+    low = !wide && el.clientHeight < 240, // a short list: the line takes less of it, and leaves with the scroll
+    line = P?.bars
+      ? priceLine(F, P.bars, { w: el.clientWidth - (wide ? 32 : 24), h: wide ? 96 : low ? 40 : 60, from: P.from })
+      : '';
   putIn(
     el,
-    `${list.map((a) => newsRow(a, base)).join('')}<p class="nw-by">Found by Google News and <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener">GDELT</a></p>`,
+    `${line ? `<div class="nw-p${low ? ' low' : ''}">${line}<span><i>${Math.round((Date.now() - P.from) / 3600000)}h ago</i><i>a dot is a headline</i><i>now</i></span></div>` : ''}${F.slice(
+      0,
+      list.length,
+    )
+      .map((f, i) => newsRow(f, i, base))
+      .join(
+        '',
+      )}<p class="nw-by">Found by Google News and <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener">GDELT</a></p>`,
   );
+}
+// a headline pointed at shows its dot on the line, and its moment on the chart; a dot shows its headline
+for (const el of [$('#tvNewsList'), $('#coinNewsList')]) {
+  const show = (i, from) => {
+    if (el._i === i) return;
+    el._i = i;
+    for (const x of el.querySelectorAll('[data-i]')) x.classList.toggle('hot', i != null && x.dataset.i === i);
+    const row = i == null ? null : el.querySelector(`.nw-r[data-i="${i}"]`);
+    if (from === 'g' && row && el.scrollHeight > el.clientHeight)
+      el.scrollTop +=
+        row.getBoundingClientRect().top -
+        el.getBoundingClientRect().top -
+        (el.querySelector('.nw-p')?.offsetHeight || 0);
+    if (el.id === 'tvNewsList' && !NEWS.all) tv.panes[tv.active]?.chart.crossAt(row ? row.dataset.t / 1000 : null);
+  };
+  el.addEventListener('pointerover', (e) => {
+    const x = e.target.closest('[data-i]');
+    show(x?.dataset.i ?? null, x?.tagName);
+  });
+  el.addEventListener('pointerleave', () => show(null));
 }
 const newsNote = (base, d) => (d ? `No headline about ${esc(base)} in the last four days.` : 'Reading the headlines…');
 const recentNews = (base) =>
@@ -5988,7 +6060,7 @@ function renderLow() {
     `<span class="seg small" role="group" aria-label="Whose headlines"><button type="button" data-nw="" class="${NEWS.all ? '' : 'on'}">${esc(r.base)}</button><button type="button" data-nw="1" class="${NEWS.all ? 'on' : ''}">All</button></span>`,
   );
   const d = NEWS.cache.get(base)?.d;
-  if (d?.articles.length) newsInto(list, d.articles, base);
+  if (d?.articles.length) newsInto(list, d.articles, base, base && r, renderLow);
   else {
     list._sig = '';
     putIn(list, `<div class="note">${d && !base ? 'No headline yet.' : newsNote(base, d)}</div>`);
@@ -6826,7 +6898,7 @@ function renderCoinNews() {
   $('#coinNewsAll').hidden = l.length <= 6;
   $('#coinNewsAll').textContent = all ? 'Fewer' : `All ${l.length}`;
   $('#coinNewsAll').setAttribute('aria-expanded', String(all));
-  newsInto($('#coinNewsList'), all ? l : l.slice(0, 6), base);
+  newsInto($('#coinNewsList'), all ? l : l.slice(0, 6), base, figOf(base, '')?.L, renderCoinNews, l);
 }
 $('#coinNewsAll').onclick = () => {
   COIN.newsAll = COIN.newsAll === COIN.base ? null : COIN.base;

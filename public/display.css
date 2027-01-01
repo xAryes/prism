@@ -6589,7 +6589,7 @@ tr:hover > td .star,
 }
 .nw-r b {
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   font: 500 13px/1.35 var(--sans);
@@ -6610,10 +6610,93 @@ tr:hover > td .star,
   font-style: normal;
   font-variant-numeric: tabular-nums;
 }
-.nw-r u {
-  text-decoration: none;
-  font-weight: 600;
-  color: var(--fg2);
+.nw-r q {
+  quotes: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* in the feed of every asset each headline has the mark of its own */
+.nw-r :is(.logo, .mono) {
+  float: left;
+  width: 18px;
+  height: 18px;
+  margin: 0 8px 18px 0;
+}
+.nw-r.hot {
+  background: var(--bg2);
+}
+/* the price while they came out, and a dot for each */
+.nw-p {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  grid-column: 1 / -1;
+  padding: 8px 12px 6px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.nw-p.low,
+.cn-l .nw-p {
+  position: static;
+}
+.cn-l .nw-p {
+  padding: 4px 16px 8px;
+}
+.nw-p > span {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  font: 400 12px var(--sans);
+  color: var(--muted);
+}
+.nw-p i {
+  font-style: normal;
+}
+.nw-line {
+  display: block;
+  overflow: visible;
+}
+.nw-line path {
+  fill: none;
+  stroke: var(--fg2);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.nw-line path.f {
+  fill: url(#nwDot);
+  stroke: none;
+}
+.nw-line pattern path {
+  fill: var(--muted);
+  stroke: none;
+}
+.nw-line line {
+  stroke: var(--fg);
+  stroke-opacity: 0;
+}
+.nw-line circle {
+  fill: var(--bg);
+  stroke: var(--fg);
+  stroke-width: 1.5;
+}
+.nw-line g rect {
+  fill: transparent;
+}
+.nw-line .up circle {
+  fill: var(--up);
+  stroke: var(--bg);
+}
+.nw-line .dn circle {
+  fill: var(--dn);
+  stroke: var(--bg);
+}
+.nw-line .hot line {
+  stroke-opacity: 0.35;
+}
+.nw-line .hot circle {
+  fill: var(--fg);
+  stroke: var(--bg);
+  r: 5px;
 }
 .nw-r em {
   margin-left: auto;
