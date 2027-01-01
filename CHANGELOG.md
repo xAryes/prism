@@ -5,6 +5,9 @@
 - **Your wallets**, key `Y`: paste a public Hyperliquid address and see its profit, how far each position is from liquidation, its funding a day and its waiting orders. One click sets an alert. Your entry and liquidation show on the charts.
 - **Chart** draws one price for an asset from up to six DEXs, weighted by volume. Pick one DEX in **Where it trades** to chart it alone.
 - **Whales** adds large positions on GMX and Lighter. Press a column to sort by size, profit or distance to liquidation.
+- **News** sits on the price: a dot for each headline, green or red where the next hour moved far. Point at a headline to see that moment on the chart.
+- **Signals** shows a small picture for each asset in place of a second sentence. The words are beside the list, for the one you pick.
+- Scroll bars are thin and dark, and the DEXs page fits a tall 1080 screen without one.
 - **Funding** explains why longs or shorts pay. Pick an asset to see its gap to the index, the fixed charge, and the DEX where it costs the most and the least.
 - **Find an asset** works the same on every page: a ticker, a name, "gold", "google" or a category such as "chips".
 - **Predictions** starts with one list: the prices each asset has an even chance to touch, on one scale, then the Fed, the economy and the rest. Open a line for every level.

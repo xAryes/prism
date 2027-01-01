@@ -11,3 +11,4 @@
 - Measure a Hyperliquid liquidation from the mark price, and take `perpAllTime` for a profit beside a perps balance: `allTime` counts spot coins too. 2027-01-01
 - Take an alert or a position away only on a whole answer. A list cut at 40, a failed reading and an empty answer all look like a closed position. 2027-01-01
 - Send what a page is looked at for first, and the rest at low priority. A browser sends six requests at a time: the candles waited 9 s behind order books on a busy machine. 2027-01-01
+- Look at a page with its real scroll bars: headless Chrome hides them, and a mouse shows them 15 px wide. Start it without `--hide-scrollbars`. 2027-01-01
