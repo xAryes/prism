@@ -232,6 +232,13 @@ main {
   flex-direction: column;
   overflow: hidden;
 }
+/* scroll bars: thin and quiet, the same everywhere. A list that wants none says so itself */
+html {
+  scrollbar-color: var(--line2) transparent;
+}
+* {
+  scrollbar-width: thin;
+}
 .view {
   flex: 1;
   min-height: 0;
