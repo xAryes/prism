@@ -37,9 +37,9 @@ const edge = (p) =>
       : p.off == null
         ? ['far', 'q']
         : [far(p.off), Math.abs(p.off) < 0.05 ? '' : 'q'];
-const pos = (p, mark, { more = 0, word = '', size = true } = {}) =>
+const pos = (p, mark, { more = 0, of = '', word = '', size = true } = {}) =>
   p
-    ? `<span class="wr-p">${word ? `<em>${word}</em>` : ''}${mark(p.base)}<b>${esc(p.base)}</b><i class="${p.side === 'long' ? 'up' : 'dn'}">${p.side}</i>${size ? `<b class="n">${usd(p.usd)}</b>` : ''}${more > 0 ? `<small data-tip="and ${more} more position${more > 1 ? 's' : ''}">+${more}</small>` : ''}</span>`
+    ? `<span class="wr-p">${word ? `<em>${word}</em>` : ''}${mark(p.base)}<b>${esc(p.base)}</b><i class="${p.side === 'long' ? 'up' : 'dn'}">${p.side}</i>${size ? `<b class="n">${usd(p.usd)}</b>` : ''}${more > 0 ? `<small data-tip="and ${more} more position${more > 1 ? 's' : ''}${of}">+${more}</small>` : ''}</span>`
     : '<span class="wr-p"><em>Nothing open now</em></span>';
 /** who made the most in a month, as one: where they lean the most */
 const together = (b, mark) =>
@@ -97,7 +97,9 @@ export function listOf(list, d, f) {
       ];
     const m = mine && f.said?.moves.find((y) => y.a === x.a);
     return [
-      x.wait ? '<span class="wr-p"><em>Reading…</em></span>' : pos(x.p, mark, { more: x.n1 - 1 }),
+      x.wait
+        ? '<span class="wr-p"><em>Reading…</em></span>'
+        : pos(x.p, mark, { more: x.n1 - 1, of: list === 'top' ? ' of $100K or more' : '' }),
       list === 'near'
         ? [px(x.p.liq), '']
         : mine
