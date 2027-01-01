@@ -59,16 +59,18 @@ export function combine(parts, total, limit) {
 }
 
 // Individual reads already share Prism's candle cache and host queues. Also coalesce requests for the same blend.
-export function assetCandles(native, read) {
+export function assetCandles(native, read, now = Date.now) {
   const cache = new Map();
-  return (rows, tf, limit, end, blocked) => {
+  return (rows, tf, limit, end, blocked, cached = () => false) => {
     const use = sources(rows, native),
       total = new Set(rows.map((r) => r.venue)).size;
-    const key = JSON.stringify([use.map((m) => [m.k, m.mult]), total, tf, limit, end]);
+    const key = JSON.stringify([use.map((m) => [m.k, m.mult]).sort(), total, tf, limit, end]);
     const hit = cache.get(key);
-    if (hit?.until > Date.now()) return hit.p;
+    if (hit?.until > now()) return hit.p;
     if (!use.length) return combine([], total, limit);
-    if (blocked()) return;
+    const misses = use.filter((m) => !cached(m)).length;
+    if (misses && blocked(misses)) return;
+    const entry = { until: Infinity };
     const p = Promise.all(
       use.map(async (m) => {
         let timeout;
@@ -86,8 +88,14 @@ export function assetCandles(native, read) {
           clearTimeout(timeout);
         }
       }),
-    ).then((parts) => combine(parts, total, limit));
-    cache.set(key, { until: Date.now() + (end ? 300000 : 15000), p });
+    ).then((parts) => {
+      const result = combine(parts, total, limit);
+      if (parts.some(([m, data]) => data?.source !== m.k || !data?.candles?.length)) result.partial = true;
+      entry.until = now() + (result.partial ? 3000 : end ? 300000 : 15000);
+      return result;
+    });
+    entry.p = p;
+    cache.set(key, entry);
     if (cache.size > 120) cache.delete(cache.keys().next().value);
     return p;
   };

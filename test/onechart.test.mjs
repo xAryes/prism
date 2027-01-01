@@ -281,3 +281,55 @@ test('Lighter and Nado cover the first hundred candles too, including a request 
     assert.ok(r.candles.every((c, i) => c.time === (end || 1000) - 600 + i && c.volume === 100));
   }
 });
+
+test('a refused source can recover after three seconds even for an older page', async () => {
+  let clock = 0,
+    reads = 0;
+  const chart = assetCandles(
+    () => true,
+    async (m) => {
+      if (++reads === 1) throw Error('refused');
+      return part(m, bar(0, 100, 1))[1];
+    },
+    () => clock,
+  );
+  const get = () => chart([A, B], '1h', 600, 3600, () => false);
+  const incomplete = await get();
+  assert.ok(incomplete.partial);
+  assert.equal(incomplete.keys.length, 1);
+  clock = 2999;
+  assert.equal(await get(), incomplete);
+  clock = 3001;
+  const recovered = await get();
+  assert.equal(recovered.keys.length, 2);
+  assert.ok(!recovered.partial);
+  clock += 60000;
+  assert.equal(await get(), recovered);
+  assert.equal(reads, 4);
+});
+
+test('charge each uncached source once, even on a cold blend, and nothing on cache hits', async () => {
+  const charges = [];
+  const chart = assetCandles(
+    () => true,
+    async (m) => part(m, bar(0, 100, 1))[1],
+  );
+  const get = (rows, cached = () => false) =>
+    chart(
+      rows,
+      '1h',
+      600,
+      0,
+      (n) => {
+        charges.push(n);
+        return false;
+      },
+      cached,
+    );
+  const rows = Array.from({ length: 6 }, (_, i) => market(String(i)));
+  const first = await get(rows);
+  assert.equal(await get(rows.reverse()), first);
+  await get([A, B, C], (m) => m === A);
+  await get([A, B], () => true);
+  assert.deepEqual(charges, [6, 2]);
+});

@@ -1153,7 +1153,8 @@ const handler = async (req, res) => {
     if (tooMuch(req)) return json(res, 429, { error: 'too many questions, wait a little' });
   }
   /* a question that goes out to a DEX: it counts all of them against this server */
-  const outOfTurn = () => tooMuch(req, 'out') && (json(res, 429, { error: 'too many questions, wait a little' }), true);
+  const outOfTurn = (count = 1) =>
+    tooMuch(req, 'out', count) && (json(res, 429, { error: 'too many questions, wait a little' }), true);
   try {
     if (u.pathname === '/api/stream') {
       const free = seat(req);
@@ -1222,16 +1223,14 @@ const handler = async (req, res) => {
       const n = Math.min(Math.max(+q.limit || 400, 1), 1000),
         len = lengthOf(n),
         end = endOf(+q.end, tf),
-        [base, k] = BUILT[tf] || [tf, 0]; // what is really asked for it
+        [base, k] = BUILT[tf] || [tf, 0], // what is really asked for it
+        cached = (row) =>
+          keptCandles(candleKey(row.venue, row.sym, base, end), base, k ? Math.min(1000, len * k + k) : len);
       if (all) {
-        const r = await allCandles(all, tf, len, end, outOfTurn);
+        const r = await allCandles(all, tf, len, end, outOfTurn, cached);
         return r && json(res, 200, { ...r, candles: r.candles.slice(-n) });
       }
-      if (
-        !keptCandles(candleKey(m.venue, m.sym, base, end), base, k ? Math.min(1000, len * k + k) : len) &&
-        outOfTurn()
-      )
-        return;
+      if (!cached(m) && outOfTurn()) return;
       const r = end ? await getCandles(m.venue, m.sym, tf, len, { end }) : await chartCandles(m.venue, m.sym, tf, len);
       return json(res, 200, { ...r, candles: (r.candles || []).slice(-n) });
     }

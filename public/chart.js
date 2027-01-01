@@ -2009,7 +2009,21 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
     );
   };
   const cacheKey = (m) => `${m.venue}|${m.sym}|${tf}|${compact ? 240 : 600}`;
+  let retryTimer, retries;
+  function retryPartial(r) {
+    clearTimeout(retryTimer);
+    if (!r.partial || !r.candles?.length) return;
+    const id = reqId;
+    retryTimer = setTimeout(
+      () => {
+        if (id === reqId && !dead) refill();
+      },
+      [4000, 12000, 30000][retries++] || 60000,
+    );
+  }
   async function load(m, newTf = tf) {
+    clearTimeout(retryTimer);
+    retries = 0;
     // a new market or timeframe starts from an empty chart: the old candles, liquidation map and markers go at once,
     // and live prices wait until the new candles are in (never painted onto the previous market's last candle)
     const switching = !cur || cur.venue !== m.venue || cur.sym !== m.sym || newTf !== tf;
@@ -2047,7 +2061,7 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
     if (note) note.textContent = 'Loading…';
     const ck = cacheKey(m),
       hit = CANDLE_CACHE.get(ck),
-      held = hit && Date.now() - hit.at < 120_000 ? hit : null;
+      held = hit && !hit.r.partial && Date.now() - hit.at < 120_000 ? hit : null;
     const r = held ? held.r : await ask(m);
     if (!held) keepCandles(ck, r);
     if (id !== reqId || dead) return;
@@ -2071,6 +2085,7 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
         [4000, 12000, 30000][n - 1] || 60000,
       );
     } else {
+      retryPartial(r);
       delete m.__retried;
       busy = false;
     }
@@ -2133,6 +2148,7 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
         }, 15_000);
       return;
     } // a server that has just started may not have them yet
+    retryPartial(r);
     keepCandles(cacheKey(cur), r);
     if (cur.venue === 'all' && got.at(-1).time >= bars.at(-1).time) useMix(r);
     const n = bars.length,
@@ -2165,7 +2181,14 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
     const id = reqId,
       first = bars[0].time;
     if (note) note.textContent = 'Loading older candles…';
-    const r = await ask(cur, first);
+    let r = await ask(cur, first);
+    if (r.partial && id === reqId && !dead) {
+      // An older page has no live updates. Give missing sources one more chance before merging it.
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+      if (id !== reqId || dead) return;
+      const next = await ask(cur, first);
+      if (next.keys?.length >= r.keys.length) r = next;
+    }
     if (id !== reqId) {
       paging = false;
       return;
