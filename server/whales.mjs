@@ -9,6 +9,7 @@ import { hl } from './exchanges/hl.mjs';
 import { hourOf, H } from './record.mjs';
 import { num, sleep } from './util.mjs';
 import { inData } from './config.mjs';
+import { otherWhales, startOtherWhales } from './whales-dex.mjs';
 
 const FILE = inData('whales.json'),
   LIST = 'https://stats-data.hyperliquid.xyz/Mainnet/leaderboard';
@@ -436,7 +437,7 @@ export function whalesOf(base) {
     : { base };
 }
 /** Accounts in words the pages read: what each has open in all, what that makes, and its largest position. l: these ones, with all they hold, in this order */
-function people(l) {
+function people(l, also) {
   const by = new Map(l?.map((a) => [a, []]));
   if (l) {
     for (const a of l)
@@ -463,7 +464,7 @@ function people(l) {
   });
   if (!l) out.sort((x, y) => (y.top?.[4] || 0) - (x.top?.[4] || 0)); // by the largest single bet: by all it has open, those with forty positions on both sides would come first
   return out
-    .slice(0, l ? 200 : 60)
+    .filter((o, i) => i < (l ? 200 : 60) || also?.has(o.a))
     .map(({ top, ...o }) => ({ ...o, p: top ? told(top[0], top[1], top[2], top[3]) : null }));
 }
 /** Who made the most in thirty days, and what they hold together: the assets where they lean the most, net, in dollars */
@@ -497,7 +498,9 @@ export function starsOf(l) {
 }
 /** Every asset, the largest positions of all, those the nearest to their liquidation price, and the last moves. */
 export function whales() {
-  const { by, all } = sums(),
+  const venues = otherWhales(),
+    also = new Set(Object.values(venues).flatMap((v) => v.pos.map((p) => p.a))),
+    { by, all } = sums(),
     l = all.map(([a, k, v, m, usd]) => ({ a, k, v, m, usd })).sort((x, y) => y.usd - x.usd),
     near = l
       .filter((x) => x.v[2] && x.usd >= 1e6 && !passed(x.v, x.m.mid ?? x.m.mark))
@@ -513,7 +516,8 @@ export function whales() {
     rows: [...by.values()]
       .map((o) => ({ ...brief(o), was: change(o.base) }))
       .sort((x, y) => y.long.usd + y.short.usd - x.long.usd - x.short.usd),
-    who: people(),
+    venues,
+    who: people(null, also),
     top: l.slice(0, 40).map((x) => told(x.a, x.k, x.v, x.m)),
     near: near.slice(0, 30).map((x) => told(x.a, x.k, x.v, x.m)),
     moves: moves.slice(0, 60),
@@ -544,6 +548,7 @@ function note() {
 }
 export function startWhales(viewers) {
   looks = viewers;
+  startOtherWhales(viewers);
   setTimeout(run, 60_000);
   let on = false;
   setInterval(async () => {
