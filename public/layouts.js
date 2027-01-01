@@ -1,9 +1,9 @@
 // Charts kept under a name: "majors" brings back the same charts, each on its timeframe. Kept in this browser.
 import { stored } from './format.js';
 export const KEY = 'sl:layouts',
-  MOST = 12;
-const TF = /^\d{1,2}[mhdw]$/,
-  MARKET = /^[a-z0-9_-]{2,24}:[\w.:/@-]{1,48}$/i;
+  MOST = 12,
+  TF = /^(1m|3m|5m|15m|30m|1h|2h|4h|12h|1d|1w)$/; // those of chart.js
+const MARKET = /^[a-z0-9_-]{2,24}:[\w.:/@-]{1,48}$/i;
 /** a name as it can be kept and shown: short, and nothing that means something in a page */
 export const nameOf = (t) =>
   String(t ?? '')

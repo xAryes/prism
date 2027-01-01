@@ -1,6 +1,7 @@
 // Settings: everything this browser keeps, as one file to take elsewhere, the way back, and a fresh start. The checks are in settingsfile.js.
 import { ic } from '/icons.js';
-import { WALLETS, isOurs, MOST_BYTES, pack, tally, unpack } from '/settingsfile.js';
+import { stored } from '/format.js';
+import { WALLETS, isOurs, MOST_BYTES, pack, taken, tally, unpack } from '/settingsfile.js';
 
 const keptNow = () => Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)]));
 
@@ -22,6 +23,16 @@ export function createSettings({ esc }) {
       has = tally(kept),
       mine = !!kept[WALLETS]?.length,
       f = file ? unpack(file, { own }) : null;
+    // what it takes away is said before: alerts here are those of the Telegram chat too
+    const n = kept['sl:alerts']?.length || 0,
+      chat = !!stored('sl:tg', {}).linked,
+      goes = !f?.alerts
+        ? ''
+        : n
+          ? ` Your ${n > 1 ? `${n} alerts go` : 'alert goes'}${chat ? ', in Telegram too' : ''}.`
+          : chat
+            ? ' Its alerts go to Telegram too.'
+            : '';
     const box2 = (on) =>
       `<label class="st-own"><input type="checkbox" ${on ? 'checked' : ''}>With my wallets. They are private</label>`;
     box.innerHTML = `<div class="keys-box" role="dialog" aria-modal="true" aria-label="Settings"><div class="keys-h"><span class="fp-title">Settings</span><span class="grow"></span><button type="button" class="icb" data-act="close" aria-label="Close">${ic('x')}</button></div>
@@ -29,7 +40,7 @@ export function createSettings({ esc }) {
         ask === 'use' && f && !f.why
           ? row(
               'Use this file?',
-              `${f.has ? `It holds ${f.has}. ` : ''}It takes the place of your settings here.`,
+              `${f.has ? `It holds ${f.has}. ` : ''}What is in it replaces yours, the rest stays.${goes}`,
               button('use', 'Use it', 'accent') + button('back', 'Cancel'),
             ) + (f.own ? box2(own) : '')
           : row('Save to a file', 'To keep, or to open in another browser', button('save', 'Save')) +
@@ -70,9 +81,7 @@ export function createSettings({ esc }) {
     const f = unpack(file, { own });
     if (f.why) return draw(f.why);
     try {
-      // what the file says nothing of and is not a setting stays: the Telegram chat of this browser, its own wallets
-      const ours = new Set([...Object.keys(pack(keptNow(), {}).settings), ...Object.keys(f.keys)]);
-      put({ drop: (k) => ours.has(k), set: f.keys });
+      put({ drop: () => false, set: taken(keptNow(), f.keys) }); // what the file says nothing of stays
     } catch {
       draw('This browser has no room left for them.');
     }
