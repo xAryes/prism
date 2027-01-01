@@ -179,12 +179,12 @@ function levels(c, limit) {
   const { t, band: b } = c;
   if (!b) return `<span class="pm-words">${esc(t.best.say)} · ${esc(pc(t.best.odds))}</span>`;
   if (b.width == null) return `<span class="pm-words">Likeliest finish ${esc(b.say)} · ${esc(pc(b.p))}</span>`;
-  const at = (v) => 50 + (v * 5000) / limit,
+  const at = (v) => 50 + 50 * Math.max(-1, Math.min(1, (v * 100) / limit)),
     left = at(b.left),
     right = at(b.right),
     range = t.s.kind !== 'touch',
-    lo = about(b.lo, t.s.ribs),
-    hi = about(b.hi, t.s.ribs);
+    lo = `${b.left * 100 < -limit ? '← ' : ''}${about(b.lo, t.s.ribs)}`,
+    hi = `${about(b.hi, t.s.ribs)}${b.right * 100 > limit ? ' →' : ''}`;
   return `<span class="pm-scale${range ? ' closing' : ''}" style="--lo:${left}%;--hi:${right}%">
     <span class="pm-low">${esc(lo)}</span><i></i><span class="pm-high">${esc(hi)}</span>
     ${range ? `<small>Likeliest finish · ${esc(pc(b.p))}</small>` : ''}

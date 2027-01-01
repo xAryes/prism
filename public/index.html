@@ -801,6 +801,7 @@
 
       <!-- ================= PREDICTIONS ================= -->
       <section class="view" id="view-predictions" hidden>
+        <link rel="stylesheet" href="/predict.css" />
         <div class="page pr">
           <header class="sm" id="pmSum"></header>
           <div class="fd-h pm-f">
@@ -809,8 +810,14 @@
               ><button data-v="Fed">The Fed</button><button data-v="Economy">Economy</button
               ><button data-v="Crypto">Crypto</button><button data-v="Stocks">Stocks</button>
             </div>
-            <span class="grow"></span
-            ><input id="pmSearch" class="field" type="search" placeholder="Filter: BTC, rate cut" autocomplete="off" />
+            <input
+              id="pmSearch"
+              class="field"
+              type="search"
+              placeholder="Filter by asset or question"
+              aria-label="Filter predictions by asset or question"
+              autocomplete="off"
+            />
           </div>
           <div id="pmBody" class="pm-body"></div>
         </div>

@@ -107,6 +107,9 @@ test('touch endpoints and the most likely closing interval share a symmetric per
   assert.equal(sol.band.lo, 50);
   assert.equal(sol.band.hi, 60);
   assert.equal(extent([btc, sol]), 20);
+  const wide = { band: { width: 1, left: -0.4, right: 0.5 } };
+  assert.equal(extent([btc, sol, btc, btc, wide]), 20); // one far beyond the others runs to the edge
+  assert.equal(extent([btc, sol, wide]), 50);
   const {
     rows: [ending],
   } = markets(board, opts, { BTC: 'close' });

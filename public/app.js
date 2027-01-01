@@ -6143,23 +6143,11 @@ const pmBoard = () =>
       const r = coinRows(b)[0];
       return r ? logo(r) : '';
     },
-    head: (b) => {
-      const r = coinRows(b)[0];
-      return `${r ? logo(r) : ''}<b>${esc(b)}</b>${r?.name && r.name.toUpperCase() !== b ? `<span>${esc(r.name)}</span>` : ''}`;
-    },
-    inks: () =>
-      S.inkAt === document.documentElement.dataset.theme && S.pmInk
-        ? S.pmInk
-        : ((S.inkAt = document.documentElement.dataset.theme),
-          (S.pmInk = {
-            up: cv('--up'),
-            dn: cv('--dn'),
-            mid: cv('--fg'),
-            hold: S.inkAt === 'light' ? '#8a8a86' : '#8f8f8b',
-            cut: cv('--pay-s'),
-            hike: cv('--pay-l'),
-            own: S.inkAt === 'light' ? '#6d4fd0' : '#a68bff',
-          })),
+    sortHead,
+    sortMark,
+    sortBy,
+    sort: UI.pmsort,
+    inks: () => ({ up: cv('--up'), dn: cv('--dn'), mid: cv('--muted') }),
     week: (id) =>
       fetch(`/api/predictions/week?id=${encodeURIComponent(id)}`)
         .then((x) => x.json())
@@ -6167,6 +6155,11 @@ const pmBoard = () =>
     pick: UI.pmPick,
     keep: (p) => keepUI('pmPick', p),
   }));
+async function pmRead(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
+  if (!r.ok) throw Error('Polymarket unavailable');
+  return r.json();
+}
 async function loadPredictions() {
   clearTimeout(PM.timer);
   if (S.view !== 'predictions') return;
@@ -6175,15 +6168,17 @@ async function loadPredictions() {
   try {
     if (document.hidden) wait = 1500;
     else {
-      const l = PM.read ? await fetch(`/api/predictions/live?since=${PM.since}`).then((x) => x.json()) : null;
+      const l = PM.read ? await pmRead(`/api/predictions/live?since=${PM.since}`) : null;
       if (!l || l.q !== PM.read) {
-        const d = await fetch('/api/predictions').then((x) => x.json());
+        const d = await pmRead('/api/predictions');
         PM.read = d.at;
         PM.since = l?.at || d.now || Date.now();
         if (!d.at) wait = 2500;
         PM.last = d;
         B.filter(PM.f, $('#pmSearch').value.trim().toLowerCase());
         B.set(d);
+        if (!d.at && ++PM.empty >= 4) B.unavailable();
+        if (d.at) PM.empty = 0;
       } else {
         PM.since = l.at;
         B.live(l);
@@ -6194,7 +6189,7 @@ async function loadPredictions() {
     wait = 8000;
   }
   clearTimeout(PM.timer);
-  PM.timer = setTimeout(loadPredictions, wait);
+  if (!window.DEMO || !PM.read) PM.timer = setTimeout(loadPredictions, wait);
 }
 const renderPredictions = () => {
   PM.names.clear();
@@ -6208,7 +6203,6 @@ $('#pmGroup')?.addEventListener('click', (e) => {
   if (!b) return;
   PM.f = b.dataset.v;
   localStorage.setItem('sl:pmf', PM.f);
-  $$('#pmGroup button').forEach((x) => x.classList.toggle('on', x === b));
   pmBoard().filter(PM.f, $('#pmSearch').value.trim().toLowerCase());
 });
 $('#pmSearch')?.addEventListener('input', (e) => pmBoard().filter(PM.f, e.target.value.trim().toLowerCase()));

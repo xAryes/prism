@@ -112,7 +112,7 @@ All public, all without a key, read from each DEX's own addresses.
 | What is coming up | ForexFactory, Nasdaq |
 | Names, market values, coin logos | CoinGecko, Phoenix's market list |
 | A year of open interest for each DEX | DefiLlama |
-| Odds | Polymarket |
+| Odds | Polymarket. Each coloured end of a price band is an estimate of a level with a 50% chance of being touched by the date shown. Grey shows the most likely closing range. All bands use the same percentage scale from the current price |
 | Fear and greed | Alternative.me |
 | News | Google News, GDELT |
 | Solana | A public RPC (`SOLANA_RPC` for yours), Jito |

@@ -7,6 +7,7 @@
 - **Whales** adds large positions on GMX and Lighter. Press a column to sort by size, profit or distance to liquidation.
 - **Funding** explains why longs or shorts pay. Pick an asset to see its gap to the index, the fixed charge, and the DEX where it costs the most and the least.
 - **Find an asset** works the same on every page: a ticker, a name, "gold", "google" or a category such as "chips".
+- **Predictions** starts with one list: the prices each asset has an even chance to touch, on one scale, then the Fed, the economy and the rest. Open a line for every level.
 - **Stocks** are grouped by what they do: chips, tech, AI infrastructure, crypto stocks, ETFs and more.
 - **Search** opens pages, explains words, and answers "sol funding" or "long sol 10k".
 - A first visit offers four things to try. **Help** keeps them.

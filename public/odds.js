@@ -355,9 +355,12 @@ export function bandOf(t, price) {
   return { ...v, left: v.lo / price - 1, right: v.hi / price - 1, width: (v.hi - v.lo) / price };
 }
 
+/** how far the scale of the list goes, in percent. One asset far beyond all the others does not flatten them: its band then runs to the edge, with an arrow */
 export function extent(rows) {
-  const far =
-    Math.max(0, ...rows.flatMap(({ band: b }) => (b?.width ? [Math.abs(b.left), Math.abs(b.right)] : []))) * 100;
+  const l = rows
+      .flatMap(({ band: b }) => (b?.width ? [Math.max(Math.abs(b.left), Math.abs(b.right)) * 100] : []))
+      .sort((a, b) => b - a),
+    far = (l.length > 4 && l[0] > 2 * l[1] ? l[1] : l[0]) || 0;
   const step = far <= 5 ? 1 : far <= 25 ? 5 : 10;
   return Math.max(1, Math.ceil(far / step - 1e-10) * step);
 }

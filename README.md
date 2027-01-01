@@ -64,7 +64,7 @@ The fifteen DEXs are Hyperliquid, Aster, Lighter, edgeX, Variational, GRVT, Exte
 | `9` | Compare | What the same position costs on each DEX, with the order books as they are now |
 | `0` | DEXs | Who holds the open interest, over a year, and what each DEX charges |
 | `S` | Signals | The assets far from their own normal, and what happened the last times |
-| `P` | Predictions | The odds of Polymarket, next to the price |
+| `P` | Predictions | Compare the prices bettors expect each asset to touch. Open an asset or a question for the odds, then an answer for its past week |
 | `Y` | Your wallets | Your own positions on Hyperliquid, from a public address: profit, distance to liquidation, funding a day here and on the other DEXs, waiting orders, alerts in one click. Your entry and your liquidation show on the charts. The names stay in your browser. The address goes to your own Prism, which asks Hyperliquid |
 
 A click on an asset anywhere opens that same page, `/coin/SOL`. `/` finds an asset, a page, a word or a wallet, and answers "sol funding" or "long sol 10k". `?` is Help. **Settings**, in the ☰ menu, saves your stars, alerts and charts to a file. It works on a phone too.
