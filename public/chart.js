@@ -859,7 +859,7 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
           p = x?.price,
           yy = x ? y(p) : null;
         if (yy == null || x.usd < mx * 0.1 || yy < top || yy > plotH - 14) continue;
-        const t = `${says.real ? '' : 'est. '}${side}s ${usd(x.usd)} · ${px(p)}`;
+        const t = `${usd(x.usd)} ${side}s liquidated${says.real ? '' : ', est.'} · ${px(p)}`;
         /* the card beside it counts accounts Prism can read: the two must not pass for the same thing */ g.font =
           '10px "Geist Mono", ui-monospace, monospace';
         const tw = g.measureText(t).width,
@@ -1326,8 +1326,7 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
         hot = waitHot === key,
         ink = buy ? UP : DN;
       g.font = '500 11px "Geist Mono", ui-monospace, monospace';
-      const said = o.who ? text.replace('Whale', () => o.who) : text, // a wallet that was given a name goes by it
-        t = hot && said === text ? `${text}  ${o.n}` : said,
+      const t = `${o.who ? `${o.who}: ` : ''}${text}${hot ? `${line == null ? '' : ` at ${px(o.px)}`}${o.who ? '' : `, ${o.n}`}` : ''}`, // a wallet that was given a name goes by it
         w = g.measureText(t).width + 16;
       // along its line, the first place from the right where it hides no candle and no other label
       let x = null,
@@ -1377,8 +1376,9 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
     };
     for (const side of ['buy', 'sell']) {
       const buy = side === 'buy',
-        slim = plotW < 480, // a phone: the price of a line is read on the scale
-        word = `${slim ? '' : 'Whale '}${buy ? 'buys' : 'sells'}`.replace(/^./, (c) => c.toUpperCase()),
+        slim = plotW < 480,
+        // an order that waits, not a trade: its size and its side. Its price is read on the scale, and on the label under the pointer
+        word = (o) => `${usd(o.usd)} ${buy ? 'buy' : 'sell'}${slim ? '' : ' order'}`,
         out = [];
       let shown = 0;
       for (const o of waits[side]) {
@@ -1390,13 +1390,7 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
         }
         if (++shown > 4) break;
         const x = atLg(lgOfTime(o.t / 1000));
-        label(
-          o,
-          buy,
-          Math.round(y),
-          `${word} ${usd(o.usd)}${slim ? '' : ` at ${px(o.px)}`}`,
-          Math.max(0, Math.min(x ?? 0, right)),
-        );
+        label(o, buy, Math.round(y), word(o), Math.max(0, Math.min(x ?? 0, right)));
       }
       const far = out[0]; // the largest of all is out of sight: it is said at the edge of the chart, with how far it is
       if (far && far === waits[side].find((o) => candles.priceToCoordinate(o.px) != null))
@@ -1404,7 +1398,7 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
           far,
           buy,
           buy ? plotH - 14 : top + HALF,
-          `${buy ? '↓' : '↑'} ${word} ${usd(far.usd)} at ${px(far.px)}${slim ? '' : `, ${pct(far.off, 1)}`}`,
+          `${buy ? '↓' : '↑'} ${word(far)} at ${px(far.px)}${slim ? '' : `, ${pct(far.off, 1)}`}`,
           null,
         );
     }

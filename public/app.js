@@ -6306,7 +6306,7 @@ $('#tvBook').addEventListener('click', () => {
 // ------------------------------------------------------------------ chart layers and the ruler, the same on every chart
 const LAYER_DEFS = [
   ['Your wallets', [['mine', 'Your positions', 'their entry and their liquidation']]],
-  ['Whales', [['waits', 'Their waiting orders', 'where they wait to buy and sell, on Hyperliquid']]],
+  ['Whales', [['waits', 'Whale orders', 'large buy and sell orders not filled yet, on Hyperliquid']]],
   [
     'Liquidations',
     [
