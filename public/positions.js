@@ -6,7 +6,7 @@ import { sides, lean, figure, waiting } from './insight.js';
 import { createWallet, isWallet } from './wallet.js';
 import { listOf } from './whalelist.js';
 import { holdings } from './whaledex.js';
-import { nameOf } from './mine.js';
+import { isMine, nameOf, pathTo } from './mine.js';
 import { BAYER, cells as sheet, flute, rgb, shades, still } from './light.js';
 
 const CELL = 3,
@@ -93,7 +93,7 @@ const SORT = {
   up: (r) => r.short.r[1] || null,
 };
 
-/** o: { $, groupOf(base), name(base) → html of an asset, mark(base) → its logo, price(base) → the price now, openCoin, moved(wallet or ''): the address of the page, whales: the wallets somebody follows (alerts.js), UI, keepUI, sortHead, sortMark, sortBy, putIn, ink(name) → hex of a CSS colour } */
+/** o: { $, groupOf(base), name(base) → html of an asset, mark(base) → its logo, price(base) → the price now, openCoin, moved(wallet or ''): the address of the page, ours(wallet): opens one of somebody's own on its page, whales: the wallets somebody follows (alerts.js), UI, keepUI, sortHead, sortMark, sortBy, putIn, ink(name) → hex of a CSS colour } */
 export function createPositions(o) {
   const { $, putIn } = o,
     st = {
@@ -509,7 +509,8 @@ export function createPositions(o) {
   const asked = () => new URLSearchParams(location.search).get('w') || '',
     step = (a) => {
       a = a.toLowerCase();
-      if (asked() !== a) history.pushState({ step: 1 }, '', `${location.pathname}?w=${a}`);
+      if (isMine(a)) return o.ours(a); // one's own is never in the address of a page
+      if (asked() !== a) history.pushState({ step: 1 }, '', pathTo(a));
       wallet.open(a);
     };
   const wallet = createWallet({

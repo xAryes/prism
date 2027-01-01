@@ -62,6 +62,7 @@ import { createRows } from '/rows.js';
 import { createNewer } from '/newer.js';
 import { createFirst } from '/firstvisit.js';
 import { createSettings } from '/settings.js';
+import { soundPrefs, soundUI } from '/settingsfile.js';
 import { createLayouts } from '/layouts.js';
 import { fillHelp } from '/help.js';
 import { ic, drawIcons } from '/icons.js';
@@ -107,7 +108,7 @@ import { createPositions } from '/positions.js';
 import { isWallet } from '/wallet.js';
 import { createMyWallets } from '/mywallets.js';
 import { createLines } from '/mylines.js';
-import { named, nameOf } from '/mine.js';
+import { isMine, named, nameOf, pathTo } from '/mine.js';
 import { createWhen } from '/when.js';
 import { createFunding } from '/funding.js';
 
@@ -181,7 +182,7 @@ if (!localStorage.getItem('sl:1h')) {
     /* none saved */
   }
 }
-const prefs = stored('sl:prefs', {});
+const prefs = soundPrefs(stored('sl:prefs', {}));
 const S = {
   cid: null,
   rows: new Map(),
@@ -212,7 +213,7 @@ const S = {
   liqs: [],
   tape: [],
   big: { from: Date.now(), n: 0, by: new Map(), top: [] },
-  tapeF: { side: '', min: 10_000, ...(stored('sl:ui', {}).tape || {}), q: '', hold: false },
+  tapeF: { side: '', min: 10_000, ...soundUI(stored('sl:ui', {})).tape, q: '', hold: false },
   chartSel: localStorage.getItem('sl:chart') || 'hyperliquid:BTC',
   tf: localStorage.getItem('sl:tf') || '1h',
   compare: false,
@@ -236,7 +237,7 @@ const PERPS = new Set(VENUES.map((v) => v[0])),
 }
 const perpScope = () => perpsOf(S.venue); // the venues the perp figures around the table are about
 // choices made on the other pages, kept for the next visit
-const UI = stored('sl:ui', {});
+const UI = soundUI(stored('sl:ui', {})); // a choice that is not one is as if it had never been made: no page has to doubt it
 const keepUI = (k, v) => {
   UI[k] = v;
   localStorage.setItem('sl:ui', JSON.stringify(UI));
@@ -5334,7 +5335,8 @@ const ownShare = () =>
     ],
     stocks: STU.mode === 'wk' ? shareWeekends : STU.mode === 'list' && shareStocks,
     when: shareWhen,
-    positions: POS.wallet.a ? !!POS.wallet.told() && shareWallet : !!POS.told() && shareEdge,
+    // one's own wallet is in no image and in no link
+    positions: POS.wallet.a ? !isMine(POS.wallet.a) && !!POS.wallet.told() && shareWallet : !!POS.told() && shareEdge,
     flow: shareTape,
     assets: !S.open && !!CMP.told() && shareCompare,
     markets: S.kind === 'spot' && shareSpot,
@@ -5585,7 +5587,7 @@ async function shareWallet() {
       }),
     'wallet',
     d.post,
-    `/positions?w=${d.w.a}`,
+    pathTo(d.w.a),
   );
 }
 /** where the large accounts are liquidated, on the asset picked on Positions */
@@ -6940,7 +6942,8 @@ const POS = createPositions({
   putIn,
   putRows,
   openCoin,
-  moved: (a) => goUrl2(`/positions${a ? `?w=${a}` : ''}`),
+  moved: (a) => goUrl2(pathTo(a)),
+  ours: (a) => openOurs(a),
   ink: (n) => cv(n),
   whales: AL.followed,
   groupOf: (b) => marketsOf(b)[0]?.group || COINS.m.get(b)?.group || '',
@@ -6959,7 +6962,10 @@ const POS = createPositions({
 S.onWhales = () => S.view === 'positions' && POS.whales();
 window.addEventListener('prism:wallets', () => {
   // a wallet was named: every list that shows it says so
-  if (S.view === 'positions') POS.named();
+  if (S.view === 'positions') {
+    if (isMine(new URLSearchParams(location.search).get('w'))) history.replaceState(null, '', '/positions'); // just said to be one's own: no longer in the address
+    POS.named();
+  }
   if (S.view === 'flow') renderTape(true);
   waitsAll();
 });
@@ -6986,8 +6992,14 @@ const MYW = createMyWallets({
   redraw: () => S.view !== 'wallets' && setLayer('mine', !!LAYERS.mine),
 });
 OVER.draw = createLines({ of: MYW.of, on: () => LAYERS.mine, ink: (n) => cv(n) });
+/** one's own, from anywhere: on the page that puts no address in a link */
+function openOurs(w) {
+  setView('wallets');
+  MYW.show(w);
+}
 /** one of the whales, from anywhere */
 function openWallet(w) {
+  if (isMine(w)) return openOurs(w);
   if (S.view !== 'positions') setView('positions');
   POS.wallet.open(w);
 }
@@ -7333,7 +7345,7 @@ function palRow(r, i) {
   if (r.wallet)
     return at(
       'pal-page pal-cmd',
-      `<b>${ic('search')}Open wallet ${esc(r.wallet.slice(0, 6))}…${esc(r.wallet.slice(-4))}</b><span class="sub">on Hyperliquid</span>`,
+      `<b>${ic('search')}Open wallet ${esc(nameOf(r.wallet))}</b><span class="sub">${isMine(r.wallet) ? 'yours' : 'on Hyperliquid'}</span>`,
     );
   if (r.page) return at('pal-page', `<b>${r.l}</b><span class="sub">page</span><span></span>${key(r.key)}`);
   if (r.act) return at('pal-page pal-cmd', `<b>${ic(r.icon)}${r.l}</b>${key(r.key)}`);
@@ -7373,7 +7385,7 @@ function runAction(act) {
   if (n !== '1') localStorage.setItem('sl:multi', n);
   if (S.view === 'chart') setPanes();
   else {
-    openChart(S.chartSel);
+    setView('chart'); // the charts as they were left: openChart would make of "All DEXs" one DEX
     if (tv.panes.length && tv.panes.length !== +n) setPanes();
   }
 }
@@ -7391,7 +7403,7 @@ function putLayout(x) {
   S.tf = x.p[0].tf;
   closeMenus();
   if (S.view === 'chart') setPanes();
-  else openChart(S.chartSel);
+  else openChart(S.chartSel, x.p[0].all === true);
 }
 /** the coin a word names: its ticker, or its full name */
 function coinNamed(w) {
@@ -7588,7 +7600,7 @@ function setView(v) {
       q.delete('l');
     }
     if (v !== 'positions') q.delete('w');
-    else if (POS.wallet.a && POS.own && !NAV.restoring) q.set('w', POS.wallet.a);
+    else if (POS.wallet.a && POS.own && !NAV.restoring && !isMine(POS.wallet.a)) q.set('w', POS.wallet.a);
     const qs = q.toString();
     goUrl2(pathOf(v) + (qs ? `?${qs.replace(/%3A/g, ':').replace(/%2C/g, ',').replace(/%7E/g, '~')}` : ''));
   }
@@ -7609,8 +7621,12 @@ function setView(v) {
   }
   if (v === 'predictions') loadPredictions();
   if (v === 'positions') {
-    const w = new URLSearchParams(location.search).get('w');
-    if (/^0x[0-9a-f]{40}$/i.test(w || '')) POS.wallet.open(w);
+    const w = (new URLSearchParams(location.search).get('w') || '').toLowerCase();
+    if (isMine(w)) {
+      history.replaceState(null, '', '/positions');
+      return openOurs(w);
+    }
+    if (/^0x[0-9a-f]{40}$/.test(w)) POS.wallet.open(w);
     else if (NAV.restoring && POS.own) POS.wallet.close(false);
     POS.load();
   }

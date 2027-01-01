@@ -94,7 +94,7 @@ The other routes are ordinary GET requests that answer in JSON. The most useful 
 | `/api/book`, `/api/trades` | One market |
 | `/api/whales` | Hyperliquid lists and totals, plus open positions in `venues.gmx` and `venues.lighter` when available |
 | `/api/whales?f=0x…,0x…` | The large accounts somebody follows, forty at most: what they hold, and what they did in a week |
-| `/api/wallet?a=` | Any account of Hyperliquid. Those Prism does not follow: eight a minute at most, each costs a sixth of what may be asked. `orders` holds up to 40 that wait, stops included. The address is never written to the log |
+| `/api/wallet?a=` | Any account of Hyperliquid, with every position. What is held costs 4 points of the 1,200 a minute and is asked each time; its orders (40), its profit (20) and, with `&fills=1`, its last trades (120) are kept 3, 10 and 30 minutes, less when what it holds changed. All the accounts together take 520 points a minute at most, about eight new ones, then 429. `orders` holds up to 40 that wait, stops included, and is null when they could not be read. The address is never written to the log |
 | `/api/waits?base=` | The orders of the large accounts that wait on one asset |
 | `/api/whales?base=`, `/api/past?base=`, `/api/when?base=` | The large accounts, the last signals, the hours at which it moves |
 | `/api/health` | Up since when, and the state of each DEX |
@@ -123,7 +123,7 @@ They were made for the page and can change from one version to the next.
 | `format.js`, `icons.js`, `logos.js` | Numbers, icons, marks. The list of the DEXs and their colours is at the top of `format.js` |
 
 Settings, alerts and chart layouts stay in the browser (`localStorage`). There is no account. **Settings** in the ☰ menu saves them to a file and reads one back:
-a new key goes in the file only once it is listed, with its check, in `settingsfile.js`.
+a new key, or a new choice kept with `keepUI`, goes in the file only once it is listed, with its check, in `settingsfile.js`. A file changes what it holds and nothing else.
 
 ## How a page is laid out
 
