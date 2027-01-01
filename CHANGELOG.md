@@ -5,6 +5,11 @@
 - **Your wallets**, key `Y`: paste a public Hyperliquid address and see its profit, how far each position is from liquidation, its funding a day and its waiting orders. One click sets an alert. Your entry and liquidation show on the charts.
 - **Chart** draws one price for an asset from up to six DEXs, weighted by volume. Pick one DEX in **Where it trades** to chart it alone.
 - **Whales** adds large positions on GMX and Lighter. Press a column to sort by size, profit or distance to liquidation.
+- **Funds**, in Whales: what Fasanara, Wintermute, Cumberland and other firms hold on Hyperliquid, and what they lean on together. Their names show everywhere a wallet does. They come from public directories, and the page says so.
+- **Predictions** draws the odds as light: a week of the price, then how likely each price is by the date. Press a price for its past week.
+- **Telegram** connects in three steps, with a copy button for each thing to send. Paste the whole answer of BotFather: Prism finds the token, then sends a test message.
+- A chart shows the largest buy order and the largest sell order of the whales, not every one. The rest are in Whales, **Open orders**.
+- A wallet has a button that copies its address.
 - **News** sits on the price: a dot for each headline, green or red where the next hour moved far. Point at a headline to see that moment on the chart.
 - **Signals** shows a small picture for each asset in place of a second sentence. The words are beside the list, for the one you pick.
 - Scroll bars are thin and dark, and the DEXs page fits a tall 1080 screen without one.

@@ -83,7 +83,7 @@ Where each one comes from, DEX by DEX: [docs/data.md](docs/data.md).
 
 ## Alerts
 
-The bell, or a right click on a chart: a price, a move, a funding rate, open interest or a liquidation. The star of a whale: it rings when that account opens, adds, cuts or closes $100K or more. It rings in the page and on your desktop. Connect Telegram and it reaches you there with the page closed: make a bot with [BotFather](https://t.me/BotFather), then paste its token under the bell.
+The bell, or a right click on a chart: a price, a move, a funding rate, open interest or a liquidation. The star of a whale: it rings when that account opens, adds, cuts or closes $100K or more. It rings in the page and on your desktop. Connect Telegram under the bell and it reaches you there with the page closed: three steps, and each thing to send has a copy button.
 
 ## Links to the DEXs
 
