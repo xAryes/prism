@@ -333,3 +333,29 @@ test('charge each uncached source once, even on a cold blend, and nothing on cac
   await get([A, B], () => true);
   assert.deepEqual(charges, [6, 2]);
 });
+
+test('a stale $1K refill preserves the live $4M candle and per-source weights through the next tick', () => {
+  const stale = combine([part(A, bar(0, 100, 500, 0.5)), part(B, bar(0, 100, 500, 0.5))], 2, 600);
+  const live = liveBlend(stale.keys, stale.seed, 60, 0);
+  live.trade({ venue: 'a', sym: 'A', t: 500, usd: 3e6 });
+  live.trade({ venue: 'b', sym: 'A', t: 510, usd: 1e6 });
+  live.remember(stale, { ...bar(0, 100, 4001000, 0.9), close: 100.2, n: 2 });
+  assert.deepEqual(stale.candles[0], {
+    time: 0,
+    open: 100,
+    high: 100.9,
+    low: 99.1,
+    close: 100.2,
+    volume: 4001000,
+    n: 2,
+  });
+  assert.deepEqual(stale.seed, [
+    [A.k, 3000500],
+    [B.k, 1000500],
+  ]);
+  const resumed = liveBlend(stale.keys, stale.seed, 60, 0);
+  resumed.trade({ venue: 'a', sym: 'A', t: 600, usd: 5 });
+  const q = resumed.read((k) => ({ mid: k === A.k ? 100 : 100.4 }), 100.2);
+  assert.equal(q.volume, 4001005);
+  assert.ok(Math.abs(q.close - 100.1) < 0.0001);
+});

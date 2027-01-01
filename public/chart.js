@@ -2138,9 +2138,10 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
   async function refill(second) {
     if (!cur || loading || dead || !bars.length) return;
     const id = reqId,
-      r = await ask(cur),
-      got = clean(r);
+      r = await ask(cur);
     if (id !== reqId || dead) return;
+    if (r.candles?.length && mix) mix.remember(r, bars.at(-1));
+    const got = clean(r);
     if (!got.length) {
       if (!second)
         setTimeout(() => {

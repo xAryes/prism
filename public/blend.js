@@ -62,10 +62,22 @@ export function liveBlend(keys, seed, step, since) {
     // A theme change or a switch to Full chart should resume from the trades already seen.
     remember(data, bar) {
       const tail = data.candles.at(-1);
-      if (tail.time > bar.time || (tail.time === bar.time && tail.volume > bar.volume)) return;
-      if (tail.time === bar.time) data.candles.pop();
-      data.candles.push({ ...bar });
-      data.seed = [...weights];
+      if (tail.time > bar.time || bar.time !== time) return;
+      if (tail.time < bar.time) {
+        data.candles.push({ ...bar });
+        data.seed = [...weights];
+        return;
+      }
+      // A refill can arrive behind the tape. Keep the live close, the full range, and the weights matching the volume.
+      tail.high = Math.max(tail.high, bar.high);
+      tail.low = Math.min(tail.low, bar.low);
+      tail.close = bar.close;
+      tail.n = bar.n ?? tail.n;
+      if (tail.volume <= bar.volume) {
+        tail.volume = bar.volume;
+        data.seed = [...weights];
+        if (data.keys !== keys) data.keys = [...new Set([...data.keys, ...keys])];
+      }
     },
     trade(t) {
       const k = t.venue + ':' + t.sym;
