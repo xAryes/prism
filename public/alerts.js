@@ -474,6 +474,7 @@ export function createAlerts({
   const box = el(`<div class="al-panel" id="alertPanel" role="dialog" aria-label="Alerts" hidden>
     <div class="al-h"><button class="al-x" type="button" data-back aria-label="Back to the alerts" hidden>${ic('right')}</button><b>Alerts</b><span class="sub"></span><button class="al-x" type="button" data-close aria-label="Close alerts">${ic('x')}</button></div>
     <div id="alTg"></div>
+    <button type="button" class="al-tg" id="alTgGo" hidden><span><b>Get these on your phone</b>Telegram, with Prism closed too</span><i>Connect</i></button>
     <form id="alForm" autocomplete="off"></form>
     <div class="al-list" id="alList"></div>
     <div class="al-f"><button type="button" class="al-sw" role="switch" id="alSound">Sound</button><button type="button" class="al-sw" role="switch" id="alNotify">Desktop</button><button type="button" class="al-sw" role="switch" id="alTele" hidden>Telegram</button><span class="grow"></span><button type="button" class="pillbtn" id="alTest">Test</button></div>
@@ -510,7 +511,8 @@ export function createAlerts({
       ['#alTele', TG.on],
     ])
       q(id).setAttribute('aria-checked', String(v));
-    q('#alTele').hidden = !TG.shown;
+    q('#alTele').hidden = !TG.shown || !TG.linked;
+    q('#alTgGo').hidden = !!s || !TG.shown || TG.linked;
     q('#alTele').title = TG.on && TG.who ? `Connected to ${TG.who}` : '';
     if ((s?.key || '') !== drawn) {
       drawn = s?.key || '';
@@ -763,6 +765,7 @@ export function createAlerts({
     ways();
   }
   box.addEventListener('input', (e) => {
+    if (e.target.id === 'tgToken' && /\d{5,16}:[\w-]{30,60}/.test(e.target.value)) TG.save(e.target.value);
     if (e.target.id === 'alValue') {
       F.text = e.target.value;
       tick();
@@ -830,8 +833,13 @@ export function createAlerts({
       a = st.list.find((x) => x.id === id);
     if (at('[data-close]')) close();
     else if (at('[data-back]')) TG.back();
-    else if (at('#alTele')) TG.toggle();
-    else if (at('#alMk')) {
+    else if (at('#alTele') || at('#alTgGo')) TG.toggle();
+    else if (at('#tgPaste')) {
+      const text = await navigator.clipboard?.readText?.().catch(() => null);
+      if (text == null) return q('#tgToken')?.focus(); // the browser keeps its clipboard: pasted by hand
+      if (q('#tgToken')) q('#tgToken').value = text.replace(/\s+/g, ' ');
+      TG.save(text);
+    } else if (at('#alMk')) {
       F.q = '';
       form();
       q('#alQ').focus();

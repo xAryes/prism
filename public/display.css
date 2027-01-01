@@ -1129,21 +1129,116 @@
 }
 .tg-b {
   margin: 0;
-  padding: 0 0 0 18px;
+  padding: 0;
   display: grid;
-  gap: 7px;
+  gap: 18px;
+  list-style: none;
+  counter-reset: tg;
   color: var(--fg2);
 }
-.tg-b li::marker {
-  color: var(--muted);
-  font:
-    500 12px 'Geist Mono',
-    monospace;
+.tg-b li {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding-left: 30px;
+  counter-increment: tg;
 }
-.tg-b a {
+.tg-b li::before {
+  content: counter(tg);
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--bg3);
   color: var(--fg);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font: 500 12px/20px var(--mono);
+  text-align: center;
+}
+.tg-b p {
+  margin: 0;
+  color: var(--fg);
+  font-size: 14px;
+}
+.tg-b .pillbtn {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 14px;
+  text-decoration: none;
+}
+.tg-b form {
+  width: 100%;
+}
+.tg-c {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tg-c span {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 0 2px 0 10px;
+  border-radius: 6px;
+  background: var(--bg3);
+}
+.tg-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 400 13px var(--sans);
+  cursor: pointer;
+}
+.tg-l::after {
+  content: 'Copy the link';
+}
+.tg-l.done::after {
+  content: 'Copied';
+}
+.tg-l:hover {
+  color: var(--fg);
+}
+.tg-l .ic {
+  width: 13px;
+  height: 13px;
+}
+.al-tg {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 2px 14px 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: 400 12.5px/1.4 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+.al-tg[hidden] {
+  display: none;
+}
+.al-tg:hover {
+  background: var(--hover);
+}
+.al-tg b {
+  display: block;
+  color: var(--fg);
+  font: 600 14px/1.35 var(--sans);
+}
+.al-tg i {
+  font: 600 13px var(--sans);
+  color: var(--fg);
 }
 .tg-b code {
   font:
@@ -7179,4 +7274,13 @@ tr:hover > td .star,
   .footbar .fl:has(#srcLbl:not(:empty)) #fngLbl {
     display: none;
   }
+}
+/* ---------- a copy button: its icon turns to a tick ---------- */
+.cp .ic + .ic,
+.cp.done .ic:first-child {
+  display: none;
+}
+.cp.done .ic + .ic {
+  display: block;
+  color: var(--up);
 }

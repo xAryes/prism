@@ -4,6 +4,7 @@
 import { stored as read, FUNIT } from '/format.js';
 import { bare, sigOf } from '/alertwords.js';
 import { qrSvg } from '/qr.js';
+import { copyBtn } from '/copy.js';
 
 const KEY = 'sl:tg'; // d: this browser's own secret; linked, on, who; v: the version of the list last seen; base: { alert: what it said then }; own: alerts only this browser holds
 const BUSY = 'Prism does not answer. Try again.';
@@ -20,6 +21,7 @@ export function createTelegram({ list, put, show, note, esc }) {
     url: '',
     until: 0,
     said: '',
+    name: `prism_${Math.random().toString(36).slice(2, 7)}_bot`, // a username nobody has: Telegram wants it to end in bot
     drawn: '',
     busy: null,
     again: false,
@@ -152,14 +154,24 @@ export function createTelegram({ list, put, show, note, esc }) {
       Object.assign(T, { step: null, url: '' });
       keep({ v: -1, base: {}, own: [] });
       learn(s);
-      note('Telegram connected');
+      note('Telegram connected. A test message is on its way');
       sync();
+      ask('test').catch(() => {});
     }, 1500);
   }
-  async function save(token) {
+  /** token: what was pasted, the whole message of BotFather too: the token is found in it */
+  async function save(text) {
+    const token = String(text || '').match(/\d{5,16}:[\w-]{30,60}/)?.[0];
+    if (!token) {
+      T.said = String(text || '').trim() ? 'No token in there. It looks like 123456789:AAE…' : 'Nothing to paste yet.';
+      return show();
+    }
+    if (T.saving) return;
+    T.saving = true;
     T.said = '';
     show();
     const s = await ask('token', { token }).catch(() => ({ error: BUSY }));
+    T.saving = false;
     if (s.error) {
       T.said = s.error;
       return show();
@@ -174,16 +186,18 @@ export function createTelegram({ list, put, show, note, esc }) {
       return {
         title: 'Create the bot',
         key: 'bot',
-        html: `<ol class="tg-b"><li>Open <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">BotFather</a> and send <code>/newbot</code></li><li>Give it a name, then a username</li><li>Paste the token it answers with</li></ol>
-      <form class="al-in" id="tgForm" autocomplete="off"><input class="field" id="tgToken" type="password" placeholder="123456789:AAE…" aria-label="Token of the bot" spellcheck="false"><button class="pillbtn accent" type="submit">Save</button></form>`,
-        said: T.said || 'One bot for everybody, a chat for each person. The token stays on this machine.',
+        html: `<ol class="tg-b">
+        <li><p>Open BotFather, Telegram’s own bot</p><a class="pillbtn accent" href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">Open BotFather</a></li>
+        <li><p>Send it these three, one after the other</p><div class="tg-c">${['/newbot', 'Prism', T.name].map((x) => `<span><code>${x}</code>${copyBtn(x, `Copy ${x}`)}</span>`).join('')}</div></li>
+        <li><p>Copy its whole answer and paste it here</p><form class="al-in" id="tgForm" autocomplete="off"><input class="field" id="tgToken" type="password" placeholder="Paste its answer" aria-label="The answer of BotFather, with the token" spellcheck="false"><button class="pillbtn" type="button" id="tgPaste">Paste</button></form></li></ol>`,
+        said: T.said || 'You do this once. The token stays on this machine.',
         bad: !!T.said,
       };
     if (T.step === 'start')
       return {
         title: 'Connect Telegram',
         key: `start ${T.url}`,
-        html: `<div class="tg-s">${phone ? '' : `<div class="tg-qr">${T.url ? qrSvg(T.url) : ''}</div>`}<div class="tg-w"><p>${phone ? 'Open the bot, press Start, then Yes.' : 'Scan with your phone, press Start, then Yes.'}</p><a class="pillbtn accent${T.url ? '' : ' off'}" ${T.url ? `href="${esc(T.url)}" target="_blank" rel="noopener noreferrer"` : ''}>Open Telegram</a></div></div>`,
+        html: `<div class="tg-s">${phone ? '' : `<div class="tg-qr">${T.url ? qrSvg(T.url) : ''}</div>`}<div class="tg-w"><p>${phone ? 'Open the bot, press Start, then Yes.' : 'Scan with your phone, press Start, then Yes.'}</p><a class="pillbtn accent${T.url ? '' : ' off'}" ${T.url ? `href="${esc(T.url)}" target="_blank" rel="noopener noreferrer"` : ''}>Open Telegram</a>${T.url ? copyBtn(T.url, 'Copy the link', 'tg-l') : ''}</div></div>`,
         said: T.said || (T.url ? 'Waiting for your yes in Telegram' : ''),
         bad: !!T.said,
         wait: !!T.url && !T.said,
@@ -240,6 +254,9 @@ export function createTelegram({ list, put, show, note, esc }) {
     },
     get shown() {
       return !!(T.bot || T.here || kept().linked);
+    },
+    get linked() {
+      return !!kept().linked;
     },
     get on() {
       const K = kept();
