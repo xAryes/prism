@@ -565,7 +565,7 @@ export function createPositions(o) {
       const bad = !!say && !a && !!ask.value.trim();
       find.classList.toggle('bad', bad);
       ask.setAttribute('aria-invalid', bad);
-      no.textContent = bad ? 'Not a wallet address: 0x, then 40 characters' : '';
+      no.textContent = bad ? 'Not a wallet address' : '';
       if (!a) return;
       ask.value = '';
       ask.blur();
