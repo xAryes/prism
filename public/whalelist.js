@@ -2,6 +2,7 @@
 // A row is a wallet: its star, its address, its largest position, then three figures. server/whales.mjs has read them.
 import { esc, usd, px, pct, cls } from './format.js';
 import { ic } from './icons.js';
+import { named, nameOf } from './mine.js';
 
 const much = (v) => usd(v, { sign: true }),
   far = (v) => (Math.abs(v) < 0.001 ? '&lt;0.1%' : pct(Math.abs(v), 1).replace(/^[+−]/, '')),
@@ -111,7 +112,7 @@ export function listOf(list, d, f) {
   const row = (x, { mark, on, follows }) => {
     const y = follows(x.a),
       [p, ...c] = cells(x, mark);
-    return `<div class="wr${x.m?.kind ? ' mv' : x.o ? ' wt' : list === 'best' ? ' bs' : ''}${x.a === on ? ' on' : ''}" data-a="${esc(x.a)}"><button type="button" class="star${y ? ' on' : ''}" aria-pressed="${y}" aria-label="${y ? 'Stop following' : 'Follow'} ${esc(x.n)}">${ic('star')}</button><button type="button" class="wr-a" aria-label="Open ${esc(x.n)}">${esc(x.n)}</button>${p}${c.map(([v, k]) => `<b class="${k}">${v}</b>`).join('')}${ic('right')}</div>`;
+    return `<div class="wr${x.m?.kind ? ' mv' : x.o ? ' wt' : list === 'best' ? ' bs' : ''}${x.a === on ? ' on' : ''}" data-a="${esc(x.a)}"><button type="button" class="star${y ? ' on' : ''}" aria-pressed="${y}" aria-label="${y ? 'Stop following' : 'Follow'} ${esc(nameOf(x.a, x.n))}">${ic('star')}</button><button type="button" class="wr-a${named(x.a) ? ' nmd' : ''}" aria-label="Open ${esc(nameOf(x.a, x.n))}"${named(x.a) ? ` data-tip="${esc(x.n)}"` : ''}>${esc(nameOf(x.a, x.n))}</button>${p}${c.map(([v, k]) => `<b class="${k}">${v}</b>`).join('')}${ic('right')}</div>`;
   };
   return {
     rows,

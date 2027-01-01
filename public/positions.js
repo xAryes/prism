@@ -5,6 +5,7 @@ import { esc, usd, px, pct, cls } from './format.js';
 import { sides, lean, figure, waiting } from './insight.js';
 import { createWallet, isWallet } from './wallet.js';
 import { listOf } from './whalelist.js';
+import { nameOf } from './mine.js';
 import { BAYER, cells as sheet, flute, rgb, shades, still } from './light.js';
 
 const CELL = 3,
@@ -376,7 +377,7 @@ export function createPositions(o) {
   }
 
   // ---------- the largest on the asset picked ----------
-  const who = (p) => `<button type="button" class="ps-a">${esc(p.n)}</button>`,
+  const who = (p) => `<button type="button" class="ps-a">${esc(nameOf(p.a, p.n))}</button>`,
     side = (p) => `<b class="${p.side === 'long' ? 'up' : 'dn'}">${p.side}</b>`;
   function lists() {
     const w = st.one?.base === st.base ? st.one : null;
@@ -609,6 +610,12 @@ export function createPositions(o) {
     whales: () => {
       wallet.starred();
       if (st.view === 'whales' && st.d) whales();
+    },
+    /** a wallet was given a name: it is said wherever that wallet shows (mine.js) */
+    named: () => {
+      if (wallet.a) wallet.renamed();
+      if (st.view === 'whales') st.d && whales();
+      else lists();
     },
     /** a whale somebody picked, not only the first of the list */
     get own() {

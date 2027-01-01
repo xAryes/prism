@@ -3,6 +3,8 @@
 import { esc, usd, px, pct, cls } from './format.js';
 import { figure } from './insight.js';
 import { since } from './whalelist.js';
+import { nameOf, named, setName } from './mine.js';
+import { ic } from './icons.js';
 import { BAYER, cells as sheet, clamp, rgb, shades, still } from './light.js';
 
 const CELL = 3,
@@ -62,26 +64,16 @@ export function lightProfit(C, [X, Y, W, H], w, { up, dn, mid }, { k = 1, hot = 
   for (let x = 0; x < W; x += 2) C.px[(Y + zero) * C.w + X + x] ||= mid[2];
   if (hot >= 0) for (let y = 0; y < H; y++) C.px[(Y + y) * C.w + X + hot] ||= mid[1];
 }
-/** The sentence of a wallet: its largest position, and what it makes */
-export const sayOf = (w) => {
-  const p = w.pos[0];
-  return p
-    ? `${p.side === 'long' ? 'Long' : 'Short'} ${usd(p.usd)} of ${p.base}, ${p.pnl >= 0 ? 'up' : 'down'} ${usd(Math.abs(p.pnl))}`
-    : 'Nothing open now';
-};
-
-/** o: { $, putIn, ink(name), mark(base), pick(base): back to that asset, moved(address or ''): the address of the page changes with it, shown(): it was opened or closed, follows(address), follow(address): its star } */
-export function createWallet(o) {
-  const { $, putIn } = o,
-    st = { a: '', d: null, at: 0, sheet: null, raf: 0, grow: 0, hot: -1 };
-  const box = () => $('#pwAir');
-
+/** That picture on the page: the lowest and the highest said where they are, the first and the last day under it, and the day pointed at. e: { box: with a canvas in it, marks, days, hover } · o: { ink, putIn } */
+export function createAir(e, o) {
+  const st = { d: null, sheet: null, raf: 0, grow: 0, hot: -1 },
+    { box } = e;
   function paint() {
     st.raf = 0;
-    const W = Math.ceil((box()?.clientWidth || 0) / CELL),
-      H = Math.floor((box()?.clientHeight || 0) / CELL);
+    const W = Math.ceil(box.clientWidth / CELL),
+      H = Math.floor(box.clientHeight / CELL);
     if (!W || !H) return;
-    if (!st.sheet || st.sheet.w !== W || st.sheet.h !== H) st.sheet = sheet($('#pwAir canvas'), W, H, CELL);
+    if (!st.sheet || st.sheet.w !== W || st.sheet.h !== H) st.sheet = sheet(box.querySelector('canvas'), W, H, CELL);
     st.sheet.px.fill(0);
     if (st.d?.pnl.length > 1) {
       const lit = document.documentElement.dataset.theme === 'light',
@@ -104,28 +96,114 @@ export function createWallet(o) {
   const wake = () => {
     st.raf ||= requestAnimationFrame(paint);
   };
-  /** the lowest and the highest, said where they are, and the first and the last day under the picture */
   function marks() {
     const w = st.d,
-      W = box()?.clientWidth;
-    if (!w || !W || w.pnl.length < 2) return putIn($('#pwMarks'), '');
+      W = box.clientWidth;
+    if (!w || w.pnl.length < 2) {
+      o.putIn(e.marks, '');
+      return o.putIn(e.days, '');
+    }
+    if (!W) return;
     const [t0, t1] = [w.pnl[0][0], w.pnl.at(-1)[0]],
       x = (t) => ((t - t0) / (t1 - t0)) * W,
       say = ([t, v], c, low) => {
         const half = `${much(v)} on ${dayOf(t)}`.length * 3.5;
         return `<span class="${low ? 'lo' : 'hi'}" style="left:${clamp((x(t) - half) / W) === 0 ? 0 : Math.min(W - 2 * half, x(t) - half).toFixed(0)}px"><b class="${c}">${much(v)}</b> on ${dayOf(t)}</span>`;
       };
-    putIn($('#pwMarks'), (w.high[1] > 0 ? say(w.high, 'up') : '') + (w.low[1] < 0 ? say(w.low, 'dn', true) : ''));
-    putIn($('#pwDays'), `<span>${dayOf(t0)}</span><span>now</span>`);
+    o.putIn(e.marks, (w.high[1] > 0 ? say(w.high, 'up') : '') + (w.low[1] < 0 ? say(w.low, 'dn', true) : ''));
+    o.putIn(e.days, `<span>${dayOf(t0)}</span><span>now</span>`);
   }
+  function hover(ev) {
+    const w = st.d,
+      b = box.getBoundingClientRect(),
+      f = ev ? clamp((ev.clientX - b.left) / b.width) : -1;
+    st.hot = f < 0 ? -1 : Math.min(Math.ceil(b.width / CELL) - 1, Math.floor((f * b.width) / CELL));
+    wake();
+    if (f < 0 || !w?.pnl.length) {
+      e.hover.textContent = '';
+      return;
+    }
+    const t = w.pnl[0][0] + f * (w.pnl.at(-1)[0] - w.pnl[0][0]),
+      v = profitAt(w.pnl, t);
+    e.hover.innerHTML = `${dayOf(t)} <b class="${cls(v)}">${much(v)}</b>`;
+  }
+  box.addEventListener('pointermove', hover);
+  box.addEventListener('pointerleave', () => hover(null));
+  new ResizeObserver(() => {
+    if (!st.d) return;
+    marks();
+    wake();
+  }).observe(box);
+  new MutationObserver(wake).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  return {
+    /** another wallet, or null while it is read: the light rises again only when there was nothing before */
+    set(d) {
+      if (!d || !st.d) Object.assign(st, { grow: 0, hot: -1 });
+      if (!d) e.hover.textContent = '';
+      st.d = d;
+      marks();
+      wake();
+    },
+  };
+}
+/** The name of a wallet, and a pencil that turns it into a field. Enter or a press elsewhere keeps it, Escape does not; an empty one takes the name off. el: where · open: the field straight away */
+export function nameField(el, a, open = false) {
+  const say = () => {
+    const n = named(a);
+    el.innerHTML = `<b${n ? ' class="nmd"' : ''}>${esc(nameOf(a))}</b>${n ? `<small>${esc(short(a))}</small>` : ''}<button type="button" class="nm-e" data-tip="${n ? 'Rename or take the name off' : 'Give it a name, seen in this browser only'}" aria-label="${n ? 'Rename' : 'Name'} this wallet">${ic('pencil')}</button>`;
+    el.querySelector('button').onclick = edit;
+  };
+  function edit() {
+    el.innerHTML = `<input class="field nm-f" maxlength="20" placeholder="Name it: main, degen…" aria-label="A name for ${esc(short(a))}" autocomplete="off" spellcheck="false" value="${esc(named(a))}">`;
+    const f = el.firstElementChild;
+    let over = false;
+    const end = (keep, back) => {
+      if (over) return;
+      over = true;
+      if (keep) setName(a, f.value);
+      say();
+      if (back) el.querySelector('button')?.focus();
+    };
+    f.onkeydown = (ev) => {
+      if (ev.key !== 'Enter' && ev.key !== 'Escape') return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      end(ev.key === 'Enter', true);
+    };
+    f.onblur = () => end(true);
+    f.focus();
+    f.select();
+  }
+  const key = `${a}|${named(a)}`;
+  if (open) {
+    el._n = key;
+    return edit();
+  }
+  if (el._n === key && el.firstElementChild) return; // drawn already: a field somebody types in is left alone
+  el._n = key;
+  say();
+}
+/** The sentence of a wallet: its largest position, and what it makes */
+export const sayOf = (w) => {
+  const p = w.pos[0];
+  return p
+    ? `${p.side === 'long' ? 'Long' : 'Short'} ${usd(p.usd)} of ${p.base}, ${p.pnl >= 0 ? 'up' : 'down'} ${usd(Math.abs(p.pnl))}`
+    : 'Nothing open now';
+};
+
+/** o: { $, putIn, ink(name), mark(base), pick(base): back to that asset, moved(address or ''): the address of the page changes with it, shown(): it was opened or closed, follows(address), follow(address): its star } */
+export function createWallet(o) {
+  const { $, putIn } = o,
+    st = { a: '', d: null, at: 0 };
+  const air = createAir({ box: $('#pwAir'), marks: $('#pwMarks'), days: $('#pwDays'), hover: $('#pwHover') }, o);
   function words() {
     const w = st.d;
-    putIn($('#pwName'), `<b>${esc(short(st.a))}</b>`);
+    nameField($('#pwName'), st.a);
     $('#pwOut').href = EXPLORER + st.a;
     starred();
     if (!w) {
       putIn($('#pwSay'), '<h2>Reading this wallet…</h2><p>&nbsp;</p>');
-      for (const id of ['#pwFig', '#pwRows', '#pwMarks', '#pwDays']) putIn($(id), '');
+      for (const id of ['#pwFig', '#pwRows']) putIn($(id), '');
       return;
     }
     const p = w.pos[0],
@@ -197,21 +275,6 @@ export function createWallet(o) {
     b.classList.toggle('on', on);
     b.querySelector('span').textContent = on ? 'Following' : 'Follow';
   }
-  function hover(e) {
-    const w = st.d,
-      out = $('#pwHover'),
-      b = box().getBoundingClientRect(),
-      f = e ? clamp((e.clientX - b.left) / b.width) : -1;
-    st.hot = f < 0 ? -1 : Math.min(Math.ceil(b.width / CELL) - 1, Math.floor((f * b.width) / CELL));
-    wake();
-    if (f < 0 || !w?.pnl.length) {
-      out.textContent = '';
-      return;
-    }
-    const t = w.pnl[0][0] + f * (w.pnl.at(-1)[0] - w.pnl[0][0]),
-      v = profitAt(w.pnl, t);
-    out.innerHTML = `${dayOf(t)} <b class="${cls(v)}">${much(v)}</b>`;
-  }
   async function load() {
     const a = st.a;
     if (!a) return;
@@ -229,12 +292,9 @@ export function createWallet(o) {
         );
       return;
     }
-    const first = !st.d;
     st.d = d;
-    if (first) st.grow = 0;
     words();
-    marks();
-    wake();
+    air.set(d);
   }
   /** quiet: nobody pressed it, so the address of the page stays */
   function open(a, quiet) {
@@ -243,12 +303,11 @@ export function createWallet(o) {
       if (!quiet) o.moved(a);
       return;
     }
-    Object.assign(st, { a, d: null, at: 0, hot: -1, grow: 0, all: false });
+    Object.assign(st, { a, d: null, at: 0, all: false });
     $('#psAsset').hidden = true;
     $('#psWallet').hidden = false;
-    $('#pwHover').textContent = '';
     words();
-    wake();
+    air.set(null);
     if (!quiet) o.moved(a);
     o.shown();
     load();
@@ -273,19 +332,11 @@ export function createWallet(o) {
     const b = e.target.closest('[data-b]')?.dataset.b;
     if (b) o.pick(b);
   });
-  box().addEventListener('pointermove', hover);
-  box().addEventListener('pointerleave', () => hover(null));
-  new ResizeObserver(() => {
-    if (st.d) {
-      marks();
-      wake();
-    }
-  }).observe(box());
-  new MutationObserver(wake).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   return {
     open,
     close,
     starred,
+    renamed: () => nameField($('#pwName'), st.a),
     again: () => {
       if (st.a && Date.now() - st.at > (st.d ? 60_000 : 8000)) load();
     },
