@@ -41,6 +41,14 @@ const pos = (p, mark, { more = 0, of = '', word = '', size = true } = {}) =>
   p
     ? `<span class="wr-p">${word ? `<em>${word}</em>` : ''}${mark(p.base)}<b>${esc(p.base)}</b><i class="${p.side === 'long' ? 'up' : 'dn'}">${p.side}</i>${size ? `<b class="n">${usd(p.usd)}</b>` : ''}${more > 0 ? `<small data-tip="and ${more} more position${more > 1 ? 's' : ''}${of}">+${more}</small>` : ''}</span>`
     : '<span class="wr-p"><em>Nothing open now</em></span>';
+/** the profit of the whole account; a phone has no column titles, so beside the position it says what that position makes */
+const made = (x) =>
+  x.n1 > 1 && x.p.pnl != null
+    ? [
+        `<span class="wd ${cls(x.pnl)}">${much(x.pnl)}</span><span class="ph ${cls(x.p.pnl)}">${much(x.p.pnl)}</span>`,
+        '',
+      ]
+    : [much(x.pnl), cls(x.pnl)];
 /** who made the most in a month, as one: where they lean the most */
 const together = (b, mark) =>
   b?.net.length
@@ -107,7 +115,7 @@ export function listOf(list, d, f) {
             ? [`${DID[m.kind].replace(' to', '')} ${usd(m.usd)}`, '']
             : ['none', 'q']
           : [usd(x.usd), ''],
-      x.pnl == null || !x.p ? ['--', 'q'] : [much(x.pnl), cls(x.pnl)],
+      x.pnl == null || !x.p ? ['--', 'q'] : made(x),
       edge(x.p),
     ];
   };
