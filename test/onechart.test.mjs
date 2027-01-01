@@ -148,7 +148,7 @@ test('only recorded hours, no forward fill across fractional bars, no made-up ze
     ],
   ]);
   assert.deepEqual(x.pts, [
-    [3600, 44],
+    [3600, 14],
     [10800, 16],
   ]);
   assert.equal(recordedOi([[], []]), null);
@@ -158,7 +158,7 @@ test('only recorded hours, no forward fill across fractional bars, no made-up ze
       x.pts,
       900,
     ),
-    [null, 44, null, null, 16],
+    [null, 14, null, null, 16],
   );
   assert.deepEqual(samples([{ time: 0 }], x.pts, 14400), [16]);
 });
@@ -358,4 +358,28 @@ test('a stale $1K refill preserves the live $4M candle and per-source weights th
   const q = resumed.read((k) => ({ mid: k === A.k ? 100 : 100.4 }), 100.2);
   assert.equal(q.volume, 4001005);
   assert.ok(Math.abs(q.close - 100.1) < 0.0001);
+});
+
+test('BTC Dec 27 at 09:00 never compares totals for five and nine DEXs, even with one missing hour later', () => {
+  const t = Date.UTC(2026, 11, 27, 9) / 1000;
+  const parts = Array.from({ length: 9 }, (_, i) =>
+    [-1, 0, 1, 2]
+      .filter((h) => !(h === -1 && i >= 5) && !(h === 1 && i === 0))
+      .map((h) => [t + h * 3600, i < 5 ? 200 : 23.25]),
+  );
+  assert.deepEqual(recordedOi(parts).pts, [
+    [t, 1093],
+    [t + 7200, 1093],
+  ]);
+  assert.deepEqual(
+    recordedOi([
+      [
+        [0, 4],
+        [3600, 4],
+      ],
+      [[0, 12]],
+      [[3600, 15]],
+    ]).pts,
+    [[3600, 19]],
+  );
 });

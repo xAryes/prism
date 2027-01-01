@@ -101,13 +101,17 @@ export function assetCandles(native, read, now = Date.now) {
   };
 }
 
-// No forward fill. Each sample is the sum of the markets recorded in that hour, including the single Solana total.
+// Fix the set at the latest recorded hour. A new recorder must not look like an increase in open interest.
+// The Solana total is one input. A hole in any selected input leaves a hole in the pane.
 export function recordedOi(parts) {
-  const by = new Map();
-  for (const line of parts)
-    for (const [t, v] of line) {
-      if (Number.isFinite(v) && v > 0) by.set(t, (by.get(t) || 0) + v);
-    }
-  const pts = [...by].sort((a, b) => a[0] - b[0]);
-  return pts.length ? { src: 'hourly', step: 3600, recorded: true, pts } : null;
+  const lines = parts.map((line) => new Map(line.filter(([, v]) => Number.isFinite(v) && v > 0)));
+  let latest = -Infinity;
+  for (const line of lines) for (const t of line.keys()) latest = Math.max(latest, t);
+  const use = lines.filter((line) => line.has(latest));
+  if (!use.length) return null;
+  const pts = [...use[0].keys()]
+    .filter((t) => use.every((line) => line.has(t)))
+    .sort((a, b) => a - b)
+    .map((t) => [t, use.reduce((sum, line) => sum + line.get(t), 0)]);
+  return { src: 'same markets', step: 3600, recorded: true, pts };
 }
