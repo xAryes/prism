@@ -4,3 +4,5 @@
 - Check the source before adding candle volumes. Some markets borrow another DEX’s candles and would count the same trades twice. 2027-01-01
 - Record only named market events. The stream opens with owner settings and can include chat, and Tape uses numeric account IDs as well as wallet addresses. 2027-01-01
 - Read current GMX positions by chain and exclude snapshots. Envio serves several networks and historical rows together. 2027-01-01
+- Measure a Hyperliquid liquidation from the mark price, and take `perpAllTime` for a profit beside a perps balance: `allTime` counts spot coins too. 2027-01-01
+- Take an alert or a position away only on a whole answer. A list cut at 40, a failed reading and an empty answer all look like a closed position. 2027-01-01
