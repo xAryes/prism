@@ -1172,6 +1172,15 @@ div.sm-c:hover {
 #psFind.bad .field {
   border-color: var(--dn);
 }
+#psFind.bad::after {
+  content: 'Not a wallet address';
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  font: 400 12.5px var(--sans);
+  color: var(--dn);
+}
 /* what the best of the month hold, as one */
 .wr-net {
   display: flex;
@@ -1412,8 +1421,12 @@ div.sm-c:hover {
     grid-template-columns: 28px 100px minmax(150px, 1.5fr) minmax(70px, 1fr) minmax(80px, 1fr) 14px;
     column-gap: 8px;
   }
-  .wr > :nth-child(4) {
+  .wr:not(.wt) > :nth-child(4) {
     display: none;
+  }
+  /* of an order, its price stays */
+  .wr.wt {
+    grid-template-columns: 28px 100px minmax(112px, 1.7fr) minmax(58px, 1fr) minmax(64px, 1fr) minmax(48px, 0.8fr) 14px;
   }
 }
 /* a phone: two lines for each wallet, large enough for a thumb; the wallet pressed takes the place of the list */
@@ -1449,6 +1462,10 @@ div.sm-c:hover {
     display: block;
   }
   .wr.mv > :nth-child(5) {
+    display: none;
+  }
+  .wr.wt > :nth-child(4),
+  .wr.wt .wr-p em {
     display: none;
   }
   .wr.wt > b > .wr-at {
@@ -1692,8 +1709,12 @@ div.sm-c:hover {
   .pw-r {
     grid-template-columns: minmax(124px, 1.4fr) repeat(3, minmax(56px, 1fr));
   }
-  .pw-r > :is(:nth-child(3), :nth-child(5)) {
+  .pw-r:not(.pw-o) > :is(:nth-child(3), :nth-child(5)),
+  .pw-o > :nth-child(5) {
     display: none;
+  }
+  .pw-r.pw-o {
+    grid-template-columns: minmax(124px, 1.4fr) repeat(3, minmax(56px, 1fr));
   }
 }
 @media (max-width: 1560px) {

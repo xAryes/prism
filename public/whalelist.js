@@ -81,7 +81,7 @@ export function listOf(list, d, f) {
     if (x.o) {
       const o = x.o;
       return [
-        `<span class="wr-p"><i class="${o.side === 'buy' ? 'up' : 'dn'}">${o.side === 'buy' ? 'Buy' : 'Sell'}</i>${mark(o.base)}<b>${esc(o.base)}</b>${o.close ? `<em data-tip="This order only closes a position">to close its ${o.side === 'buy' ? 'short' : 'long'}</em>` : ''}</span>`,
+        `<span class="wr-p"><i class="${o.side === 'buy' ? 'up' : 'dn'}">${o.side === 'buy' ? 'Buy' : 'Sell'}</i>${mark(o.base)}<b>${esc(o.base)}</b>${o.close ? `<em data-tip="This order only closes a position: its ${o.side === 'buy' ? 'short' : 'long'} ends there">to close</em>` : ''}</span>`,
         [px(o.px), ''],
         [usd(o.usd), ''],
         [`<span class="wr-at">at ${px(o.px)}, </span>${far(o.off)}`, Math.abs(o.off) < 0.02 ? '' : 'q'],
@@ -127,7 +127,7 @@ export function listOf(list, d, f) {
                 ? '<span>Nothing yet. A change of $500K or more shows here once a wallet has been read twice.</span>'
                 : `<span>${{ best: 'Reading who made the most in the last 30 days…', waits: 'Reading their open orders…' }[list] || 'None right now.'}</span>`
         }</div>`;
-      return `${list === 'best' ? together(d?.best, o.mark) : ''}<div class="wr hd"><span></span><span>Wallet</span><span>${h[0]}</span><span data-tip="${TIPS[list]}">${h[1]}</span><span>${h[2]}</span><span>${h[3]}</span><span></span></div>${rows.map((x) => row(x, o)).join('')}`;
+      return `${list === 'best' ? together(d?.best, o.mark) : ''}<div class="wr hd${list === 'waits' ? ' wt' : ''}"><span></span><span>Wallet</span><span>${h[0]}</span><span data-tip="${TIPS[list]}">${h[1]}</span><span>${h[2]}</span><span>${h[3]}</span><span></span></div>${rows.map((x) => row(x, o)).join('')}`;
     },
   };
 }

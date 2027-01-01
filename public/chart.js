@@ -1311,13 +1311,15 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
       const t = hot ? `${text}  ${o.n}` : text,
         w = g.measureText(t).width + 16;
       // along its line, the first place from the right where it hides no candle and no other label
-      let x = right - w;
-      for (let k = x; k > plotW * 0.3; k -= 24)
-        if (free(k, k + w, y) && clearOf(k, k + w, y - HALF, y + HALF)) {
-          x = k;
-          break;
+      let x = null,
+        at = null; // where it hides a candle, but no other label
+      for (let k = right - w; k > plotW * 0.3 && x == null; k -= 24)
+        if (free(k, k + w, y)) {
+          at ??= k;
+          if (clearOf(k, k + w, y - HALF, y + HALF)) x = k;
         }
-      if (!free(x, x + w, y)) return;
+      x ??= at;
+      if (x == null) return;
       seats.push([x, x + w, y]);
       if (line != null) {
         g.strokeStyle = ink;
@@ -1370,13 +1372,13 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
         const x = atLg(lgOfTime(o.t / 1000));
         label(o, buy, Math.round(y), `${word} ${usd(o.usd)} at ${px(o.px)}`, Math.max(0, Math.min(x ?? 0, right)));
       }
-      // none in sight: the largest of them is said at the edge of the chart, with how far it is
-      if (!shown && out.length)
+      const far = out[0]; // the largest of all is out of sight: it is said at the edge of the chart, with how far it is
+      if (far && far === waits[side].find((o) => candles.priceToCoordinate(o.px) != null))
         label(
-          out[0],
+          far,
           buy,
           buy ? plotH - 14 : top + HALF,
-          `${buy ? '↓' : '↑'} ${word} ${usd(out[0].usd)} at ${px(out[0].px)}, ${pct(out[0].off, 1)}`,
+          `${buy ? '↓' : '↑'} ${word} ${usd(far.usd)} at ${px(far.px)}, ${pct(far.off, 1)}`,
           null,
         );
     }
