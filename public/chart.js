@@ -1374,6 +1374,7 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
       g.fillText(t, x + 8, y + 1);
       waitHits.push({ key, a: o.a, x0: x, x1: x + w, y });
     };
+    const most = Math.max(...[...waits.buy, ...waits.sell].map((o) => o.usd));
     for (const side of ['buy', 'sell']) {
       const buy = side === 'buy',
         slim = plotW < 480,
@@ -1383,12 +1384,12 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
       let shown = 0;
       for (const o of waits[side]) {
         const y = candles.priceToCoordinate(o.px);
-        if (y == null) continue;
+        if (y == null || o.usd < most * 0.04) continue; // next to one of $4M, an order of $140K says nothing
         if (y < top || y > plotH - 12) {
           out.push(o);
           continue;
         }
-        if (++shown > 4) break;
+        if (++shown > (slim ? 2 : 4)) break; // a small chart has room for its two largest
         const x = atLg(lgOfTime(o.t / 1000));
         label(o, buy, Math.round(y), word(o), Math.max(0, Math.min(x ?? 0, right)));
       }
