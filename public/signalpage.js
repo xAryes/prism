@@ -6,6 +6,7 @@ import { FAMILIES, linesOf } from './signals.js';
 import { READS, figure, waiting } from './insight.js';
 import { painter, seat } from './pics.js';
 import { pictureOf, priceOf } from './signalpic.js';
+import { markOf } from './signalmark.js';
 import { bigCard, moveCard, readCard } from './assetpage.js';
 
 const plain = (v, d = 1) => pct(Math.abs(v), d).replace(/^[+−]/, '');
@@ -156,7 +157,7 @@ export function createSignals(o) {
   ];
   const row = (l) => {
     const s = l.s;
-    return `<button type="button" class="sgl${l.id === st.pick ? ' on' : ''}" data-id="${esc(l.id)}"${l.id === st.pick ? ' aria-current="true"' : ''}><span class="sg-f">${o.face(s)}</span><span class="sgl-t"><b>${esc(s.title)}</b><small>${esc(s.detail)}</small></span><span class="sgl-v ${s.family === 'liq' ? '' : s.tone || ''}">${esc(s.fig || '')}${l.also.length ? `<small data-tip="${esc(l.also.map((x) => x.title).join('\n'))}">+${l.also.length} more</small>` : ''}</span></button>`;
+    return `<button type="button" class="sgl${l.id === st.pick ? ' on' : ''}" data-id="${esc(l.id)}"${l.id === st.pick ? ' aria-current="true"' : ''}><span class="sg-f">${o.face(s)}</span><b class="sgl-t">${esc(s.title)}</b><span class="sgl-m">${markOf(s, s.base && o.coin(s.base), o.day)}</span><span class="sgl-v ${s.family === 'liq' ? '' : s.tone || ''}">${esc(s.fig || '')}${l.also.length ? `<small data-tip="${esc(l.also.map((x) => x.title).join('\n'))}">+${l.also.length} more</small>` : ''}</span></button>`;
   };
   function list() {
     const N = o.now(),

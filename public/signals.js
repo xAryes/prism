@@ -248,6 +248,7 @@ export function findSignals(d, { usd, px, pct, rate, per = () => 'an hour' }) {
         {
           tone: up ? 'dn' : 'up',
           value: v,
+          part,
           fig: usd(v),
           side: w,
           view: 'positions',
@@ -360,6 +361,7 @@ export function findSignals(d, { usd, px, pct, rate, per = () => 'an hour' }) {
       {
         tone: b > 0.5 ? 'up' : 'dn',
         value: c.b5 - c.s5,
+        sides: [c.b5, c.s5],
         fig: `${Math.round(one * 100)}%`,
         short: `${Math.round(one * 100)}% ${b > 0.5 ? 'buying' : 'selling'}`,
       },
@@ -386,6 +388,7 @@ export function findSignals(d, { usd, px, pct, rate, per = () => 'an hour' }) {
       {
         tone: buy ? 'up' : 'dn',
         value: b - s,
+        sides: [b, s],
         fig: usd(net),
         icon: 'big',
         short: `large orders ${buy ? 'buy' : 'sell'} ${usd(net)}`,
