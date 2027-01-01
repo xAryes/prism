@@ -32,19 +32,26 @@ export function combine(parts, total, limit) {
         high < Math.max(open, close)
       )
         continue;
-      const frozen = prev && prev.open === open && prev.high === high && prev.low === low && prev.close === close;
-      if (frozen && prev.volume === volume) continue;
+      if (
+        prev &&
+        prev.open === open &&
+        prev.high === high &&
+        prev.low === low &&
+        prev.close === close &&
+        prev.volume === volume
+      )
+        continue;
       if (!prev) keys.push(m.k);
       prev = c;
       if (!buckets.has(c.time)) buckets.set(c.time, new Map());
       buckets
         .get(c.time)
-        .set(m.k, { open: open / unit, high: high / unit, low: low / unit, close: close / unit, volume, frozen });
+        .set(m.k, { open: open / unit, high: high / unit, low: low / unit, close: close / unit, volume });
     }
   }
   const candles = [];
   for (const [time, by] of [...buckets].sort((a, b) => a[0] - b[0])) {
-    const bar = blend([...by.values()], candles.at(-1)?.close, parts.length > 1);
+    const bar = blend([...by.values()], candles.at(-1)?.close);
     if (bar) candles.push({ time, ...bar });
   }
   const seed = [...(buckets.get(candles.at(-1)?.time) || [])].map(([k, c]) => [k, c.volume]);

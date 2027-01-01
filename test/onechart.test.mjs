@@ -57,7 +57,7 @@ test('outlying prices and isolated wicks lose the vote even with most of the vol
   );
   for (const c of x.candles) assert.ok(c.high < 102 && c.low > 99);
 });
-test('a stalled feed, a missing interval and a lone long wick never create a price', () => {
+test('omit a stalled feed and missing intervals, keep the full range of a lone trade source', () => {
   const x = combine(
     [
       part(A, bar(0, 100, 20), bar(60, 100, 20), bar(120, 100, 20), bar(180, 180, 0)),
@@ -75,8 +75,8 @@ test('a stalled feed, a missing interval and a lone long wick never create a pri
       [240, 10, 1],
     ],
   );
-  assert.equal(x.candles[1].high, 100.4);
-  assert.equal(x.candles[1].low, 100.4);
+  assert.equal(x.candles[1].high, 100.4 + 50);
+  assert.equal(x.candles[1].low, 100.4 - 50);
 });
 test('cap, coverage stop, native feeds, partial failure and cache including a request in flight', async () => {
   const many = Array.from({ length: 10 }, (_, i) => market(String(i)));
@@ -178,4 +178,86 @@ test('reopening the same chart keeps the running volume and the right weights ac
   assert.deepEqual(x.seed, [[B.k, 2]]);
   assert.equal(x.candles.length, 2);
   assert.equal(x.candles[0].volume, 15);
+});
+
+test('NVDA on Nov 12 and 18 keeps the whole high and low when only Hyperliquid traded', () => {
+  const days = [
+    { time: 12, open: 194.63, high: 205, low: 191.2, close: 192.42, volume: 6886288 },
+    { time: 18, open: 186.15, high: 186.69, low: 167, close: 181.52, volume: 25217032 },
+  ];
+  const r = combine([part(A, ...days), [B, null]], 2, 600);
+  assert.deepEqual(
+    r.candles,
+    days.map((c) => ({ ...c, n: 1 })),
+  );
+});
+
+test('SOL Jan 19 low is isolated, a second DEX confirms it, and a normal wide day allows over 1%', () => {
+  const lows = [123.74, 130.01, 129.857, 130.03, 129.9];
+  const low = () =>
+    combine(
+      lows.map((v, i) => part(market(String(i)), { ...bar(0, 137.8, 100, 0), close: 133.38, low: v })),
+      5,
+      600,
+    ).candles[0].low;
+  assert.ok(low() > 129.8);
+  lows[1] = 123.8;
+  assert.ok(low() < 128);
+  lows[0] = 128;
+  lows[1] = 130;
+  assert.ok(low() < 129.7);
+});
+
+test('NVDA Dec 8 and 9 keep both volumes and choose the busier book after a move', () => {
+  const r = combine(
+    [
+      part(
+        A,
+        bar(7, 183.092, 10),
+        { time: 8, open: 183.12, high: 191.23, low: 181.96, close: 189.47, volume: 36390079 },
+        { time: 9, open: 189.5, high: 190.19, low: 183.48, close: 184.63, volume: 28770537 },
+      ),
+      part(
+        B,
+        { time: 8, open: 181.838, high: 188.018, low: 181.76, close: 186.81, volume: 3868428 },
+        { time: 9, open: 185.332, high: 187.85, low: 183.565, close: 184.966, volume: 4550566 },
+      ),
+    ],
+    2,
+    600,
+  );
+  assert.deepEqual(
+    r.candles.slice(1).map((c) => [c.close, c.volume]),
+    [
+      [189.47, 40258507],
+      [184.63, 33321103],
+    ],
+  );
+});
+
+test('a 1.5% step after five missing minutes cannot stall the remaining fifty candles', () => {
+  const cs = Array.from({ length: 100 }, (_, i) =>
+    bar((i + (i >= 50 ? 5 : 0)) * 60, 100 + i * 0.001 + (i >= 50 ? 1.5 : 0), 5),
+  );
+  const r = combine([part(A, ...cs), [B, null]], 2, 600);
+  assert.deepEqual(
+    r.candles.map((c) => c.time),
+    cs.map((c) => c.time),
+  );
+});
+
+test('kPEPE keeps quiet minutes with changing dollars and drops only exact copies or no trades', () => {
+  const r = combine(
+    [part(market('hl', 100, 1000), ...[21, 159, 159, 0, 42].map((v, i) => bar(i * 60, 0.003727, v, 0)))],
+    1,
+    600,
+  );
+  assert.deepEqual(
+    r.candles.map((c) => [c.time, c.volume]),
+    [
+      [0, 21],
+      [60, 159],
+      [240, 42],
+    ],
+  );
 });

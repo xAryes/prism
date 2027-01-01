@@ -1,4 +1,4 @@
-// One price per coin. The exchange with the most dollars must not get to decide what counts as a bad price.
+// Price agreement gets one vote per DEX. Dollars break ties and weight the surviving prices.
 const near = (x, y) => Math.max(x, y) <= Math.min(x, y) * 1.01;
 const mean = (rows, field) => {
   let sum = 0,
@@ -13,36 +13,40 @@ function agree(rows, field, last) {
   if (rows.length < 2) return rows;
   const sorted = rows.map((r) => r[field]).sort((a, b) => a - b);
   const n = sorted.length;
-  if (n === 2 && !near(...sorted)) {
-    // With no majority, trust a price near the previous close only. Two different wicks have only their overlap in common.
-    if (field === 'high' || field === 'low') return rows.filter((r) => r[field] === sorted[field === 'high' ? 0 : 1]);
-    return rows.filter((r) => near(r[field], last));
-  }
   const mid = (sorted[Math.floor(n / 2)] + sorted[Math.floor((n - 1) / 2)]) / 2;
-  return rows.filter((r) => near(r[field], mid));
+  if (n > 2 || near(...sorted)) {
+    const common = rows.filter((r) => near(r[field], mid));
+    if (common.length) return common;
+  }
+  // Two prices far apart, or an even split without a centre. Don't drop the bar on a market-wide move.
+  const close = rows.filter((r) => near(r[field], last));
+  return close.length ? close : [rows.reduce((a, b) => (a.volume >= b.volume ? a : b))];
 }
-export function blend(rows, last, multiple) {
-  const active = rows.filter((r) => !r.frozen);
-  const good = agree(agree(active, 'open', last), 'close', last);
-  // A lone feed returning after a hole cannot establish a discontinuity on a multi-DEX chart.
-  if (multiple && good.length === 1 && last && !near(good[0].open, last)) return null;
-  if (!good.length) return null;
+export function blend(rows, last) {
+  const good = agree(agree(rows, 'open', last), 'close', last);
+  const volume = rows.reduce((v, r) => v + r.volume, 0);
+  if (good.length === 1) return { ...good[0], volume, n: 1 };
   const open = mean(good, 'open'),
     close = mean(good, 'close');
+  // Allow half an ordinary candle's range, at least 1%. Lower median so one spike cannot widen a two-book test.
+  const ranges = good.map((r) => (r.high - r.low) / r.open).sort((a, b) => a - b);
+  const tolerance = Math.max(0.01, ranges[Math.floor((good.length - 1) / 2)] / 2);
   const extremum = (field) => {
-    const side = agree(good, field);
-    if (multiple && side.length === 1 && good.length === 1) {
-      const body = field === 'high' ? Math.max(open, close) : Math.min(open, close);
-      if (!near(side[0][field], body)) return body;
-    }
-    return side.length ? mean(side, field) : close;
+    const values = good.map((r) => r[field]).sort((a, b) => a - b);
+    const mid = values[Math.floor((values.length - (field === 'high' ? 1 : 0)) / 2)];
+    const side = good.filter(
+      (r) =>
+        Math.abs(r[field] - mid) <= mid * tolerance ||
+        good.some((other) => other !== r && near(r[field], other[field])),
+    );
+    return mean(side, field);
   };
   return {
     open,
     high: Math.max(open, close, extremum('high')),
     low: Math.min(open, close, extremum('low')),
     close,
-    volume: rows.reduce((v, r) => v + r.volume, 0),
+    volume,
     n: good.length,
   };
 }
