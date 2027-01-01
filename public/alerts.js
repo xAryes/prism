@@ -12,6 +12,8 @@ import {
   parseLevel,
   valueOf as val,
   met,
+  lastOf,
+  alike,
   level,
   sayAlert,
   sayMove,
@@ -139,8 +141,8 @@ export function createAlerts({
         r = a && row(a);
       if (!r) return;
       a.value = +v.toFixed(pxDecimals(v));
-      a.op = a.value >= r.mid ? 'above' : 'below';
-      st.last.set(id, r.mid);
+      a.op = a.value >= val(r, a) ? 'above' : 'below';
+      st.last.set(id, val(r, a));
       save();
       note(`Alert moved · ${say(a)}`);
     },
@@ -212,7 +214,7 @@ export function createAlerts({
         before = st.last.get(a.id),
         away = !st.seen.has(a.id) && had && Date.now() - st.lastAt > 60_000;
       st.seen.add(a.id);
-      st.last.set(a.id, v);
+      st.last.set(a.id, lastOf(a, before, v));
       touched = true;
       if (a.active && had && !met(a, before) && met(a, v) && !(a.repeat && a.firedAt && Date.now() - a.firedAt < COOL))
         fire(a, r, { v, away });
@@ -404,15 +406,7 @@ export function createAlerts({
       ...spec,
     };
     if (a.metric === 'price') a.value = +a.value.toFixed(pxDecimals(a.value));
-    const same = st.list.find(
-      (x) =>
-        x.k === a.k &&
-        x.metric === a.metric &&
-        x.op === a.op &&
-        x.win === a.win &&
-        x.scope === a.scope &&
-        Math.abs(x.value - a.value) <= Math.abs(a.value) * 1e-8,
-    );
+    const same = st.list.find((x) => alike(x, a));
     if (same) {
       Object.assign(same, { active: true, firedAt: null, unseen: false, repeat: a.repeat });
       st.list = [same, ...st.list.filter((x) => x !== same)];

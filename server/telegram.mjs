@@ -21,8 +21,10 @@ import {
   parseLevel,
   valueOf,
   met,
+  lastOf,
   sayAlert,
   told,
+  alike,
   bare,
   walletIn,
 } from '../public/alertwords.js';
@@ -260,13 +262,6 @@ function leave(id) {
   delete S.chats[id];
   save();
 }
-const alike = (a, b) =>
-  a.k === b.k &&
-  a.metric === b.metric &&
-  a.op === b.op &&
-  a.win === b.win &&
-  a.scope === b.scope &&
-  Math.abs(a.value - b.value) <= Math.abs(b.value) * 1e-8;
 /** an alert as a page sends it, or null when it is not one */
 function clean(a) {
   if (
@@ -291,6 +286,8 @@ function clean(a) {
     op: ['move', 'liq', 'whale'].includes(a.metric) ? undefined : a.op,
     win: a.metric === 'move' ? a.win : undefined,
     scope: a.metric === 'liq' ? a.scope : undefined,
+    on: a.metric === 'price' && a.on === 'mark' ? 'mark' : undefined,
+    of: /^[\w-]{1,24}$/.test(a.of || '') ? a.of : undefined,
     repeat: a.metric === 'whale' || !!a.repeat,
     active: a.active !== false,
     createdAt: n(a.createdAt),
@@ -406,7 +403,7 @@ function round() {
         v = r ? valueOf(r, a) : null;
       if (!Number.isFinite(v)) continue;
       const had = c.last[a.id];
-      c.last[a.id] = [v, t];
+      c.last[a.id] = [lastOf(a, had?.[0], v), t];
       any = true;
       if (a.active && had && !met(a, had[0]) && met(a, v) && !(a.repeat && a.firedAt && t - a.firedAt < COOL))
         rang.push([a, r, { v, away: t - had[1] > 60_000 }]);

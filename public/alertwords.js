@@ -25,10 +25,12 @@ export function parseLevel(text, base = null) {
   return (m[1] === '-' ? -1 : 1) * num(m[2]) * ({ k: 1e3, m: 1e6, b: 1e9 }[m[3].toLowerCase()] || 1);
 }
 
-/** the figure an alert watches, on a market's row */
+/** the figure an alert watches, on a market's row. on: 'mark' for the liquidation of a position, which comes on the mark price of its DEX */
 export const valueOf = (r, a) =>
   a.metric === 'price'
-    ? r?.mid
+    ? a.on === 'mark'
+      ? (r?.mark ?? r?.mid)
+      : r?.mid
     : a.metric === 'funding'
       ? r?.rate1h
       : a.metric === 'oi'
@@ -36,9 +38,21 @@ export const valueOf = (r, a) =>
         : a.metric === 'move'
           ? r?.[a.win]
           : null;
+/** funding that turns: at zero nobody pays, and it has not turned yet */
+const turns = (a) => a.metric === 'funding' && a.value === 0;
 /** has that figure reached the level */
 export const met = (a, v) =>
-  a.metric === 'move' ? Math.abs(v) >= a.value : a.op === 'above' ? v >= a.value : v <= a.value;
+  a.metric === 'move'
+    ? Math.abs(v) >= a.value
+    : turns(a)
+      ? a.op === 'above'
+        ? v > 0
+        : v < 0
+      : a.op === 'above'
+        ? v >= a.value
+        : v <= a.value;
+/** the figure to compare the next one with: of a funding that stops at zero, the side it was on before */
+export const lastOf = (a, was, v) => (turns(a) && v === 0 && Number.isFinite(was) ? was : v);
 /** a level, or a figure, the way its kind is written; u: the funding unit of whoever reads it */
 export const level = (a, v = a.value, u = FUNIT.u) =>
   a.metric === 'price'
@@ -93,6 +107,15 @@ export function told(a, r, { v, t, away, moves } = {}, u) {
         : `${level(a, v, u)} on ${on(r.venue)}`;
   return away ? `${s} · crossed while Prism was closed` : s;
 }
+/** two alerts that would ring as one: same market, same level, and set for the same position */
+export const alike = (a, b) =>
+  a.k === b.k &&
+  a.metric === b.metric &&
+  a.op === b.op &&
+  a.win === b.win &&
+  a.scope === b.scope &&
+  a.of === b.of &&
+  Math.abs(a.value - b.value) <= Math.abs(b.value) * 1e-8;
 /** what both sides keep of an alert, in one order; what only one browser knows (seen or not, the last value) is left out */
 const KEPT = [
   'id',
@@ -102,6 +125,8 @@ const KEPT = [
   'value',
   'win',
   'scope',
+  'on',
+  'of', // the position it was set for (holding.js): two wallets can have their liquidation at the same price
   'repeat',
   'active',
   'createdAt',
