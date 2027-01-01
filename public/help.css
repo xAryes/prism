@@ -1,0 +1,457 @@
+/* The first visit, Help, Settings, the search's answers, the words and the focus of the tables. Loaded last. */
+
+/* ---------- things to try: a line over the market, and the top of Help ---------- */
+.fv {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  flex: none;
+  min-height: 45px;
+  border-bottom: 1px solid var(--line2);
+  font: 400 13px var(--sans);
+}
+.fv > b {
+  padding: 0 18px 0 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+.fv > div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
+  justify-content: start;
+  align-self: stretch;
+}
+.fv > .icb {
+  margin-right: 12px;
+}
+:is(.fv, .fv-l) [data-try] {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 0 18px 0 14px;
+  border: 0;
+  background: none;
+  color: var(--fg2);
+  font: 500 13px/1.3 var(--sans);
+  letter-spacing: -0.01em;
+  text-align: left;
+  cursor: pointer;
+}
+.fv [data-try] {
+  border-left: 1px solid var(--line);
+}
+:is(.fv, .fv-l) [data-try]:is(:hover, :focus-visible) {
+  background: var(--hover);
+  color: var(--fg);
+}
+:is(.fv, .fv-l) [data-try]:focus-visible {
+  outline-offset: -2px;
+}
+:is(.fv, .fv-l) [data-try] .ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.fv .did {
+  color: var(--muted);
+}
+.hp {
+  padding: 4px 18px 0;
+  font: 400 13px var(--sans);
+}
+.fv-l {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  margin: 0 -12px 8px;
+}
+.fv-l [data-try] {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 6px;
+  color: var(--fg);
+}
+
+/* ---------- Help ---------- */
+#keys {
+  padding-top: 7vh;
+}
+#keys .keys-box {
+  display: flex;
+  flex-direction: column;
+  max-height: 86dvh;
+  border-radius: 10px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+  overflow: hidden auto;
+}
+#keys .keys-h {
+  padding: 13px 14px 6px 18px;
+  border: 0;
+}
+#keys .fp-title {
+  font: 600 17px/1.3 var(--sans);
+  letter-spacing: -0.025em;
+}
+#keys details {
+  border-top: 1px solid var(--line2);
+}
+#keys summary {
+  padding: 11px 18px;
+  font: 600 13px var(--sans);
+  cursor: pointer;
+}
+#keys summary:hover {
+  background: var(--hover);
+}
+#keys summary:focus-visible {
+  outline-offset: -2px;
+}
+.hp details {
+  margin: 0 -18px;
+}
+.hp dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 28px;
+  margin: 0;
+  padding: 2px 18px 16px;
+}
+.hp dt {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.hp dd {
+  margin: 2px 0 0;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.hp-k .keys-grid {
+  border-top: 1px solid var(--line);
+}
+#keys :is(.kg, .kr) {
+  font-family: var(--sans);
+  font-size: 13px;
+}
+#keys .kg {
+  color: var(--muted);
+  letter-spacing: 0;
+  text-transform: none;
+}
+#keys kbd {
+  font-family: var(--mono);
+  border-radius: 4px;
+}
+/* no keyboard at hand: no list of keys */
+@media (hover: none) and (pointer: coarse) {
+  .hp-k {
+    display: none;
+  }
+}
+
+/* ---------- Settings ---------- */
+.setts .keys-box {
+  width: min(520px, calc(100vw - 24px));
+}
+.setts.keys {
+  padding-top: 14vh;
+}
+.st-r {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 60px;
+  padding: 8px 18px;
+  border-top: 1px solid var(--line);
+  font: 400 13px var(--sans);
+}
+.st-r b {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.st-r small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font: 400 12.5px/1.4 var(--sans);
+}
+.st-r > span:last-child {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.setts .pillbtn {
+  min-height: 30px;
+  padding: 0 12px;
+}
+.setts .pillbtn:not(.accent) {
+  background: var(--bg3);
+}
+.setts .pillbtn.bad {
+  color: var(--dn);
+}
+.st-own {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 18px 12px;
+  color: var(--fg2);
+  font: 400 13px var(--sans);
+  cursor: pointer;
+}
+.st-say {
+  padding-top: 6px;
+  color: var(--fg2);
+}
+.st-say:empty {
+  padding: 0 0 6px;
+}
+
+/* ---------- the search ---------- */
+#palInput {
+  flex: none; /* a long list squeezed it */
+}
+.pal-row .pg {
+  font: 400 13px var(--sans);
+  color: var(--muted);
+}
+.pal-word {
+  grid-template-columns: minmax(0, 1fr) auto;
+  height: auto;
+  min-height: 34px;
+  padding-top: 7px;
+  padding-bottom: 8px;
+}
+.pal-word small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font: 400 13px/1.4 var(--sans);
+  white-space: normal;
+}
+.pal-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.pal-foot button {
+  border: 0;
+  background: none;
+  color: var(--fg2);
+  font: 400 12px var(--mono);
+  cursor: pointer;
+}
+.pal-foot button:hover {
+  color: var(--fg);
+}
+.pal-none {
+  padding: 12px;
+  color: var(--fg2);
+  font: 400 13px var(--sans);
+}
+
+/* ---------- a word with its meaning one tap away ---------- */
+.wd {
+  text-decoration: underline dotted var(--line2);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.wd:hover {
+  text-decoration-color: currentColor;
+}
+
+/* ---------- named layouts ---------- */
+.ly {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30px;
+}
+.ly small {
+  display: block;
+  overflow: hidden;
+  max-width: 190px;
+  text-overflow: ellipsis;
+}
+.ly .ly-x {
+  display: grid;
+  place-items: center;
+  padding: 0 !important;
+  color: var(--muted);
+}
+.ly-x .ic {
+  width: 13px;
+  height: 13px;
+}
+.ly-f {
+  display: flex;
+  gap: 6px;
+  padding: 4px 8px 8px;
+}
+.lys {
+  margin-top: 6px;
+  border-top: 1px solid var(--line2);
+}
+.pick .dd-menu .ly-f button {
+  flex: none;
+  width: auto;
+}
+.ly-f .field {
+  flex: 1;
+  min-width: 0;
+  width: 150px;
+}
+
+/* ---------- a newer version ---------- */
+.newer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 16px;
+  border-top: 1px solid var(--line2);
+  background: var(--bg);
+  color: var(--fg2);
+  font: 400 13px var(--sans);
+}
+.newer button {
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 500 13px var(--sans);
+  cursor: pointer;
+}
+.newer [data-go] {
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- the row that has the focus ---------- */
+.rows :is(tr, div, button)[tabindex='-1']:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: -2px;
+}
+/* a first cell that stays while the table scrolls would hide the outline: the cells of a row draw it */
+.rows tr[tabindex='-1']:focus-visible {
+  outline: 0;
+}
+.rows tr[tabindex='-1']:focus-visible > td {
+  background: var(--hover);
+  box-shadow:
+    inset 0 2px var(--fg),
+    inset 0 -2px var(--fg);
+}
+.rows[tabindex]:focus {
+  outline: 0;
+}
+.rows [tabindex='-1'] {
+  scroll-margin: 40px 0 8px;
+}
+
+@media (max-width: 1180px) {
+  .fv {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .fv > b {
+    padding: 11px 16px 7px;
+  }
+  .fv > .icb {
+    grid-area: 1 / 2;
+  }
+  .fv > div {
+    grid-area: 2 / 1 / 3 / 3;
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+    justify-content: stretch;
+  }
+  .fv [data-try] {
+    min-height: 46px;
+    padding: 6px 12px 6px 16px;
+    border-top: 1px solid var(--line);
+  }
+  .fv [data-try]:nth-child(odd) {
+    border-left: 0;
+  }
+}
+@media (max-width: 760px) {
+  #keys,
+  .setts.keys {
+    align-items: flex-end;
+    padding-top: 0;
+  }
+  #keys .keys-box,
+  .setts .keys-box {
+    width: 100vw;
+    max-height: 92dvh;
+    border-radius: 12px 12px 0 0;
+  }
+  .fv-l,
+  .hp dl {
+    grid-template-columns: 1fr;
+  }
+  .hp-k .keys-grid {
+    grid-template-columns: 1fr;
+  }
+  .fv-l [data-try] {
+    min-height: 44px;
+  }
+  .st-r {
+    flex-wrap: wrap;
+    padding: 10px 18px;
+  }
+  .setts .pillbtn {
+    min-height: 40px;
+  }
+  .pal-foot span:first-child {
+    display: none;
+  }
+  /* a name, and under it where it trades: side by side they ran into the price */
+  .pal-row {
+    grid-template-columns: minmax(0, 1fr) auto 62px;
+    height: auto;
+    min-height: 46px;
+  }
+  .pal-row > .k {
+    display: none;
+  }
+  .pal-row .mk .t {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+  .pal-row .mk .n2 {
+    margin: 0;
+    font-size: 12px;
+  }
+  .pal-word,
+  .pal-cmd {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1px;
+    align-content: center;
+  }
+  .pal-word > .sub {
+    display: none;
+  }
+  .pal-row.pal-cmd > .sub {
+    padding-left: 26px;
+    text-align: left;
+    white-space: normal;
+  }
+  .newer {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+}
