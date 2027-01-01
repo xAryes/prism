@@ -2,22 +2,9 @@
 //   node tools/qa/preview.mjs [port=3812] [data=3800]
 // Chat posts are refused, so a test can never write into the live chat. What the alerts say to Telegram and the owner's links pass, but never to the live server.
 import http from 'node:http';
-import fs from 'node:fs';
-import path from 'node:path';
+import { page } from '../../demo/public.mjs';
 const port = +(process.argv[2] || 3812),
-  up = +(process.argv[3] || 3800),
-  root = path.resolve(import.meta.dirname, '../../public');
-const TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript',
-  '.mjs': 'text/javascript',
-  '.css': 'text/css',
-  '.svg': 'image/svg+xml',
-  '.jpg': 'image/jpeg',
-  '.png': 'image/png',
-  '.woff2': 'font/woff2',
-  '.webmanifest': 'application/manifest+json',
-};
+  up = +(process.argv[3] || 3800);
 /** What a page of this address says of itself, said as a page of the server the data comes from: it answers to its own pages only. */
 const own = (h) => {
   const mine = new RegExp(`^https?://(localhost|127\\.0\\.0\\.1):${port}(?=/|$)`),
@@ -30,31 +17,21 @@ const own = (h) => {
   };
 };
 /** index.html with what the server puts in it for the start screen: Bitcoin's last day and the DEXs that answer */
-const index = async (s) => {
+const index = async (s, html) => {
   const from = await fetch(`http://127.0.0.1:${up}/`, { signal: AbortSignal.timeout(1500) })
       .then((r) => r.text())
       .catch(() => ''),
     day = /<script type="application\/json" id="start-data">[^<]*<\/script>/.exec(from)?.[0] || '';
-  s.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-store' });
-  s.end(fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace('<head>', () => `<head>${day}`));
+  s.end(html.replace('<head>', () => `<head>${day}`));
 };
 http
   .createServer((q, s) => {
-    const p = decodeURIComponent(q.url.split('?')[0]),
-      f = path.join(root, p);
+    const p = q.url.split('?')[0];
     if (q.method !== 'GET' && !(['/api/telegram', '/api/links'].includes(p) && ![3800, 3801].includes(up))) {
       s.writeHead(403);
       return s.end('{"error":"preview: read only"}');
     }
-    const send = (file) => {
-      s.writeHead(200, {
-        'content-type': TYPES[path.extname(file)] || 'application/octet-stream',
-        'cache-control': 'no-store',
-      });
-      fs.createReadStream(file).pipe(s);
-    };
-    if (f.startsWith(root + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile()) return send(f);
-    if (p === '/' || (!path.extname(p) && !/^\/(api|logo|go)\//.test(p))) return index(s);
+    if (page(q, s, index)) return;
     const r = http.request(
       {
         host: '127.0.0.1',
