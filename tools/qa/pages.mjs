@@ -2,7 +2,9 @@
 export const PAGES = [
   '/markets',
   '/chart',
+  '/chart/BTC',
   '/positions',
+  '/wallets',
   '/funding',
   '/stocks',
   '/when',

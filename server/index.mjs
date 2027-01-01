@@ -68,6 +68,7 @@ import { plain, startTape } from './exchanges/tape.mjs';
 import { hlState } from './exchanges/hl.mjs';
 import { startRefs, refsFor } from './refs.mjs';
 import { liqModel, capsOf } from './liqmap.mjs';
+import { assetCandles } from './onechart.mjs';
 import { bookCandles, longPart } from './bookcandles.mjs';
 import { nextRound, runStudies, studies } from './stockstudies.mjs';
 import { startAnalytics, liqTotals } from './analytics.mjs';
@@ -103,6 +104,7 @@ import { homeOf, homeHours } from './homes.mjs';
 import { startTelegram, telegram, botOf, alertKeys } from './telegram.mjs';
 import { watchProxy, local, ownPage, atHome, foreign, isOwner, ipOf, tooMuch, seat } from './guard.mjs';
 import { accept } from './pagesocket.mjs';
+import { versionOf } from './version.mjs';
 import { ROOT, PORT, HOST, CHAT, inData } from './config.mjs';
 
 const READERS = { pacifica, phoenix, jupiter, bullet, bulk, gmtrade },
@@ -466,6 +468,11 @@ async function chartCandles(venue, sym, tf, limit) {
   return { ...r, candles: bucket(r.candles || [], TF_SEC[tf]).slice(-limit) };
 }
 
+const allCandles = assetCandles(
+  (v) => ADAPTERS[v]?.meta.covers.candles === true && ADAPTERS[v].meta.covers.book,
+  (m, tf, n, end) => (end ? getCandles(m.venue, m.sym, tf, n, { end }) : chartCandles(m.venue, m.sym, tf, n)),
+);
+
 // Seed the 5m / 30m / 24h sparklines from candles, largest open interest first.
 async function runBackfill() {
   await new Promise((r) => setTimeout(r, 4000));
@@ -571,7 +578,7 @@ function join(req, write, out) {
   clients.set(cid, { w, focus: new Set(), all: new Set(), sentV: new Map(), xt: [] });
   wake();
   books();
-  w(ev('hello', { cid, tg: botOf(local(req)), links: linksInfo() }));
+  w(ev('hello', { cid, v: versionOf(pubDir(req)), tg: botOf(local(req)), links: linksInfo() }));
   w(ev('rows', { t: Date.now(), rows: [...markets.values()].map(row), full: true }));
   w(
     ev('xrows', {
@@ -1205,12 +1212,19 @@ const handler = async (req, res) => {
       );
     if (u.pathname === '/api/candles') {
       const tf = q.tf || '1m',
-        m = Object.hasOwn(TF_SEC, tf) && (await known(q.venue, q.sym));
+        valid = Object.hasOwn(TF_SEC, tf),
+        all =
+          valid && q.venue === 'all' && perps().filter((m) => m.base === q.sym && (m.oi > 0 || (m.x && m.vol24 > 0))),
+        m = all ? all[0] : valid && (await known(q.venue, q.sym));
       if (!m) return json(res, 404, { candles: [], error: 'no such market or timeframe' });
       const n = Math.min(Math.max(+q.limit || 400, 1), 1000),
         len = lengthOf(n),
         end = endOf(+q.end, tf),
         [base, k] = BUILT[tf] || [tf, 0]; // what is really asked for it
+      if (all) {
+        const r = await allCandles(all, tf, len, end, outOfTurn);
+        return r && json(res, 200, { ...r, candles: r.candles.slice(-n) });
+      }
       if (
         !keptCandles(candleKey(m.venue, m.sym, base, end), base, k ? Math.min(1000, len * k + k) : len) &&
         outOfTurn()
@@ -1300,7 +1314,8 @@ const handler = async (req, res) => {
         fundingHeat([24, 72, 168, 336].find((h) => h >= +q.h) || 72, String(q.base || '').slice(0, 24)),
       );
     if (u.pathname === '/api/ind') {
-      const m = find(q.k),
+      const base = q.k?.startsWith('all:') && q.k.slice(4),
+        m = base && everywhere(base).length ? { venue: 'all', base } : find(q.k),
         tf = tfOf(q.tf);
       return m
         ? json(
@@ -1521,7 +1536,7 @@ const handler = async (req, res) => {
 // whatever a request does, the server stays up: an answer that fails half-way is cut, not thrown
 const serve = (req, res) => {
   handler(req, res).catch((e) => {
-    console.warn('[http]', req.url?.slice(0, 80), e.message);
+    console.warn('[http]', req.url?.split('?')[0].slice(0, 80), e.message); // without what was asked: it can hold the address of a wallet
     res.destroy();
   });
 };

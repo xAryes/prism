@@ -33,6 +33,10 @@ const PAGES = {
     'Positions',
     'What the large accounts hold: who is long, who is short, where they came in and where they get liquidated.',
   ],
+  wallets: [
+    'Your wallets',
+    'Your own positions by your public address: how far each is from its liquidation, and what its funding would cost on the other DEXs. Nothing to connect.',
+  ],
   funding: [
     'Funding',
     'What longs and shorts pay, hour by hour, against what each asset usually pays, and what is left of a gap between two DEXs after fees.',
