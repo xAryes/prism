@@ -1,6 +1,7 @@
 // The whales one by one: the lists of the Whales page. The biggest, those the nearest to their liquidation, what they have just done, and the ones somebody follows.
 // A row is a wallet: its star, its address, its largest position, then three figures. server/whales.mjs has read them.
 import { esc, usd, px, pct, cls } from './format.js';
+import { biggest, nearest, logo } from './whaledex.js';
 import { ic } from './icons.js';
 import { named, nameOf } from './mine.js';
 
@@ -22,8 +23,8 @@ const HEADS = {
   waits: ['Waits to', 'At', 'Size', 'Away'],
 };
 const TIPS = {
-  top: 'What it has open on Hyperliquid, its positions of $100K or more added up',
-  near: 'The price at which Hyperliquid closes this position by force',
+  top: 'Positions of $100K or more on the selected DEXs, added up',
+  near: 'The liquidation price published by this DEX',
   moves: 'How much was bought or sold',
   mine: 'The last change of $100K or more, over a week',
   best: 'Of what the account is worth. Hyperliquid’s own count',
@@ -35,7 +36,7 @@ const edge = (p) =>
     : p.past
       ? ['passed', 'q']
       : p.off == null
-        ? ['far', 'q']
+        ? [p.venue ? '--' : 'far', 'q']
         : [far(p.off), Math.abs(p.off) < 0.05 ? '' : 'q'];
 const pos = (p, mark, { more = 0, of = '', word = '', size = true } = {}) =>
   p
@@ -62,20 +63,20 @@ const together = (b, mark) =>
     : '';
 
 /** list: top, best, waits, near, moves or mine · d: /api/whales · f: { said: { list, moves }, wallets } of the wallets followed → { rows, html({ mark, on: the wallet beside the list, follows }) } */
-export function listOf(list, d, f) {
+export function listOf(list, d, f, dex = '') {
   const mine = list === 'mine',
     rows = !d
       ? []
       : mine
         ? f.wallets.map((a) => f.said?.list.find((x) => x.a === a) || { a, n: shortOf(a), wait: !f.said })
         : list === 'top'
-          ? d.who || []
+          ? biggest(d, dex)
           : list === 'best'
             ? d.best?.list || []
             : list === 'waits'
               ? (d.wait || []).map((o) => ({ a: o.a, n: o.n, o }))
               : list === 'near'
-                ? (d.near || []).map((p) => ({ a: p.a, n: p.n, p, pnl: p.pnl }))
+                ? nearest(d, dex).map((p) => ({ a: p.a, n: p.n, p, pnl: p.pnl, dexes: p.dexes }))
                 : (d.moves || []).map((m) => ({ a: m.a, n: shortOf(m.a), m }));
   const cells = (x, mark) => {
     if (x.m?.kind) {
@@ -120,14 +121,30 @@ export function listOf(list, d, f) {
     ];
   };
   const row = (x, { mark, on, follows }) => {
-    const y = follows(x.a),
+    const venues = x.dexes || ['hyperliquid'],
+      y = follows(x.a),
       [p, ...c] = cells(x, mark);
-    return `<div class="wr${x.m?.kind ? ' mv' : x.o ? ' wt' : list === 'best' ? ' bs' : ''}${x.a === on ? ' on' : ''}" data-a="${esc(x.a)}"><button type="button" class="star${y ? ' on' : ''}" aria-pressed="${y}" aria-label="${y ? 'Stop following' : 'Follow'} ${esc(nameOf(x.a, x.n))}">${ic('star')}</button><button type="button" class="wr-a${named(x.a) ? ' nmd' : ''}" aria-label="Open ${esc(nameOf(x.a, x.n))}"${named(x.a) ? ` data-tip="${esc(x.n)}"` : ''}>${esc(nameOf(x.a, x.n))}</button>${p}${c.map(([v, k]) => `<b class="${k}">${v}</b>`).join('')}${ic('right')}</div>`;
+    const star = venues.includes('hyperliquid')
+      ? `<button type="button" class="star${y ? ' on' : ''}" data-tip="Follow on Hyperliquid" aria-pressed="${y}" aria-label="${y ? 'Stop following' : 'Follow'} ${esc(nameOf(x.a, x.n))}">${ic('star')}</button>`
+      : '<span class="star"></span>';
+    return `<div class="wr${x.m?.kind ? ' mv' : x.o ? ' wt' : list === 'best' ? ' bs' : ''}${x.a === on ? ' on' : ''}" data-a="${esc(x.a)}">${star}<button type="button" class="wr-a${named(x.a) ? ' nmd' : ''}" aria-label="Open ${esc(nameOf(x.a, x.n))} on ${esc(venues.join(', '))}"${named(x.a) ? ` data-tip="${esc(x.n)}"` : ''}><span class="wd-logos">${venues.map(logo).join('')}</span>${esc(nameOf(x.a, x.n))}</button>${p}${c.map(([v, k]) => `<b class="${k}">${v}</b>`).join('')}${ic('right')}</div>`;
   };
   return {
     rows,
     html: (o) => {
       const h = HEADS[list];
+      if (!rows.length && dex && dex !== 'hyperliquid') {
+        const name = dex === 'gmx' ? 'GMX' : 'Lighter';
+        const message =
+          list === 'near' && dex === 'gmx'
+            ? 'GMX does not give a liquidation price in this feed.'
+            : !d?.venues?.[dex]?.at
+              ? `Waiting for ${name} positions…`
+              : list === 'near'
+                ? 'No Lighter positions of $1M or more within 15% of liquidation.'
+                : `No recent ${name} accounts with $500K open in this sample.`;
+        return `<div class="wr-no"><span>${message}</span></div>`;
+      }
       if (!rows.length)
         return `<div class="wr-no">${
           mine

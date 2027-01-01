@@ -3,6 +3,7 @@
 import { esc, usd, px, pct, cls } from './format.js';
 import { figure } from './insight.js';
 import { since } from './whalelist.js';
+import { snapshots, logo } from './whaledex.js';
 import { nameOf, named, setName } from './mine.js';
 import { ic } from './icons.js';
 import { BAYER, cells as sheet, clamp, rgb, shades, still } from './light.js';
@@ -213,7 +214,7 @@ export function createWallet(o) {
       `<h2>${never ? 'This wallet has never traded on Hyperliquid' : esc(sayOf(w))}.</h2><p>${
         !p
           ? never
-            ? 'Prism reads the perps of Hyperliquid only, for now.'
+            ? 'This lookup covers Hyperliquid.'
             : 'It has closed what it held.'
           : `Entered at <b>${px(p.e)}</b>.${
               p.liq && p.off
@@ -277,11 +278,11 @@ export function createWallet(o) {
   }
   async function load() {
     const a = st.a;
-    if (!a) return;
+    if (!a || st.only) return;
     st.at = Date.now();
     const r = await fetch(`/api/wallet?a=${a}`).catch(() => null),
       d = r?.ok ? await r.json().catch(() => null) : null;
-    if (st.a !== a) return;
+    if (st.a !== a || st.only) return;
     if (!d) {
       if (!st.d)
         putIn(
@@ -296,6 +297,26 @@ export function createWallet(o) {
     words();
     air.set(d);
   }
+  // Other DEXs publish open positions here. Keep the lifetime chart and alerts specific to Hyperliquid.
+  function refresh() {
+    if (!st.a) return;
+    const { extra, hl } = o.holdings(st.a);
+    const missing = st.only && !extra.length;
+    st.only = missing || (!hl && !o.follows(st.a));
+    $('#psWallet').classList.toggle('snapshot', st.only);
+    putIn(
+      $('#pwDex'),
+      missing
+        ? '<div class="ps-say">No recent positions for this wallet in the sample.</div>'
+        : snapshots(extra, o.mark, since) +
+            (extra.length && !st.only ? `<h2>${logo('hyperliquid')}Hyperliquid</h2>` : ''),
+    );
+    if (st.only) {
+      st.d = null;
+      st.at = 0;
+      air.set(null);
+    } else if (!st.at) load();
+  }
   /** quiet: nobody pressed it, so the address of the page stays */
   function open(a, quiet) {
     a = a.toLowerCase();
@@ -303,14 +324,17 @@ export function createWallet(o) {
       if (!quiet) o.moved(a);
       return;
     }
-    Object.assign(st, { a, d: null, at: 0, all: false });
+    Object.assign(st, { a, d: null, at: 0, all: false, only: false });
+    $('#psWallet').classList.remove('snapshot');
+    putIn($('#pwDex'), '');
+    $('#psWallet').scrollTop = 0;
     $('#psAsset').hidden = true;
     $('#psWallet').hidden = false;
     words();
     air.set(null);
     if (!quiet) o.moved(a);
     o.shown();
-    load();
+    if (o.ready()) refresh();
     if ($('#psWallet').getBoundingClientRect().top < 0) $('#psWallet').scrollIntoView({ block: 'start' });
   }
   function close(tell = true) {
@@ -335,10 +359,11 @@ export function createWallet(o) {
   return {
     open,
     close,
+    refresh,
     starred,
     renamed: () => nameField($('#pwName'), st.a),
     again: () => {
-      if (st.a && Date.now() - st.at > (st.d ? 60_000 : 8000)) load();
+      if (st.a && o.ready() && Date.now() - st.at > (st.d ? 60_000 : 8000)) load();
     },
     get a() {
       return st.a;
