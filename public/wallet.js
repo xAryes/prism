@@ -191,7 +191,7 @@ export const sayOf = (w) => {
     : 'Nothing open now';
 };
 
-/** o: { $, putIn, ink(name), mark(base), pick(base): back to that asset, moved(address or ''): the address of the page changes with it, shown(): it was opened or closed, follows(address), follow(address): its star } */
+/** o: { $, putIn, ink(name), mark(base), pick(base): back to that asset, moved(address or ''): the address of the page changes with it, back(): true when the list is one step back in the history, shown(): it was opened or closed, follows(address), follow(address): its star } */
 export function createWallet(o) {
   const { $, putIn } = o,
     st = { a: '', d: null, at: 0 };
@@ -322,7 +322,7 @@ export function createWallet(o) {
     o.shown();
   }
 
-  $('#pwBack').addEventListener('click', () => close());
+  $('#pwBack').addEventListener('click', () => o.back() || close());
   $('#pwFollow').addEventListener('click', () => st.a && o.follow(st.a));
   $('#pwRows').addEventListener('click', (e) => {
     if (e.target.closest('.pw-all')) {

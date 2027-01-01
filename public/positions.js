@@ -497,6 +497,13 @@ export function createPositions(o) {
     else if (tr.dataset.b === st.base && st.one?.base === st.base) return o.openCoin(st.base);
     one(tr.dataset.b);
   });
+  /** a wallet opened from this page is a step in the history: Back returns to the list, where it was */
+  const asked = () => new URLSearchParams(location.search).get('w') || '',
+    step = (a) => {
+      a = a.toLowerCase();
+      if (asked() !== a) history.pushState({ step: 1 }, '', `${location.pathname}?w=${a}`);
+      wallet.open(a);
+    };
   const wallet = createWallet({
     $,
     putIn,
@@ -504,7 +511,12 @@ export function createPositions(o) {
     mark: o.mark,
     moved: (a) => {
       st.own = !!a;
-      o.moved(a);
+      if (asked() !== a) o.moved(a);
+    },
+    back: () => {
+      if (!history.state?.step) return false;
+      history.back();
+      return true;
     },
     shown: () => {
       if (!wallet.a) st.own = false;
@@ -551,7 +563,7 @@ export function createPositions(o) {
       if (!a) return;
       ask.value = '';
       ask.blur();
-      wallet.open(a);
+      step(a);
       whales();
     };
   find.addEventListener('submit', (e) => {
@@ -570,12 +582,12 @@ export function createPositions(o) {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (!isWallet(a)) return;
     if (e.target.closest('.star')) return o.whales.follow(a);
-    wallet.open(a);
+    step(a);
     whales();
   });
   $('#psBig').addEventListener('click', (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
-    if (isWallet(a)) wallet.open(a);
+    if (isWallet(a)) step(a);
   });
   $('#psGo').addEventListener('click', () => o.openCoin(st.base));
   air().addEventListener('pointermove', (e) => {
