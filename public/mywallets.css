@@ -616,7 +616,7 @@ button.mw-f:hover {
     display: none;
   }
   .mw-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.5fr) minmax(0, 0.9fr);
     gap: 7px 10px;
     height: auto;
   }
@@ -637,6 +637,8 @@ button.mw-f:hover {
   }
   .mw-row > b[data-l='Profit'] {
     grid-area: 1 / 3;
+  }
+  .mw-row > b:is([data-l='Profit'], [data-l^='Funding']) {
     text-align: right;
   }
   .mw-row > b small {
