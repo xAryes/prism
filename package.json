@@ -28,6 +28,7 @@
   },
   "files": [
     "bin",
+    "demo",
     "server",
     "public",
     "referrals.json",
@@ -37,7 +38,9 @@
     "node": ">=22"
   },
   "scripts": {
-    "start": "node server/index.mjs",
+    "start": "node bin/prism.mjs --project --no-open",
+    "demo": "node bin/prism.mjs --demo --no-open",
+    "new-dex": "node tools/new-dex.mjs",
     "dev": "node --watch server/index.mjs",
     "test": "node --test --test-force-exit \"test/*.test.mjs\"",
     "check": "prettier --check .",
