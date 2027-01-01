@@ -1307,8 +1307,9 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
     }
     g.restore();
   }
-  // ---------- where the large accounts wait to buy and to sell: a line from the hour the order was left to now, its size on a label. A press on the label opens the wallet ----------
-  let waits = null, // { buy, sell } of /api/waits
+  // ---------- where the large accounts wait to buy and to sell: the largest order of each side, a short line beside the price scale. A press on its label opens the wallet.
+  // One a side and no more: the others are in Whales, Open orders ----------
+  let waits = null, // { buy, sell } of /api/waits, the largest first
     waitHits = [],
     waitHot = null,
     onWallet = null;
@@ -1318,51 +1319,46 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
     if (!waits || !LAYERS.waits || compact) return;
     const top = legend?.offsetHeight ? legend.offsetTop + legend.offsetHeight + 4 : 8,
       right = plotW - (edgeOf() ? Math.min(76, plotW * 0.09) : 0) - 10,
+      slim = plotW < 480,
       seats = liqTop.map((a) => [a.x, a.x + a.w, a.y]),
       free = (x0, x1, y) => seats.every(([a, b, c]) => x1 < a - 4 || x0 > b + 4 || Math.abs(c - y) > HALF * 2);
     g.textBaseline = 'middle';
-    const label = (o, buy, y, text, line) => {
-      const key = `${o.a}${o.px}`,
+    for (const side of ['buy', 'sell']) {
+      const buy = side === 'buy',
+        at = (o) => candles.priceToCoordinate(o.px),
+        seen = (o) => at(o) >= top && at(o) <= plotH - 12,
+        l = waits[side].filter((o) => at(o) != null),
+        o = l.find(seen) || l[0]; // none in sight: the largest, at the edge of the chart, with how far it is
+      if (!o) continue;
+      const far = !seen(o),
+        y = far ? (buy ? plotH - 14 : top + HALF) : Math.round(at(o)),
+        key = `${o.a}${o.px}`,
         hot = waitHot === key,
         ink = buy ? UP : DN;
       g.font = '500 11px "Geist Mono", ui-monospace, monospace';
-      const t = `${o.who ? `${o.who}: ` : ''}${text}${hot ? `${line == null ? '' : ` at ${px(o.px)}`}${o.who ? '' : `, ${o.n}`}` : ''}`, // a wallet that was given a name goes by it
+      // an order that waits, not a trade: its size and its side. Its price is read on the scale, and on the label under the pointer
+      const t = `${far ? (buy ? '↓ ' : '↑ ') : ''}${o.who ? `${o.who}: ` : ''}${usd(o.usd)} ${buy ? 'buy' : 'sell'}${slim ? '' : ' order'}${far || hot ? ` at ${px(o.px)}` : ''}${far && !slim ? `, ${pct(o.off, 1)}` : ''}${hot && !o.who ? `, ${o.n}` : ''}`,
         w = g.measureText(t).width + 16;
-      // along its line, the first place from the right where it hides no candle and no other label
+      // the first place from the right where it hides no candle and no other label
       let x = null,
-        at = null; // where it hides a candle, but no other label
+        or = null; // where it hides a candle, but no other label
       for (let k = right - w; k > plotW * 0.3 && x == null; k -= 24)
         if (free(k, k + w, y)) {
-          at ??= k;
+          or ??= k;
           if (clearOf(k, k + w, y - HALF, y + HALF)) x = k;
         }
-      x ??= at;
-      if (x != null) seats.push([x, x + w, y]);
-      if (line != null) {
+      x ??= or ?? right - w;
+      seats.push([x, x + w, y]);
+      if (!far) {
         g.strokeStyle = ink;
-        g.globalAlpha = hot ? 1 : 0.75;
-        g.lineWidth = hot ? 2 : 1.5;
+        g.globalAlpha = hot ? 1 : 0.6;
+        g.lineWidth = hot ? 2 : 1;
         g.beginPath();
-        g.moveTo(line, y);
-        g.lineTo(plotW, y);
+        g.moveTo(x + w, y + 0.5);
+        g.lineTo(plotW, y + 0.5);
         g.stroke();
-        if (x != null && x < line) {
-          // the label found its room further back than the order: a thin line leads to it
-          g.globalAlpha = 0.4;
-          g.lineWidth = 1;
-          g.beginPath();
-          g.moveTo(x + w, y);
-          g.lineTo(line, y);
-          g.stroke();
-          g.globalAlpha = 1;
-        }
-        g.fillStyle = ink;
-        g.beginPath();
-        g.arc(line, y, 3, 0, 7);
-        g.fill();
         g.globalAlpha = 1;
       }
-      if (x == null) return; // no room for its label: its line says where it is
       g.fillStyle = hot ? ink : light ? '#fff' : '#0b0b0b';
       g.strokeStyle = ink;
       g.lineWidth = 1;
@@ -1373,35 +1369,6 @@ export function tvChart(host, { legend, note, compact = false, big = false, focu
       g.fillStyle = hot ? (light ? '#fff' : '#000') : ink;
       g.fillText(t, x + 8, y + 1);
       waitHits.push({ key, a: o.a, x0: x, x1: x + w, y });
-    };
-    const most = Math.max(...[...waits.buy, ...waits.sell].map((o) => o.usd));
-    for (const side of ['buy', 'sell']) {
-      const buy = side === 'buy',
-        slim = plotW < 480,
-        // an order that waits, not a trade: its size and its side. Its price is read on the scale, and on the label under the pointer
-        word = (o) => `${usd(o.usd)} ${buy ? 'buy' : 'sell'}${slim ? '' : ' order'}`,
-        out = [];
-      let shown = 0;
-      for (const o of waits[side]) {
-        const y = candles.priceToCoordinate(o.px);
-        if (y == null || o.usd < most * 0.04) continue; // next to one of $4M, an order of $140K says nothing
-        if (y < top || y > plotH - 12) {
-          out.push(o);
-          continue;
-        }
-        if (++shown > (slim ? 2 : 4)) break; // a small chart has room for its two largest
-        const x = atLg(lgOfTime(o.t / 1000));
-        label(o, buy, Math.round(y), word(o), Math.max(0, Math.min(x ?? 0, right)));
-      }
-      const far = out[0]; // the largest of all is out of sight: it is said at the edge of the chart, with how far it is
-      if (far && far === waits[side].find((o) => candles.priceToCoordinate(o.px) != null))
-        label(
-          far,
-          buy,
-          buy ? plotH - 14 : top + HALF,
-          `${buy ? '↓' : '↑'} ${word(far)} at ${px(far.px)}${slim ? '' : `, ${pct(far.off, 1)}`}`,
-          null,
-        );
     }
   }
   function setWaits(d) {
