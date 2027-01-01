@@ -727,3 +727,124 @@
     font-size: 18px;
   }
 }
+/* ---------- the picture of the odds: a week of the price, then the light of what is likely ---------- */
+.pm-sky {
+  position: relative;
+  height: clamp(300px, calc(100vh - 470px), 620px);
+  margin-top: 18px;
+}
+.pm-sky canvas {
+  position: absolute;
+  top: 0;
+  image-rendering: pixelated;
+}
+.pm-sky svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.pm-sky path {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+}
+.pm-sky path.l {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+.pm-sky circle {
+  fill: var(--fg);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+.pm-body .pm-lv {
+  position: absolute;
+  right: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font: 400 13px/28px var(--mono);
+  letter-spacing: -0.03em;
+  color: var(--fg2);
+  transform: translateY(-50%);
+}
+.pm-body .pm-lv b {
+  font: 600 16px/28px var(--mono);
+  letter-spacing: -0.04em;
+  color: var(--fg);
+}
+.pm-body .pm-lv.up b {
+  color: var(--up);
+}
+.pm-body .pm-lv.dn b {
+  color: var(--dn);
+}
+.pm-body .pm-lv:hover {
+  background: var(--bg3);
+}
+.pm-foot {
+  position: relative;
+  height: 24px;
+  margin-top: 8px;
+  color: var(--muted);
+  font: 400 12.5px var(--sans);
+}
+.pm-foot span {
+  position: absolute;
+  white-space: nowrap;
+}
+.pm-foot b {
+  color: var(--fg);
+  font: 500 14px var(--mono);
+  letter-spacing: -0.03em;
+}
+.pm-foot span:nth-child(2) {
+  left: var(--now);
+  transform: translateX(-50%);
+}
+.pm-foot span:nth-child(3) {
+  right: var(--end);
+}
+.pm-body .pm-sky ~ .pm-hint {
+  border: 0;
+  padding: 6px 0 12px;
+}
+/* the list says the same with less: a line from one end to the other, the price of now on it */
+.pm-scale:not(.closing) i,
+.pm-scale:not(.closing):before {
+  height: 2px;
+  opacity: 0.85;
+}
+.pm-scale:after {
+  width: 7px;
+  height: 7px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--fg);
+}
+.pm-scale :is(.pm-low, .pm-high) {
+  color: var(--fg);
+}
+.pm-scale.closing i {
+  height: 2px;
+}
+@media (max-width: 760px) {
+  .pm-sky {
+    height: 380px;
+  }
+  .pm-body .pm-lv {
+    gap: 4px;
+    padding: 0 4px;
+    font-size: 12px;
+  }
+  .pm-body .pm-lv b {
+    font-size: 14px;
+  }
+}

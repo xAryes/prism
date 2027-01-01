@@ -113,6 +113,7 @@ import { isWallet } from '/wallet.js';
 import { createMyWallets } from '/mywallets.js';
 import { createLines } from '/mylines.js';
 import { isMine, named, nameOf, pathTo } from '/mine.js';
+import { firmOf } from '/funds.js';
 import { createWhen } from '/when.js';
 import { createFunding } from '/funding.js';
 
@@ -4060,7 +4061,8 @@ async function waitsFor(ch, base) {
   const d = await fetch(`/api/waits?base=${encodeURIComponent(base)}`)
     .then((x) => (x.ok ? x.json() : null))
     .catch(() => null);
-  for (const w of [...(d?.buy || []), ...(d?.sell || [])]) Object.assign(w, { who: named(w.a), n: nameOf(w.a, w.n) });
+  for (const w of [...(d?.buy || []), ...(d?.sell || [])])
+    Object.assign(w, { who: named(w.a) || firmOf(w.a), n: nameOf(w.a, w.n) });
   if (d && ch.cur?.base === base) ch.setWaits(d, openWallet);
 }
 const waitsAll = () => {
@@ -6224,6 +6226,16 @@ const pmBoard = () =>
       fetch(`/api/predictions/week?id=${encodeURIComponent(id)}`)
         .then((x) => x.json())
         .then((x) => x.h),
+    past: async (base) => {
+      const r = figOf(base, '')?.L || coinRows(base)[0];
+      if (!r) return [];
+      const l = await fetch(`/api/candles?venue=${r.venue}&sym=${encodeURIComponent(r.sym)}&tf=1h&limit=168`).then(
+        (x) => x.json(),
+      );
+      return (Array.isArray(l) ? l : l.candles || l.bars || [])
+        .map((b) => [b.time * 1000, b.close])
+        .filter((b) => b[1] > 0);
+    },
     pick: UI.pmPick,
     keep: (p) => keepUI('pmPick', p),
   }));

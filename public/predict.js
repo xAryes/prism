@@ -2,7 +2,8 @@
 import { usd, px, pct, esc, hm } from './format.js';
 import { shape, dayOf, about, answers, bandOf, favorite, extent, tabOf } from './odds.js';
 import { figure, waiting } from './insight.js';
-import { BAYER, cells, clamp, flute, rgb, shades } from './light.js';
+import { BAYER, cells, clamp, flute, rgb, shades, still } from './light.js';
+import { glow, inSight, lay } from './oddspic.js';
 
 const NEAR = 3;
 /** the row of yesterday's line for a bar of `len` cells, counted from the foot; null when it is too near the bar's end to be told apart */
@@ -212,6 +213,22 @@ function texture(inks) {
 }
 
 const rowId = (r) => r.id + (r.flip ? '-no' : '-yes');
+/** the levels of a price as the picture of oddspic.js: every figure on it is a button that opens its past week */
+function sky(c) {
+  const { t } = c,
+    below = (r) => (r.at ?? r.lo) < c.p,
+    range = t.s.kind === 'range',
+    title = (r) => (range ? r.tag : price(r.at));
+  return `<div class="pm-sky" role="group" aria-label="${esc(sentence(c))}"><canvas></canvas><svg aria-hidden="true"><path class="p"/><path class="l"/><circle r="4"/></svg>
+    ${inSight(t.rs, c.p)
+      .map(
+        (r) =>
+          `<button class="pm-lv ${range ? 'mid' : below(r) ? 'dn' : 'up'}" data-level="${esc(rowId(r))}" aria-label="${esc(`${title(r)}, ${pc(r.odds)} chance. Show the past week`)}"${r.was == null ? '' : ` data-tip="Yesterday ${esc(pc(r.was))}"`}><span>${esc(title(r))}</span><b>${esc(pc(r.odds))}</b></button>`,
+      )
+      .join('')}</div>
+    <div class="pm-foot"><span>7 days ago</span><span><b>${px(c.p)}</b> now</span><span>${t.s.kind === 'touch' ? 'by ' : ''}${t.day}</span></div>
+    <p class="pm-hint">${range ? 'The chance it ends in each range.' : t.s.kind === 'touch' ? 'The chance it touches each price, by then.' : 'The chance it ends beyond each price.'} Press one for its past week.</p>`;
+}
 function ladder(c, icon) {
   const { t, p } = c,
     range = t.s.kind === 'range',
@@ -311,7 +328,7 @@ export function createPredictions(el, o) {
     backTop = 0,
     backWindow = 0;
   el.innerHTML = `<div class="pm-list">
-    <section hidden><header><h2>Price levels</h2><span>50% chance of touching each end (est.). Grey shows the likeliest finish.</span></header>
+    <section hidden><header><h2>Price levels</h2><span>Each end has a 50% chance</span></header>
     <table id="pmLevels" aria-label="Price levels"><thead><tr>
       <th data-s="base">Asset</th><th data-s="price">Price now</th>
       <th data-s="width" aria-label="Sort by width of the price band"><span class="pm-axis"></span></th><th data-s="next">Date</th>
@@ -344,7 +361,7 @@ export function createPredictions(el, o) {
       first = ranges[0],
       figs = [];
     title = first
-      ? `${first.base} has a 50% chance of touching ${about(first.band.hi, first.t.rs)} ${when(first.t)} and the same chance of touching ${about(first.band.lo, first.t.rs)}`
+      ? `${first.base} ${when(first.t)}: even odds it touches ${about(first.band.hi, first.t.rs)}, even odds it touches ${about(first.band.lo, first.t.rs)}`
       : 'What people bet on';
     for (const c of ranges.slice(1, 3)) {
       const { band: b, t } = c;
@@ -478,15 +495,80 @@ export function createPredictions(el, o) {
     put(
       detail,
       `<h2 tabindex="-1">${esc(sentence(c))}</h2>${tabs}
-      ${week ? `<button class="pm-return" data-return="${esc(week.id)}">${o.icon('right')} All ${c.levels ? 'levels' : 'answers'}</button><h3>${esc(c.levels ? selectedLevel.say : answer(t, selectedLevel))} · ${esc(pc(selectedLevel.odds))}</h3><div class="pm-week"></div>` : ladder(c, o.icon)}
+      ${week ? `<button class="pm-return" data-return="${esc(week.id)}">${o.icon('right')} All ${c.levels ? 'levels' : 'answers'}</button><h3>${esc(c.levels ? selectedLevel.say : answer(t, selectedLevel))} · ${esc(pc(selectedLevel.odds))}</h3><div class="pm-week"></div>` : c.levels ? sky(c) : ladder(c, o.icon)}
       <footer><span><b>${usd(e.vol24)}</b> bet in 24h</span><a href="${esc(o.go(e.slug))}" target="_blank" rel="noopener">View on Polymarket ${o.icon('out')}</a></footer>`,
     );
+    if (!week && c.levels) light(c);
     if (week && $('.pm-week')._week !== week) {
       const box = $('.pm-week');
       box._week = week;
       history(box, week);
     }
   }
+  /** draws the picture of an asset in the place the page left for it. The light goes out from now to the date, once, when another asset is picked */
+  const pasts = new Map(); // base → its prices of a week, and when they were read
+  let lit = '',
+    frame = 0;
+  function light(c) {
+    const box = $('.pm-sky');
+    if (!box?.clientWidth) return;
+    const kept = pasts.get(c.base);
+    if (!kept || Date.now() - kept.at > 600_000) {
+      pasts.set(c.base, { at: Date.now(), l: kept?.l || [] });
+      o.past(c.base)
+        .then((l) => {
+          pasts.set(c.base, { at: Date.now(), l });
+          if (current() === c || current()?.base === c.base) light(current());
+        })
+        .catch(() => {});
+    }
+    const w = box.clientWidth,
+      h = box.clientHeight,
+      past = (pasts.get(c.base)?.l || []).concat(pasts.get(c.base)?.l.length ? [[Date.now(), c.p]] : []),
+      pic = { kind: c.t.s.kind, rs: c.t.rs, now: c.p, past },
+      L = lay(pic, w, h),
+      canvas = box.querySelector('canvas'),
+      svg = box.querySelector('svg'),
+      paper = document.documentElement.dataset.theme === 'light',
+      draw = (k) => glow(canvas, L, pic, h, o.inks(), paper, k),
+      id = `${c.base} ${c.t.e.slug}`;
+    canvas.style.left = `${L.x0}px`;
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.querySelector('.p').setAttribute('d', L.line);
+    svg
+      .querySelector('.l')
+      .setAttribute(
+        'd',
+        L.labels.map((x) => `M${L.x1 + 2} ${x.at.toFixed(1)}L${L.x1 + 12} ${x.y.toFixed(1)}`).join(''),
+      );
+    const dot = svg.querySelector('circle');
+    dot.setAttribute('cx', L.x0);
+    dot.setAttribute('cy', L.y(c.p));
+    box.querySelectorAll('.pm-lv').forEach((b, i) => {
+      b.style.top = `${L.labels[i].y}px`;
+      b.style.left = `${L.x1 + 14}px`;
+    });
+    box.nextElementSibling.style.setProperty('--now', `${L.x0}px`);
+    box.nextElementSibling.style.setProperty('--end', `${w - L.x1}px`);
+    if (lit === id || still()) {
+      if (!frame) draw(1);
+      lit = id;
+      return;
+    }
+    lit = id;
+    cancelAnimationFrame(frame);
+    const t0 = performance.now(),
+      step = (t) => {
+        const k = clamp((t - t0) / 520);
+        draw(1 - (1 - k) ** 3);
+        frame = k < 1 && canvas.isConnected ? requestAnimationFrame(step) : 0;
+      };
+    frame = requestAnimationFrame(step);
+  }
+  new ResizeObserver(() => {
+    const c = current();
+    if (c?.levels && !week && panel === 'detail') light(c);
+  }).observe(opened);
   function drawActivity() {
     if (
       panel === 'bets' &&
@@ -651,7 +733,11 @@ export function createPredictions(el, o) {
     buttons[i + (e.key === 'ArrowUp' ? -1 : 1)]?.focus();
   });
   o.sortHead('#pmLevels', sort, 'pmsort', draw, true);
-  const paint = () => texture(o.inks());
+  const paint = () => {
+    texture(o.inks());
+    const c = current();
+    if (c?.levels && !week && panel === 'detail') light(c);
+  };
   paint();
   new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   phone.addEventListener('change', () => page.classList.remove('pm-reading'));
