@@ -1,5 +1,6 @@
 // Keep time windows (last hour of trades, the next earnings, etc.) relative to the recording.
 (() => {
+  window.DEMO = new Date(Number(document.currentScript.dataset.time)).toISOString().slice(0, 10);
   const RealDate = Date,
     offset = RealDate.now() - Number(document.currentScript.dataset.time);
   window.Date = class extends RealDate {

@@ -1078,7 +1078,9 @@ function renderStatus() {
           ? `${live} of ${S.venues.length} DEXs live`
           : quiet.length
             ? `${few(quiet)}: no live trades`
-            : `${live} DEXs live`;
+            : window.DEMO
+              ? `Demo, recorded ${window.DEMO}`
+              : `${live} DEXs live`;
   vb.dataset.tip = S.lost
     ? `No live data since ${hm(S.lost)} UTC. What is on the page dates from then.`
     : S.venues
@@ -4414,11 +4416,7 @@ function shareFrame(img, title, sub, { hero = '', heroSub = '', heroCol = '#fff'
   g.textAlign = 'right';
   g.fillStyle = '#8f8f96';
   g.font = MF(15);
-  g.fillText(
-    `${me ? `shared by @${me} · ` : ''}Prism by @onraxyz · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`,
-    W - pad,
-    fy,
-  );
+  g.fillText(`${me ? `shared by @${me} · ` : ''}Prism by @onraxyz · ${stampNow()}`, W - pad, fy);
   g.textAlign = 'left';
   // a still, fine grain over everything
   const n = g.createImageData(256, 256);
@@ -4533,11 +4531,7 @@ function scFooter(g, W, y, pad, line = true, k = 1) {
   g.textAlign = 'right';
   g.fillStyle = MUTC;
   g.font = SCM(15 * k);
-  g.fillText(
-    `${me ? `shared by @${me} · ` : ''}Prism by @onraxyz · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`,
-    W - pad,
-    y,
-  );
+  g.fillText(`${me ? `shared by @${me} · ` : ''}Prism by @onraxyz · ${stampNow()}`, W - pad, y);
   g.textAlign = 'left';
 }
 // the price inside its 24-hour range: a line from low to high, a mark where it trades now
@@ -5389,6 +5383,9 @@ async function whileMaking(f) {
     t.remove();
   }
 }
+/** when an image was made, printed on it. The demo says what it is: nobody must take it for the market */
+const stampNow = () =>
+  window.DEMO ? `DEMO, prices of ${window.DEMO}` : `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 const tallCard = () => SHARE.fmt === '4x5';
 async function shareFheat() {
   const d = PAYERS.told();
