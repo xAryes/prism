@@ -25,7 +25,7 @@ export function didOf(was, is, px, q) {
 export async function holds(t) {
   if (t.venue !== 'hyperliquid' || !t.a || t.usd < ASK) return null;
   const dex = t.sym.includes(':') ? t.sym.split(':')[0] : '',
-    d = await hl({ type: 'clearinghouseState', user: t.a, ...(dex ? { dex } : {}) }, 2),
+    d = await hl({ type: 'clearinghouseState', user: t.a, ...(dex ? { dex } : {}) }, 1),
     is = num(d.assetPositions?.find((x) => x.position.coin === t.sym)?.position.szi) || 0;
   return didOf(is - (t.side === 'buy' ? t.q : -t.q), is, t.p, t.q);
 }

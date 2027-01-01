@@ -1249,6 +1249,10 @@
   cursor: pointer;
   padding: 0;
 }
+.wh-hot,
+.wh-hot * {
+  cursor: pointer !important;
+}
 .al-hot,
 .al-hot * {
   cursor: ns-resize !important;
@@ -5545,7 +5549,7 @@ tr:hover > td .star,
     display: none;
   }
   #carryTable > :is(thead, tbody) > tr:not(.empty) > :nth-child(8),
-  .tape > :is(thead, tbody) > tr:not(.empty) > :nth-child(6) {
+  .tape > :is(thead, tbody) > tr:not(.empty) > :nth-child(7) {
     display: none;
   }
 }

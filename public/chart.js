@@ -104,6 +104,7 @@ export const LAYERS = Object.assign(
     legLiq: true,
     keylv: false,
     topliq: false,
+    waits: true,
   },
   stored('sl:layers', {}),
 );
@@ -1235,7 +1236,7 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
   host.append(acv); // above the candles
   function drawAlerts(plotW, plotH) {
     const dpr = devicePixelRatio || 1;
-    if (!chartAlerts.length && !liqTop.length && !acv.width) return;
+    if (!chartAlerts.length && !liqTop.length && !waits && !acv.width) return;
     if (acv.width !== hcv.width || acv.height !== hcv.height) {
       acv.width = hcv.width;
       acv.height = hcv.height;
@@ -1251,6 +1252,7 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
     g.rect(0, 0, plotW, plotH);
     g.clip();
     alertHits = [];
+    drawWaits(g, plotW, plotH);
     for (const a of liqTop) liqTag(g, a, light ? 'rgba(247,247,245,.94)' : 'rgba(0,0,0,.86)');
     g.font = '500 11px "Geist Mono", ui-monospace, monospace';
     g.textBaseline = 'middle';
@@ -1287,6 +1289,109 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
     }
     g.restore();
   }
+  // ---------- where the large accounts wait to buy and to sell: a line from the hour the order was left to now, its size on a label. A press on the label opens the wallet ----------
+  let waits = null, // { buy, sell } of /api/waits
+    waitHits = [],
+    waitHot = null,
+    onWallet = null;
+  const HALF = 9; // half the height of a label
+  function drawWaits(g, plotW, plotH) {
+    waitHits = [];
+    if (!waits || !LAYERS.waits || compact) return;
+    const top = legend?.offsetHeight ? legend.offsetTop + legend.offsetHeight + 4 : 8,
+      right = plotW - (edgeOf() ? Math.min(76, plotW * 0.09) : 0) - 10,
+      seats = liqTop.map((a) => [a.x, a.x + a.w, a.y]),
+      free = (x0, x1, y) => seats.every(([a, b, c]) => x1 < a - 4 || x0 > b + 4 || Math.abs(c - y) > HALF * 2);
+    g.textBaseline = 'middle';
+    const label = (o, buy, y, text, line) => {
+      const key = `${o.a}${o.px}`,
+        hot = waitHot === key,
+        ink = buy ? UP : DN;
+      g.font = '500 11px "Geist Mono", ui-monospace, monospace';
+      const t = hot ? `${text}  ${o.n}` : text,
+        w = g.measureText(t).width + 16;
+      // along its line, the first place from the right where it hides no candle and no other label
+      let x = right - w;
+      for (let k = x; k > plotW * 0.3; k -= 24)
+        if (free(k, k + w, y) && clearOf(k, k + w, y - HALF, y + HALF)) {
+          x = k;
+          break;
+        }
+      if (!free(x, x + w, y)) return;
+      seats.push([x, x + w, y]);
+      if (line != null) {
+        g.strokeStyle = ink;
+        g.globalAlpha = hot ? 1 : 0.75;
+        g.lineWidth = hot ? 2 : 1.5;
+        g.beginPath();
+        g.moveTo(line, y);
+        g.lineTo(plotW, y);
+        g.stroke();
+        if (x < line) {
+          // the label found its room further back than the order: a thin line leads to it
+          g.globalAlpha = 0.4;
+          g.lineWidth = 1;
+          g.beginPath();
+          g.moveTo(x + w, y);
+          g.lineTo(line, y);
+          g.stroke();
+          g.globalAlpha = 1;
+        }
+        g.fillStyle = ink;
+        g.beginPath();
+        g.arc(line, y, 3, 0, 7);
+        g.fill();
+        g.globalAlpha = 1;
+      }
+      g.fillStyle = hot ? ink : light ? '#fff' : '#0b0b0b';
+      g.strokeStyle = ink;
+      g.lineWidth = 1;
+      g.beginPath();
+      g.roundRect(x, y - HALF, w, HALF * 2, 4);
+      g.fill();
+      g.stroke();
+      g.fillStyle = hot ? (light ? '#fff' : '#000') : ink;
+      g.fillText(t, x + 8, y + 1);
+      waitHits.push({ key, a: o.a, x0: x, x1: x + w, y });
+    };
+    for (const side of ['buy', 'sell']) {
+      const buy = side === 'buy',
+        word = buy ? 'Whale buys' : 'Whale sells',
+        out = [];
+      let shown = 0;
+      for (const o of waits[side]) {
+        const y = candles.priceToCoordinate(o.px);
+        if (y == null) continue;
+        if (y < top || y > plotH - 12) {
+          out.push(o);
+          continue;
+        }
+        if (++shown > 4) break;
+        const x = atLg(lgOfTime(o.t / 1000));
+        label(o, buy, Math.round(y), `${word} ${usd(o.usd)} at ${px(o.px)}`, Math.max(0, Math.min(x ?? 0, right)));
+      }
+      // none in sight: the largest of them is said at the edge of the chart, with how far it is
+      if (!shown && out.length)
+        label(
+          out[0],
+          buy,
+          buy ? plotH - 14 : top + HALF,
+          `${buy ? '↓' : '↑'} ${word} ${usd(out[0].usd)} at ${px(out[0].px)}, ${pct(out[0].off, 1)}`,
+          null,
+        );
+    }
+  }
+  function setWaits(d) {
+    waits = d?.buy?.length || d?.sell?.length ? d : null;
+    drawHours();
+  }
+  const waitAt = (ev) => {
+    if (!waitHits.length || !layer.contains(ev.target)) return null;
+    const r = layer.getBoundingClientRect(),
+      x = ev.clientX - r.left,
+      y = ev.clientY - r.top;
+    return waitHits.find((h) => x >= h.x0 && x <= h.x1 && Math.abs(y - h.y) <= 11) || null;
+  };
   function setAlerts(list, hooks) {
     chartAlerts = (list || []).filter((a) => Number.isFinite(a.value));
     if (hooks) alertHooks = hooks;
@@ -1317,6 +1422,13 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
   }
   function aDown(ev) {
     if (ev.button !== 0 || ev.shiftKey || ruler.on || draw.on) return false;
+    const w = onWallet && waitAt(ev);
+    if (w) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      onWallet(w.a);
+      return true;
+    }
     const h = alertAt(ev);
     if (!h) return false;
     ev.preventDefault();
@@ -1339,6 +1451,12 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
   function aMove(ev) {
     if (!aDrag) {
       if (!ev.buttons) {
+        const w = waitAt(ev)?.key || null;
+        if (w !== waitHot) {
+          waitHot = w;
+          host.classList.toggle('wh-hot', !!w);
+          drawHours();
+        }
         const h = alertAt(ev);
         if (h || aHot) heat1(h?.id || null, h?.close);
       }
@@ -1876,6 +1994,7 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
       liq = null;
       liqCells = null;
       real = null;
+      waits = null;
       edgeSays = null;
       edgeKey = '';
       drawHours();
@@ -2223,6 +2342,11 @@ export function tvChart(host, { legend, note, compact = false, big = false } = {
       drawHours();
     },
     setLiq,
+    /** where the large accounts wait to buy and to sell · open(wallet): what a press on one of them does */
+    setWaits(d, open) {
+      if (open) onWallet = open;
+      setWaits(d);
+    },
     setEvents,
     setAlerts,
     get liqOn() {

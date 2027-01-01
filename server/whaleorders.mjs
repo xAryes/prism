@@ -1,4 +1,4 @@
-// Where the large accounts wait to buy and to sell. On Hyperliquid the open orders of every account are public: here are the limit orders of the three hundred
+// Where the large accounts wait to buy and to sell. On Hyperliquid the open orders of every account are public: here are the limit orders of the two hundred
 // accounts with the most open, and of those somebody follows, added up by account and by price.
 // A market maker says a new price every minute on both sides, and nobody can read an intention in it: those are left out. What stays was left there.
 import fs from 'node:fs';
@@ -11,7 +11,7 @@ import { inData } from './config.mjs';
 const FILE = inData('whaleorders.json'),
   MIN = 60_000,
   LEAST = 100_000, // dollars at one price for it to be told
-  MOST = 300, // accounts asked
+  MOST = 200, // accounts asked
   SPAN = 0.02, // the orders of one account within 2% of each other are one
   OLD = 90 * MIN, // not told past that age
   O = new Map(); // address → { at, l: [what levels() gives] }
