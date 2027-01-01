@@ -1,7 +1,6 @@
 // The page of one asset: its colour, what is going on, where it trades, its large accounts, every DEX side by side, and the thing itself on the spot market.
 // Everything here returns HTML or a value; app.js places it and keeps it fresh.
-import { esc, usd, px, pct, gapText, spr, cls, rate, VENUE_COLOR, VENUE_KIND } from '/format.js';
-import { KIND_NAME } from '/coins.js';
+import { esc, usd, px, pct, gapText, spr, cls, rate } from '/format.js';
 import { card } from '/openrow.js';
 import {
   READS,
@@ -89,73 +88,34 @@ export const tintVars = (t) =>
     : '--c1:hsl(0 0% 62%);--c2:hsl(0 0% 46%)';
 
 // ---------- where it trades ----------
-/** The markets of an asset by kind of venue, the largest kind first: [{ kind, name, rows, oi, vol }] */
-export function byKind(rs) {
-  const g = new Map();
-  for (const r of rs) {
-    const k = VENUE_KIND[r.venue] || 'dex';
-    let x = g.get(k);
-    if (!x) g.set(k, (x = { kind: k, name: KIND_NAME[k], rows: [], oi: 0, vol: 0 }));
-    x.rows.push(r);
-    x.oi += r.oi || 0;
-    x.vol += r.vol24 || 0;
+export function chartChoices(el, rows, selected, VN) {
+  const options = [...rows]
+    .sort((a, b) => VN(a.venue).localeCompare(VN(b.venue)))
+    .map((r) => `<option value="${esc(r.k)}">${esc(VN(r.venue))}</option>`)
+    .join('');
+  if (el._list !== options) {
+    el.innerHTML = '<option value="">All DEXs</option>' + options;
+    el._list = options;
   }
-  return [...g.values()]
-    .map((x) => ({ ...x, rows: x.rows.sort((a, b) => (b.oi || 0) - (a.oi || 0) || (b.vol24 || 0) - (a.vol24 || 0)) }))
-    .sort((a, b) => b.oi - a.oi);
+  el.value = selected || '';
 }
-/** Open interest venue by venue: a bar, the largest venues, the rest in one line. The Solana venues count as one part of it. */
-export function whereCard(rs, { vdot, VN, max = 7 }) {
-  const all = rs.reduce((s, r) => s + (r.oi || 0), 0);
-  if (!all) return '';
-  const sol = rs.filter((r) => VENUE_KIND[r.venue] === 'solana'),
-    many = sol.length > 1 && sol.length < rs.length,
-    parts = rs
-      .filter((r) => r.oi > 0 && !(many && VENUE_KIND[r.venue] === 'solana'))
-      .map((r) => ({ k: r.k, id: r.venue, name: VN(r.venue), n: 1, v: r.oi, c: VENUE_COLOR[r.venue] }));
-  if (many)
-    parts.push({
-      id: 'solana',
-      name: `${sol.length} on Solana`,
-      n: sol.length,
-      v: sol.reduce((s, r) => s + (r.oi || 0), 0),
-      c: VENUE_COLOR.solana,
-      k: '',
-    });
-  parts.sort((a, b) => b.v - a.v);
-  const S = parts.find((p) => p.id === 'solana');
-  let top = parts.slice(0, max);
-  if (S && !top.includes(S)) top = [...parts.slice(0, max - 1), S];
-  const rest = parts.filter((p) => !top.includes(p));
-  if (rest.length === 1) top.push(rest[0]);
-  else if (rest.length)
-    top.push({
-      id: '',
-      name: `${rest.length} others`,
-      n: rest.length,
-      v: rest.reduce((s, p) => s + p.v, 0),
-      c: 'var(--dim)',
-      k: '',
-    });
-  return card(
-    `Where it trades<span class="sub">open interest</span>`,
-    `<div class="wt-bar">${top.map((p) => `<i style="flex:${(p.v / all).toFixed(4)};background:${p.c}"></i>`).join('')}</div>${top.map((p) => `<div class="wt-r"${p.k ? ` data-k="${esc(p.k)}"` : ''} data-n="${p.n}" data-v="${p.v}"><i style="background:${p.c}"></i><span>${p.id && p.id !== 'solana' ? vdot(p.id) : ''}${esc(p.name)}</span><b>${usd(p.v)}</b><b class="sub">${part(p.v / all)}</b></div>`).join('')}<div class="wt-r rest" data-all="${all}" hidden><i></i><span></span><b></b><b class="sub"></b></div>`,
-    'wt',
-  );
-}
-/** the lines a short window has no room for are one line, and one grey part of the bar: every colour that is left has its name */
-export function whereRest(el) {
-  const row = el.querySelector('.wt-r.rest');
-  if (!row) return;
-  const rows = [...el.querySelectorAll('.wt-r:not(.rest)')],
-    gone = rows.filter((x) => x.classList.contains('gone')),
-    sum = (k) => gone.reduce((s, x) => s + +x.dataset[k], 0),
-    [, name, v, p] = row.children;
-  el.querySelectorAll('.wt-bar i').forEach((x, i) => x.classList.toggle('rest', gone.includes(rows[i])));
-  row.hidden = !gone.length;
-  name.textContent = `${sum('n')} others`;
-  v.textContent = usd(sum('v'));
-  p.textContent = part(sum('v') / row.dataset.all);
+
+// The numbers move every second. Leave the button under the keyboard or pointer in place.
+export function showVenues(el, rs, opts) {
+  const sorted = [...rs].sort((a, b) => opts.VN(a.venue).localeCompare(opts.VN(b.venue)));
+  const markup = venueRows(sorted, opts);
+  const sig = JSON.stringify([opts.selected, ...sorted.map((r) => r.k)]);
+  if (el._list !== sig) {
+    el.innerHTML = markup;
+    el._list = sig;
+    return;
+  }
+  const body = document.createElement('tbody');
+  body.innerHTML = markup;
+  for (const [i, tr] of [...body.rows].entries())
+    for (const [j, cell] of [...tr.cells].entries()) {
+      if (j && el.rows[i].cells[j].outerHTML !== cell.outerHTML) el.rows[i].cells[j].replaceWith(cell);
+    }
 }
 
 // ---------- what is going on: every figure against what is usual for this asset ----------
@@ -263,21 +223,14 @@ export function moveCard(w) {
 
 // ---------- every venue ----------
 /** price(r): one coin there now · gap(r): how far that is from the leading market's, { g, own, far, tip } or null · avg(r): what it paid an hour on average over the last week */
-export function venueRows(rs, { vdot, VN, gap, price, avg, borrow, tint, noSpread, lead, span = 7, out = () => '' }) {
+function venueRows(rs, { vdot, VN, gap, price, avg, borrow, tint, noSpread, lead, selected, out = () => '' }) {
   const row = (r) => {
     const d = gap(r),
       a = avg(r),
       f5 = r.f5;
-    return `<tr class="mrow" data-k="${esc(r.k)}"><td>${vdot(r.venue)} ${VN(r.venue)}${out(r)}</td><td class="r">${d == null && r.k !== lead ? `<span class="sub" data-tip="The last price it gave, not of this moment">${px(price(r))}</span>` : px(price(r))}</td><td class="r">${r.k === lead ? '<span class="sub w">leads</span>' : d == null ? '<span class="nil">--</span>' : `<span class="${d.far ? 'far' : ''}"${d.tip ? ` data-tip="${esc(d.tip)}"` : ''}>${gapText(d.g)}</span>`}</td><td class="r">${r.spread != null ? spr(r.spread) : noSpread(r)}</td><td class="r">${r.depth != null ? `${r.depthPartial ? '≥' : ''}${usd(r.depth)}` : '--'}</td><td class="r" style="color:${tint(borrow(r) ? null : r.rate1h)}">${rate(r.rate1h)}${borrow(r) ? ' <span class="sub w">fee</span>' : ''}</td><td class="r" style="color:${tint(borrow(r) ? null : a)}">${rate(a)}</td><td class="r">${usd(r.oi)}</td><td class="r">${usd(r.vol24)}</td><td class="r ${cls(f5?.net)}">${f5?.n ? usd(f5.net, { sign: true }) : '--'}</td></tr>`;
+    return `<tr class="mrow" data-k="${esc(r.k)}"><td><button type="button" aria-pressed="${selected === r.k}" aria-label="Chart ${esc(r.base)} on ${esc(VN(r.venue))}">${vdot(r.venue)} ${esc(VN(r.venue))}</button>${out(r)}</td><td class="r">${d == null && r.k !== lead ? `<span class="sub" data-tip="The last price it gave, not of this moment">${px(price(r))}</span>` : px(price(r))}</td><td class="r">${r.k === lead ? '<span class="sub w">ref.</span>' : d == null ? '<span class="nil">--</span>' : `<span class="${d.far ? 'far' : ''}"${d.tip ? ` data-tip="${esc(d.tip)}"` : ''}>${gapText(d.g)}</span>`}</td><td class="r">${r.spread != null ? spr(r.spread) : noSpread(r)}</td><td class="r">${r.depth != null ? `${r.depthPartial ? '≥' : ''}${usd(r.depth)}` : '--'}</td><td class="r" style="color:${tint(borrow(r) ? null : r.rate1h)}">${rate(r.rate1h)}${borrow(r) ? ' <span class="sub w">fee</span>' : ''}</td><td class="r" style="color:${tint(borrow(r) ? null : a)}">${rate(a)}</td><td class="r">${usd(r.oi)}</td><td class="r">${usd(r.vol24)}</td><td class="r ${cls(f5?.net)}">${f5?.n ? usd(f5.net, { sign: true }) : '--'}</td></tr>`;
   };
-  const G = byKind(rs),
-    all = rs.reduce((s, r) => s + (r.oi || 0), 0);
-  return G.map(
-    (g) =>
-      (G.length > 1
-        ? `<tr class="grp"><td colspan="${span}">${esc(g.name)}<span class="sub">${g.rows.length} DEX${g.rows.length > 1 ? 's' : ''}${all ? `, ${part(g.oi / all)} of open interest` : ''}</span></td><td class="r">${usd(g.oi)}</td><td class="r">${usd(g.vol)}</td><td></td></tr>`
-        : '') + g.rows.map(row).join(''),
-  ).join('');
+  return rs.map(row).join('');
 }
 
 // ---------- the spot market: a line for each exchange, and for each token on Solana's DEXs (SOL has one, a share can have several issuers) ----------
