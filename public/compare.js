@@ -701,8 +701,11 @@ export function createCompare(o) {
     told() {
       const x = line();
       if (!x || !st.C.length) return null;
+      // only the costs that are whole and of now: an image has no room to say why another is not
+      const L = st.m === 'cost' ? st.C.filter((c) => !c.last) : st.C,
+        out = st.C.length - L.length;
+      if (!L.length) return null;
       const name = (c) => [o.VN(c.v)],
-        low = (c) => `${c.c.from ? '≥ ' : ''}${dollars(c.c.v)}`,
         none = (v, f) => [v == null ? '--' : f(v)],
         [cols, rows, title] = {
           cost: [
@@ -713,7 +716,13 @@ export function createCompare(o) {
               ['Funding', 15],
               ['Total', 18],
             ],
-            (c) => [name(c), none(c.c.fees, dollars), none(c.c.slip, dollars), none(c.c.fund, dollars), [low(c)]],
+            (c) => [
+              name(c),
+              none(c.c.fees, dollars),
+              none(c.c.slip, dollars),
+              none(c.c.fund, dollars),
+              [dollars(c.c.v)],
+            ],
             `What a $10K ${x.base} ${long()} held ${held()} costs`,
           ],
           fund: [
@@ -729,9 +738,9 @@ export function createCompare(o) {
             [
               ['DEX', 24],
               ['Price', 20],
-              ['Against the reference', 26],
+              [`Against ${o.VN(o.H.ref(x.f).venue)}`, 26],
             ],
-            (c) => [name(c), [px(c.r.mid)], [c.say]],
+            (c) => [name(c), [px(o.priceOf(c.r))], [c.r === o.H.ref(x.f) ? 'reference' : c.say]],
             `${x.base} price on each DEX`,
           ],
           oi: [
@@ -758,10 +767,11 @@ export function createCompare(o) {
         title,
         sub:
           st.m === 'cost'
-            ? 'Fees both ways, slippage, and funding at its rate of now. The lowest first'
+            ? 'Fees both ways, slippage, and funding at its rate of now. The lowest first' +
+              (out ? `. ${out} DEX${out > 1 ? 's' : ''} left out: no full cost now` : '')
             : 'Now, DEX by DEX',
         cols,
-        rows: st.C.map(rows),
+        rows: L.map(rows),
       };
     },
     get metric() {

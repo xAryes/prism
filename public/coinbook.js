@@ -108,7 +108,8 @@ export function createBooks({
       };
     });
   /** a market maker that answers each order: what its own quotes say of $10K, in basis points each way, as Compare reads it. Nothing for another size */
-  const quoted = (r, size) => (noBook(r.venue) === 'quotes' && size === 1e4 && r.ten >= 0 ? r.ten * 5e3 : null);
+  const quoted = (r, size) =>
+    noBook(r.venue) === 'quotes' && size === 1e4 && Number.isFinite(r.ten) && r.ten >= 0 ? r.ten * 5e3 : null;
   // each DEX says what a trade costs market by market; the figures of Solana's are in fees.js
   const feesOf = (all) => {
     const own = new Map(all.map((x) => [x.venue, x.fee]));

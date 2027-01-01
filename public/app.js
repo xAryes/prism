@@ -5408,7 +5408,15 @@ async function shareFheat() {
 async function shareCompare() {
   const d = CMP.told();
   shareCanvas(
-    () => shareFrame(tableCard(d.cols, d.rows, tallCard()), d.title, d.sub, { hero: true }),
+    () => {
+      const n = tallCard() ? d.rows.length : Math.min(11, d.rows.length); // what the wide image has room for
+      return shareFrame(
+        tableCard(d.cols, d.rows.slice(0, n), tallCard()),
+        d.title,
+        `${d.sub}${n < d.rows.length ? `. ${n} of ${d.rows.length} shown` : ''}`,
+        { hero: true },
+      );
+    },
     `compare-${d.base.toLowerCase()}`,
     d.title,
     '/compare',
