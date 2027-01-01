@@ -298,3 +298,25 @@
 .wr.hd span:nth-child(n + 4) .wr-s {
   flex-direction: row-reverse;
 }
+/* a phone has no columns: the titles that sort stand in one line over the list */
+@container psl (max-width: 560px) {
+  .wr.hd {
+    display: flex;
+    gap: 18px;
+    height: 44px;
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .wr.hd > span:not(:has(.wr-s)) {
+    display: none;
+  }
+  .wr.hd span:nth-child(n) .wr-s {
+    height: 44px;
+    font-size: 13px;
+    flex-direction: row;
+  }
+  .wr.hd > span:nth-child(n)::after {
+    content: none;
+  }
+}
