@@ -58,6 +58,9 @@ export function combine(parts, total, limit) {
   return { candles: candles.slice(-limit), keys, seed, total };
 }
 
+const WAIT = 4500, // the longest a DEX is waited for
+  MORE = 600; // once most of the volume has answered
+
 // Individual reads already share Prism's candle cache and host queues. Also coalesce requests for the same blend.
 export function assetCandles(native, read, now = Date.now) {
   const cache = new Map();
@@ -70,7 +73,19 @@ export function assetCandles(native, read, now = Date.now) {
     if (!use.length) return combine([], total, limit);
     const misses = use.filter((m) => !cached(m)).length;
     if (misses && blocked(misses)) return;
-    const entry = { until: Infinity };
+    const entry = { until: Infinity },
+      all = use.reduce((sum, m) => sum + m.vol24, 0);
+    // One DEX that does not answer must not hold the chart: with most of the volume in, the others get a moment more.
+    // The page asks again for what was missing. Older history is asked for once, so it waits for everyone.
+    let got = 0,
+      answers = 0,
+      enough;
+    const most = new Promise((ok) => (enough = ok)),
+      arrived = (m, data) => {
+        if (data?.source !== m.k || !data?.candles?.length) return;
+        got += m.vol24;
+        if (++answers >= Math.min(2, use.length) && got >= all * 0.6 && !end) enough();
+      };
     const p = Promise.all(
       use.map(async (m) => {
         let timeout;
@@ -78,9 +93,14 @@ export function assetCandles(native, read, now = Date.now) {
           const data = await Promise.race([
             read(m, tf, limit, end),
             new Promise((ok) => {
-              timeout = setTimeout(ok, 4500);
+              timeout = setTimeout(ok, WAIT);
+              most.then(() => {
+                clearTimeout(timeout);
+                timeout = setTimeout(ok, MORE);
+              });
             }),
           ]);
+          arrived(m, data);
           return [m, data];
         } catch {
           return [m, null];

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Your wallets**, key `Y`: paste a public Hyperliquid address and see its profit, how far each position is from liquidation, its funding a day and its waiting orders. One click sets an alert. Your entry and liquidation show on the charts.
+- **Chart** draws one price for an asset from up to six DEXs, weighted by volume. Pick one DEX in **Where it trades** to chart it alone.
+- **Whales** adds large positions on GMX and Lighter.
+- **Search** opens pages, explains words, and answers "sol funding" or "long sol 10k".
+- A first visit offers four things to try. **Help** keeps them.
+- **Settings** saves your stars, alerts and charts to a file, and reads them back.
 - Run Prism offline with `npm run demo`. The pages replay a small recording of the public feeds.
 - Start a DEX reader with `npm run new-dex example` and compare three markets with the exchange's answer.
 

@@ -1,6 +1,7 @@
 // The best perp DEXs on one screen, live. One SSE stream: rows (the Solana ones 4/s, the others 2/s, only what changed),
 // books for focused markets (10/s, 2/s for the others on screen), trades (every 100ms), pulse and network (1/s), sparklines (every 2s).
 // One paint per animation frame.
+import '/queue.js';
 import {
   esc,
   usd,

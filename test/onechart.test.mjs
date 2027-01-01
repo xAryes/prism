@@ -395,3 +395,22 @@ test('an isolated live price needs a second traded bar, and a split after a move
   live.trade({ venue: 'b', sym: 'A', t: 360001, usd: 100 });
   assert.equal(live.read(get, 100, 360001).close, 101.5);
 });
+
+test('a DEX that never answers does not hold the chart, and older history waits for everyone', async () => {
+  const late = new Promise((ok) => setTimeout(ok, 1500)),
+    chart = assetCandles(
+      () => true,
+      async (m) => {
+        if (m === C) await late;
+        return part(m, bar(0, 100, 1))[1];
+      },
+    );
+  const t = Date.now(),
+    now = await chart([A, B, C], '1h', 600, 0, () => false);
+  assert.ok(Date.now() - t < 1400);
+  assert.deepEqual(now.keys, [A.k, B.k]);
+  assert.ok(now.partial);
+  const old = await chart([A, B, C], '1h', 600, 3600, () => false);
+  assert.equal(old.keys.length, 3);
+  assert.ok(!old.partial);
+});
