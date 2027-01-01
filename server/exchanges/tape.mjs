@@ -7,6 +7,7 @@ import { stream } from '../ws.mjs';
 import { FEEDS } from './feeds.mjs';
 import { squid } from './rest.mjs';
 import { num } from '../util.mjs';
+import { didOf, holds } from '../who.mjs';
 import { inData } from '../config.mjs';
 
 export const MIN = 10_000;
@@ -26,7 +27,7 @@ export function adder(done) {
         end(k, o);
         o = null;
       }
-      if (!o) open.set(k, (o = { m, side: t.side, who: t.who, t: t.t, rx, q: 0, usd: 0, n: 0 }));
+      if (!o) open.set(k, (o = { m, side: t.side, who: t.who, had: t.had, t: t.t, rx, q: 0, usd: 0, n: 0 }));
       o.q += t.q;
       o.usd += t.p * t.q;
       o.n++;
@@ -82,13 +83,13 @@ const HELLO = {
     },
   },
 };
-/** without the account */
-const plain = ({ a, ...t }) => t;
+/** as the pages read it */
+export const plain = ({ had, ...t }) => t;
 const NOBOOK = { snapshot() {}, change() {}, reset() {} };
 /** These say which of their trades close a position by force; Aster has a feed of its own for it. */
 export const TELL_LIQ = ['aster', 'lighter', 'extended', 'gmx'];
-/** out(order) for every order of MIN dollars or more. */
-export function startTape(out) {
+/** out(order) for every order of MIN dollars or more · then(order), a little later, once it is known what its account did with it (who.mjs): order.did */
+export function startTape(out, then = () => {}) {
   const links = new Map(),
     last = [],
     from = new Map(),
@@ -137,7 +138,8 @@ export function startTape(out) {
         base: m.base,
         liq: o.liq || undefined,
         n: o.n > 1 ? o.n : undefined,
-        a: o.who, // stays on the server
+        a: o.who, // the account, where the DEX says it
+        had: o.had,
         x: 1,
         big: 1,
         lag: Math.max(0, o.rx - o.t),
@@ -145,8 +147,17 @@ export function startTape(out) {
     if (!keep(t)) return;
     last.push(t);
     if (last.length > 1000) last.shift();
+    if (o.had != null) t.did = didOf(o.had, o.had + (o.side === 'buy' ? o.q : -o.q), t.p, o.q);
     count(t);
     out(t);
+    if (!t.did)
+      holds(t)
+        .then((d) => {
+          if (!d) return;
+          t.did = d;
+          then(t);
+        })
+        .catch(() => {});
   });
   // the hour survives a restart: written every two minutes and when the server stops
   const FILE = inData('orders.json'),

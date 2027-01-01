@@ -38,6 +38,9 @@ test('its profit, its funding and the way to its liquidation', () => {
     ['long', 7000, 3000, -0.2, 9],
   );
 });
-test('nobody can have an account looked up that is not followed', () => {
-  for (const a of ['', 'x', '0x082e843a431aef031264dc232693dd710aedca88', '../..']) assert.equal(walletOf(a), null);
+test('any account can be looked up, eight unknown ones a minute at most', async () => {
+  for (const a of ['', 'x', 'So11111111111111111111111111111111111111112', '../..']) assert.equal(walletOf(a), null);
+  const asked = Array.from({ length: 9 }, (_, i) => walletOf(`0x${String(i).repeat(40)}`));
+  assert.equal(asked.pop(), 'wait');
+  for (const a of asked) await assert.rejects(a); // no network in a test
 });

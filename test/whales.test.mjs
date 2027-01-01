@@ -19,7 +19,9 @@ fs.writeFileSync(
   }),
 );
 const { xm } = await import('../server/store.mjs'),
-  { changes, movesOf, star, starsOf, whales } = await import('../server/whales.mjs'),
+  { changes, movesOf, star, starsOf, whales, winners } = await import('../server/whales.mjs'),
+  { levels, toldOrder } = await import('../server/whaleorders.mjs'),
+  { didOf } = await import('../server/who.mjs'),
   { sayAlert, sayMove, sayMoves, told, walletIn } = await import('../public/alertwords.js'),
   { listOf, since } = await import('../public/whalelist.js');
 for (const [base, mid] of [
@@ -66,9 +68,68 @@ test('of a very large position too, where it is a small part', () => {
   );
   assert.equal(whales().moves.length, 0);
 });
-test('an account nobody knows cannot be followed', () => {
-  assert.deepEqual(starsOf([C]).list, []);
-  assert.equal(starsOf([A, C]).list.length, 1);
+test('any account can be followed, a small one from a tenth of what it is worth', () => {
+  const l = starsOf([C, A]).list;
+  assert.deepEqual([l[0].a, l[0].p, l[1].a], [C, null, A]);
+  const small = (x, y) => changes(C, { ...held(x), av: 20_000 }, held(y).p, Date.now());
+  small(0, 0.03); // $1,500
+  assert.equal(movesOf([C]).length, 0);
+  small(0, 0.05);
+  assert.deepEqual(
+    movesOf([C]).map((m) => [m.kind, m.usd]),
+    [['opened', 2500]],
+  );
+});
+test('the best of the month: who took a side and won, not the vaults nor the market makers', () => {
+  const row = (a, pnl, vlm, accountValue = 1e6) => ({
+    ethAddress: a,
+    accountValue,
+    windowPerformances: [
+      ['week', { pnl: '5', roi: '0', vlm: '1' }],
+      ['month', { pnl: String(pnl), roi: '0.5', vlm: String(vlm) }],
+      ['allTime', { pnl: '-7', roi: '0', vlm: '1' }],
+    ],
+  });
+  assert.deepEqual(
+    winners([row(A, 2e6, 1e8), row(B, 9e6, 2e10), row(C, 5e7, 0), row('0xD', 3e6, 1e7), row('0xE', 1e6, 1e7, 900)]),
+    [
+      ['0xd', { m: 3e6, w: 5, roi: 0.5, all: -7 }],
+      [A, { m: 2e6, w: 5, roi: 0.5, all: -7 }],
+    ],
+  );
+});
+test('where a whale waits: one order left for hours, or a ladder of them; a market maker waits for nothing', () => {
+  const H = 3600_000,
+    o = (side, limitPx, sz, ago, more) => ({ coin: 'BTC', side, limitPx, sz, timestamp: now - ago, ...more }),
+    one = levels([o('B', 48000, 100, 9 * H), o('A', 52000, 1, 9 * H), o('B', 47000, 100, 9 * H, { isTrigger: true }), { ...o('B', 1, 1e6, H), coin: '@1' }], now); // prettier-ignore
+  assert.deepEqual(
+    one.map((x) => [x.side, x.px, x.usd, x.n]),
+    [['buy', 48000, 4.8e6, 1]],
+  );
+  const ladder = levels(
+    [0, 1, 2, 30].map((i) => o('A', 52000 + i * 100, 10, H, { reduceOnly: true })),
+    now,
+  );
+  assert.deepEqual(
+    ladder.map((x) => [x.lo, x.hi, x.n, x.close]),
+    [
+      [52000, 52200, 3, true],
+      [55000, 55000, 1, true],
+    ],
+  );
+  const maker = Array.from({ length: 40 }, (_, i) => o(i % 2 ? 'A' : 'B', i % 2 ? 50100 + i : 49900 - i, 50, i < 2 ? 1000 : 5 * H)); // prettier-ignore
+  assert.deepEqual(levels(maker, now), []);
+  assert.equal(levels([o('B', 48000, 100, 60_000)], now).length, 0); // a minute old: it may be gone in a minute
+  const t = toldOrder(A, one[0]);
+  assert.deepEqual([t.base, t.off, t.close], ['BTC', -0.04, undefined]);
+  assert.equal(toldOrder(A, { ...one[0], px: 50500 }), null); // the price went past it
+});
+test('what an order did to the position of its account', () => {
+  assert.deepEqual(didOf(0, 10, 100, 10), { kind: 'opened', side: 'long', usd: 1000 });
+  assert.deepEqual(didOf(-10, 0, 100, 10), { kind: 'closed', side: 'short', usd: 0 });
+  assert.deepEqual(didOf(-10, -30, 100, 20), { kind: 'added', side: 'short', usd: 3000 });
+  assert.deepEqual(didOf(30, 10, 100, 20), { kind: 'cut', side: 'long', usd: 1000 });
+  assert.deepEqual(didOf(-10, 5, 100, 15), { kind: 'turned', side: 'long', usd: 500 });
 });
 test('what a whale did, in one sentence', () => {
   const m = { base: 'BTC', side: 'long', usd: 2e6, left: 5e6 };

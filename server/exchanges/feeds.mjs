@@ -176,6 +176,7 @@ export const FEEDS = {
                 q: +t.size,
                 side: t.is_maker_ask ? 'buy' : 'sell',
                 who: t.is_maker_ask ? t.bid_account_id : t.ask_account_id,
+                had: t.taker_position_size_before == null ? undefined : +t.taker_position_size_before, // what that account held before
                 liq,
               });
       },

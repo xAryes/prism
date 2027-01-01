@@ -3,7 +3,8 @@
 // GET /api/stream  the live stream: Server-Sent Events, or the same texts by a WebSocket (pagesocket.mjs)
 // GET /api/candles?venue=&sym=&tf=&limit=   GET /api/book?venue=&sym=   GET /api/trades?venue=&sym=
 // GET /api/news?base=SOL   recent headlines about that asset, with its price when each came out · ?all=1   those of the largest assets as one feed
-// GET /api/wallet?a=0x…   one of the large accounts: its profit since its first day, its positions, what they have cost
+// GET /api/waits?base=   where the large accounts wait to buy and to sell it
+// GET /api/wallet?a=0x…   one account of Hyperliquid: its profit since its first day, its positions, what they have cost
 import './node.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -63,7 +64,7 @@ import * as bulk from './venues/bulk.mjs';
 import { startSessions, sessionsSnapshot, hoursFor } from './sessions.mjs';
 import { startStocks, stocksSnapshot, shareNow, freshQuotes, reportsSoon } from './stocks.mjs';
 import { since } from './since.mjs';
-import { startTape } from './exchanges/tape.mjs';
+import { plain, startTape } from './exchanges/tape.mjs';
 import { hlState } from './exchanges/hl.mjs';
 import { startRefs, refsFor } from './refs.mjs';
 import { liqModel, capsOf } from './liqmap.mjs';
@@ -74,6 +75,7 @@ import { startRecord, recordState } from './record.mjs';
 import { startDexHist, dexHist } from './dexhist.mjs';
 import { isWallet, knownOf, starsOf, startWhales, whales, whalesOf, whaleState } from './whales.mjs';
 import { walletOf } from './wallet.mjs';
+import { startWaits, waits, waitsOf, waitState } from './whaleorders.mjs';
 import {
   startCombined,
   askCandles,
@@ -162,6 +164,7 @@ startRecord();
 startCombined();
 startDexHist();
 startWhales(() => clients.size);
+startWaits(() => clients.size);
 /** Every perp of an asset that has open interest, on Solana and elsewhere. */
 const perps = () => [...markets.values(), ...xm.values()],
   everywhere = (base) => perps().filter((m) => m.base === base && m.oi > 0);
@@ -838,9 +841,17 @@ setInterval(() => {
       if (m.book && t - m.book.rx > 60_000 && !WATCHED.has(m.k) && ADAPTERS[m.venue]?.watch) dropBook(m);
 }, 15_000);
 // every trade of the DEXs outside Solana is heard all the time (tape.mjs); the large orders go to whoever reads the Tape
-const orders = startTape((t) => {
-  for (const c of clients.values()) if (c.big) c.xt.push(t);
-});
+const orders = startTape(
+  (t) => {
+    for (const c of clients.values()) if (c.big) c.xt.push(plain(t));
+  },
+  // half a second later: the order itself has reached the page by then
+  (t) =>
+    setTimeout(() => {
+      const s = ev('who', { venue: t.venue, sym: t.sym, t: t.t, side: t.side, a: t.a, did: t.did });
+      for (const c of clients.values()) if (c.big) c.w(s);
+    }, 500),
+);
 /** the large orders of the last hour next to what an asset already says of itself, once a third of an hour is known */
 const withOrders = (rows) => {
   const { mins, by } = orders.byBase();
@@ -888,7 +899,7 @@ setInterval(() => {
       c.xt = [];
     }
 }, 150);
-/** Trades a few milliseconds apart, on one side and by one account where the DEX says it, as one print. The account stays here. */
+/** Trades a few milliseconds apart, on one side and by one account where the DEX says it, as one print. The account goes with the large ones only. */
 function merged(l) {
   const out = [];
   for (const t of l) {
@@ -909,7 +920,7 @@ function merged(l) {
       p.n = (p.n || 1) + 1;
     } else out.push({ ...t });
   }
-  for (const t of out) delete t.a;
+  for (const t of out) if (t.usd < 10_000) delete t.a;
   return out;
 }
 // forced closes go to every page
@@ -1306,10 +1317,20 @@ const handler = async (req, res) => {
     if (u.pathname === '/api/studies') return json(res, 200, studies());
     if (u.pathname === '/api/whales' && q.f != null)
       return json(res, 200, starsOf(String(q.f).toLowerCase().split(',').filter(isWallet).slice(0, 40)));
-    if (u.pathname === '/api/whales') return json(res, 200, q.base ? whalesOf(String(q.base)) : whales());
+    if (u.pathname === '/api/whales')
+      return json(
+        res,
+        200,
+        q.base ? { ...whalesOf(String(q.base)), wait: waitsOf(String(q.base)) } : { ...whales(), wait: waits() },
+      );
+    if (u.pathname === '/api/waits') return json(res, 200, waitsOf(String(q.base || '')));
     if (u.pathname === '/api/wallet') {
       const w = await walletOf(q.a);
-      return w ? json(res, 200, w) : json(res, 404, { error: 'not one of the large accounts followed' });
+      return w === 'wait'
+        ? json(res, 429, { error: 'too many wallets in a minute' })
+        : w
+          ? json(res, 200, w)
+          : json(res, 404, { error: 'not an address' });
     }
     if (u.pathname === '/api/dexhist') return json(res, 200, dexHist());
     if (u.pathname === '/api/fundflips') return json(res, 200, fundFlips());
@@ -1395,6 +1416,7 @@ const handler = async (req, res) => {
         tape: orders.state(),
         record: recordState(),
         large: whaleState(),
+        waits: waitState(),
       });
     if (u.pathname === '/api/when') {
       const z = Math.round(+q.tz),

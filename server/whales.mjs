@@ -25,6 +25,7 @@ let list = [],
   moves = [],
   small = [], // the lesser changes of the accounts somebody follows: in a list of their own, so that they push nothing out of the other
   hist = {},
+  best = [], // the accounts that made the most in a month: [address, { m: dollars in 30 days, w: in 7, roi: of 30 days, all }]
   looks = () => 0;
 try {
   const d = JSON.parse(fs.readFileSync(FILE, 'utf8'));
@@ -35,6 +36,7 @@ try {
   moves = d.moves || [];
   small = d.small || [];
   hist = d.hist || {};
+  best = d.best || [];
   for (const [a, t] of d.star || []) STAR.set(a, t);
 } catch {
   /* first start */
@@ -48,6 +50,7 @@ const text = () =>
     moves: moves.slice(0, 400),
     small,
     hist,
+    best,
     star: [...STAR],
   });
 const save = async () => {
@@ -64,12 +67,32 @@ atExit.push(() => {
   }
 });
 
+const BEST = 50;
+/** Of the leaderboard, who made the most in thirty days by taking a side. Left out: the vaults and the accounts that did not trade, and those that make a few cents on each hundred dollars
+ *  traded, all day long: market makers, nobody can follow them. x: a row of the leaderboard → [address, figures] */
+export function winners(rows, n = BEST) {
+  const out = [];
+  for (const x of rows) {
+    const p = Object.fromEntries(x.windowPerformances),
+      m = num(p.month?.pnl) || 0,
+      v = num(p.month?.vlm) || 0;
+    if (!(m > 0) || !(v > 0) || m < v * 0.002 || !(num(x.accountValue) > 50_000)) continue;
+    out.push([
+      x.ethAddress.toLowerCase(),
+      { m: Math.round(m), w: Math.round(num(p.week?.pnl) || 0), roi: +(num(p.month.roi) || 0).toFixed(3), all: Math.round(num(p.allTime?.pnl) || 0) }, // prettier-ignore
+    ]);
+  }
+  return out.sort((a, b) => b[1].m - a[1].m).slice(0, n);
+}
+const ranked = (a) => best.some((x) => x[0] === a);
 /** The leaderboard (40 MB, once a day): the accounts that have traded, the largest first. Those that trade a lot for their size are moved up. */
 async function candidates() {
   const r = await fetch(LIST, { signal: AbortSignal.timeout(180_000) });
   if (!r.ok) throw new Error(`HTTP ${r.status} leaderboard`);
-  const out = [];
-  for (const x of (await r.json()).leaderboardRows) {
+  const out = [],
+    { leaderboardRows } = await r.json();
+  best = winners(leaderboardRows);
+  for (const x of leaderboardRows) {
     const v = Object.fromEntries(x.windowPerformances.map(([k, y]) => [k, num(y.vlm) || 0])),
       av = num(x.accountValue) || 0;
     if (v.allTime > 0 && av > 20_000) out.push([x.ethAddress, av + Math.min(av * 20, v.month / 30)]);
@@ -130,11 +153,13 @@ async function readOne(a, prio) {
   let sum = 0;
   for (const [k, v] of p) sum += usdOf(k, v);
   if (was) changes(a, was, p, t);
-  if (sum >= (was ? FOLLOW * 0.6 : FOLLOW) || STAR.has(a))
+  if (sum >= (was ? FOLLOW * 0.6 : FOLLOW) || STAR.has(a) || ranked(a))
     W.set(a, { av, at: t, x: [...p.keys()].some((k) => k.startsWith('xyz:')), p });
   else W.delete(a);
 }
-/** What an account did since it was last read: the changes of half a million dollars and more that are a twentieth of the position at least, and every one of a hundred thousand for an account somebody follows. */
+const leastOf = (av) => (av > 0 ? Math.min(COUNT, Math.max(1000, av * 0.1)) : COUNT);
+/** What an account did since it was last read: the changes of half a million dollars and more that are a twentieth of the position at least. For an account somebody follows, every one of a
+ *  hundred thousand, or of a tenth of what the account is worth when that is less. */
 export function changes(a, was, p, t) {
   for (const k of new Set([...was.p.keys(), ...p.keys()])) {
     const m = xm.get(`hyperliquid:${k}`),
@@ -144,7 +169,7 @@ export function changes(a, was, p, t) {
       y = p.get(k)?.[0] || 0,
       usd = Math.abs(y - x) * px;
     const minor = usd < MOVE || usd < Math.abs(x) * px * 0.05;
-    if (minor && !(STAR.has(a) && usd >= COUNT)) continue;
+    if (minor && !(STAR.has(a) && usd >= leastOf(was.av))) continue;
     (minor ? small : moves).unshift({
       t,
       since: was.at,
@@ -165,10 +190,10 @@ export function changes(a, was, p, t) {
 const DAY7 = 7 * day,
   MOST_STARS = 200;
 export const isWallet = (a) => /^0x[0-9a-f]{40}$/.test(a);
-/** These are followed by somebody: read every minute, kept while they are asked for, even with little open. Only accounts that are already known: a page cannot have Prism look up anybody. */
+/** These are followed by somebody: read every minute, kept while they are asked for, even with little or nothing open. */
 export function star(l) {
   const t = Date.now();
-  for (const a of l) if (STAR.has(a) || (W.has(a) && STAR.size < MOST_STARS)) STAR.set(a, t);
+  for (const a of l) if (STAR.has(a) || (isWallet(a) && STAR.size < MOST_STARS)) STAR.set(a, t);
 }
 async function starred() {
   const t = Date.now();
@@ -178,6 +203,9 @@ async function starred() {
     .sort((a, b) => (W.get(a)?.at || 0) - (W.get(b)?.at || 0))
     .slice(0, 40);
   for (const a of due) await look(a, 2).catch(() => {});
+  // the best of the month, whatever they have open now
+  for (const [a] of best.filter(([a]) => t - (W.get(a)?.at || 0) > 600_000).slice(0, 6))
+    await look(a, 3).catch(() => {});
 }
 /** What these accounts have done since a time, the newest first. */
 export const movesOf = (l, since = 0) => {
@@ -189,7 +217,7 @@ let state = { left: 0 };
 async function run() {
   for (;;) {
     try {
-      if (Date.now() - listAt > day)
+      if (Date.now() - listAt > day || !best.length)
         await candidates().catch((e) => {
           console.warn('[large accounts]', e.message);
           listAt = Date.now() - day + 1800_000;
@@ -257,6 +285,12 @@ function told(a, k, v, m) {
     at: w.at,
   };
 }
+/** one of the large accounts: those somebody follows and the best of the month are read too, with whatever they have open */
+const large = (w) => {
+  let sum = 0;
+  for (const [k, v] of w.p) sum += usdOf(k, v);
+  return sum >= FOLLOW * 0.6;
+};
 /** how far a price has to go for these sums of liquidations: 2%, 5% and 10% */
 export const STEPS = [0.02, 0.05, 0.1];
 let memo = { at: 0, v: null };
@@ -265,7 +299,8 @@ function sums() {
   if (Date.now() - memo.at < 10_000 && memo.v) return memo.v;
   const by = new Map(),
     all = [];
-  for (const [a, w] of W)
+  for (const [a, w] of W) {
+    if (!large(w)) continue;
     for (const [k, v] of w.p) {
       const m = xm.get(`hyperliquid:${k}`),
         px = m && (m.mid ?? m.mark);
@@ -302,6 +337,7 @@ function sums() {
       o.p.push([a, k, v, m, usd]);
       all.push([a, k, v, m, usd]);
     }
+  }
   memo = { at: Date.now(), v: { by, all } };
   return memo.v;
 }
@@ -399,30 +435,59 @@ export function whalesOf(base) {
       }
     : { base };
 }
-/** Accounts in words the pages read: what each has open in all, what that makes, and its largest position. */
+/** Accounts in words the pages read: what each has open in all, what that makes, and its largest position. l: these ones, with all they hold, in this order */
 function people(l) {
   const by = new Map(l?.map((a) => [a, []]));
-  for (const x of sums().all) {
-    const had = by.get(x[0]);
-    if (had) had.push(x);
-    else if (!l) by.set(x[0], [x]);
-  }
-  return [...by]
-    .map(([a, p]) => {
-      const w = W.get(a),
-        o = { a, n: short(a), usd: 0, pnl: 0, n1: p.length, av: w ? Math.round(w.av) : null, at: w?.at };
-      let top = null;
-      for (const x of p) {
-        const [, k, v, , usd] = x;
-        o.usd += usd;
-        o.pnl += v[0] * ((priceOf(k) || v[1]) - v[1]);
-        if (!top || usd > top[4]) top = x;
+  if (l) {
+    for (const a of l)
+      for (const [k, v] of W.get(a)?.p || []) {
+        const m = xm.get(`hyperliquid:${k}`);
+        if (m && (m.mid ?? m.mark) > 0) by.get(a).push([a, k, v, m, usdOf(k, v)]);
       }
-      return { ...o, usd: Math.round(o.usd), pnl: Math.round(o.pnl), top };
-    })
-    .sort((x, y) => (y.top?.[4] || 0) - (x.top?.[4] || 0)) // by the largest single bet: by all it has open, those with forty positions on both sides would come first
+  } else
+    for (const x of sums().all) {
+      if (!by.has(x[0])) by.set(x[0], []);
+      by.get(x[0]).push(x);
+    }
+  const out = [...by].map(([a, p]) => {
+    const w = W.get(a),
+      o = { a, n: short(a), usd: 0, pnl: 0, n1: p.length, av: w ? Math.round(w.av) : null, at: w?.at };
+    let top = null;
+    for (const x of p) {
+      const [, k, v, , usd] = x;
+      o.usd += usd;
+      o.pnl += v[0] * ((priceOf(k) || v[1]) - v[1]);
+      if (!top || usd > top[4]) top = x;
+    }
+    return { ...o, usd: Math.round(o.usd), pnl: Math.round(o.pnl), top };
+  });
+  if (!l) out.sort((x, y) => (y.top?.[4] || 0) - (x.top?.[4] || 0)); // by the largest single bet: by all it has open, those with forty positions on both sides would come first
+  return out
     .slice(0, l ? 200 : 60)
     .map(({ top, ...o }) => ({ ...o, p: top ? told(top[0], top[1], top[2], top[3]) : null }));
+}
+/** Who made the most in thirty days, and what they hold together: the assets where they lean the most, net, in dollars */
+function theBest() {
+  const made = new Map(best),
+    net = new Map();
+  for (const [a] of best)
+    for (const [k, v] of W.get(a)?.p || []) {
+      const m = xm.get(`hyperliquid:${k}`);
+      if (!m || !priceOf(k)) continue;
+      const o = net.get(m.base) || { base: m.base, usd: 0, long: 0, short: 0 };
+      net.set(m.base, o);
+      o.usd += Math.sign(v[0]) * usdOf(k, v);
+      o[v[0] > 0 ? 'long' : 'short']++;
+    }
+  return {
+    at: listAt,
+    list: people(best.map((x) => x[0])).map((o) => ({ ...o, ...made.get(o.a) })),
+    net: [...net.values()]
+      .filter((o) => o.long + o.short > 2)
+      .sort((x, y) => Math.abs(y.usd) - Math.abs(x.usd))
+      .slice(0, 6)
+      .map((o) => ({ ...o, usd: Math.round(o.usd) })),
+  };
 }
 /** The accounts asked for by name, and what they did in the last week. */
 export function starsOf(l) {
@@ -441,7 +506,7 @@ export function whales() {
       .sort((x, y) => x.d - y.d);
   return {
     at: Date.now(),
-    accounts: W.size,
+    accounts: [...W.values()].filter(large).length,
     seen: list.length - (state.left || 0),
     of: list.length,
     usd: Math.round(l.reduce((s, x) => s + x.usd, 0)),
@@ -452,11 +517,21 @@ export function whales() {
     top: l.slice(0, 40).map((x) => told(x.a, x.k, x.v, x.m)),
     near: near.slice(0, 30).map((x) => told(x.a, x.k, x.v, x.m)),
     moves: moves.slice(0, 60),
+    best: theBest(),
   };
 }
 /** one of those followed now */
 export const followed = (a) => W.has(a);
-export const whaleState = () => ({ followed: W.size, ...state, list: list.length });
+/** the accounts whose orders are read: those somebody follows, then the ones with the most open. x: it has stocks too */
+export function accounts(n) {
+  const l = [...W].map(([a, w]) => {
+    let usd = 0;
+    for (const [k, v] of w.p) usd += usdOf(k, v);
+    return { a, usd, x: w.x, star: STAR.has(a) };
+  });
+  return l.sort((p, q) => q.star - p.star || q.usd - p.usd).slice(0, n);
+}
+export const whaleState = () => ({ followed: W.size, best: best.length, ...state, list: list.length });
 /** both sides of each asset, once an hour for eight days */
 function note() {
   const h = hourOf();

@@ -1,11 +1,13 @@
-// One of the large accounts, opened from the Positions page: what it has made since its first day, what it holds, what holding it has cost, and when it last
-// traded. All of it is Hyperliquid's own count. Only the accounts whales.mjs follows are answered, so that a page cannot have Prism look up anybody.
+// One account of Hyperliquid, opened from the Whales page or by its address: what it has made since its first day, what it holds, what holding it has cost, and when it last
+// traded. All of it is Hyperliquid's own count, and public. An account Prism does not follow costs a tenth of what it may ask in a minute: eight of those a minute at most.
 import { xm } from './store.mjs';
 import { hl } from './exchanges/hl.mjs';
 import { followed, isWallet } from './whales.mjs';
+import { levels, ordersOf, toldOrder } from './whaleorders.mjs';
 import { num } from './util.mjs';
 
 const MINUTE = 60_000,
+  asked = [], // when the last unknown accounts were asked for
   memo = new Map(); // address → { at, v: a promise of what is told }
 const r = (v, n = 5) => (v == null || !Number.isFinite(v) ? null : +v.toPrecision(n));
 /** few enough points for a picture: the lowest and the highest of each part are kept, so that no fall is hidden */
@@ -84,19 +86,33 @@ export function tell(a, states, book, fills, market) {
       .map(({ k, ...p }) => ({ ...p, last: last[k] ?? null })),
   };
 }
-/** null: not one of the accounts that are followed */
+/** null: not an address · 'wait': too many of them in a minute */
 export function walletOf(address) {
-  const a = String(address || '').toLowerCase();
-  if (!isWallet(a) || !followed(a)) return null;
+  const a = String(address || '').toLowerCase(),
+    t = Date.now();
+  if (!isWallet(a)) return null;
   const was = memo.get(a);
-  if (was && Date.now() - was.at < MINUTE) return was.v;
+  if (was && t - was.at < MINUTE) return was.v;
+  if (!followed(a)) {
+    while (asked.length && t - asked[0] > MINUTE) asked.shift();
+    if (asked.length >= 8) return 'wait';
+    asked.push(t);
+  }
   const v = Promise.all([
     hl({ type: 'clearinghouseState', user: a }, 0),
     hl({ type: 'clearinghouseState', user: a, dex: 'xyz' }, 0),
     hl({ type: 'portfolio', user: a }, 0),
     hl({ type: 'userFills', user: a }, 0),
-  ]).then(([s, x, book, fills]) => tell(a, [s, x], book, fills, (k) => xm.get(`hyperliquid:${k}`)));
-  memo.set(a, { at: Date.now(), v });
+    ordersOf(a, true, 0),
+  ]).then(([s, x, book, fills, orders]) => {
+    const w = tell(a, [s, x], book, fills, (k) => xm.get(`hyperliquid:${k}`)),
+      wait = levels(orders, t, Math.min(100_000, Math.max(500, w.av * 0.02)))
+        .map((o) => toldOrder(a, o))
+        .filter(Boolean)
+        .sort((p, q) => q.usd - p.usd);
+    return { ...w, wait: wait.slice(0, 8), waits: wait.length };
+  });
+  memo.set(a, { at: t, v });
   v.catch(() => memo.delete(a));
   if (memo.size > 200) memo.delete(memo.keys().next().value);
   return v;
