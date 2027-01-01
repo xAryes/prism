@@ -2,6 +2,7 @@
 // volume and moves are set against the asset's own last month, funding against its last three weeks (server/usual.mjs, server/combined.mjs).
 // Everything here returns HTML or words; app.js places it and keeps it fresh.
 import { esc, usd, px, pct, rate, apr, cls } from './format.js';
+import { dotted } from './words.js';
 
 const pc = (v, d = 0) => `${(v * 100).toFixed(d)}%`,
   plain = (v, d = 1) => pct(Math.abs(v), d).replace(/^[+−]/, '');
@@ -213,12 +214,12 @@ export function headline(s) {
 }
 /** a figure of the top of a page: a label, the figure, a line under it. go: attributes that make it a button */
 export const figure = (l, v, w = '', tip = '', c = '', go = '') =>
-  `<${go ? `button type="button" ${go}` : 'div'} class="sm-c"${tip ? ` data-tip="${esc(tip)}"` : ''}><span class="l">${l}</span><b class="${c}">${v}</b><span class="w">${w}</span></${go ? 'button' : 'div'}>`;
+  `<${go ? `button type="button" ${go}` : dotted(l) ? 'div tabindex="0"' : 'div'} class="sm-c"${tip ? ` data-tip="${esc(tip)}"` : ''}><span class="l${dotted(l)}">${l}</span><b class="${c}">${v}</b><span class="w">${w}</span></${go ? 'button' : 'div'}>`;
 /** the band while its figures are on their way: as tall as it will be, so that nothing moves when they come */
 export const waiting = (h1, p, labels = Array(5).fill('&nbsp;')) =>
   `<div class="sm-h"><h1>${h1}</h1><p>${p}</p></div>${labels.map((l) => figure(l, '--', '&nbsp;')).join('')}`;
 const cell = (to, l, v, w, tip = '', c = '') =>
-  `<button type="button" class="sm-c" data-sum="${to}"${tip ? ` data-tip="${esc(tip)}"` : ''}><span class="l">${l}</span><b class="${c}">${v}</b><span class="w">${w}</span></button>`;
+  `<button type="button" class="sm-c" data-sum="${to}"${tip ? ` data-tip="${esc(tip)}"` : ''}><span class="l${dotted(l)}">${l}</span><b class="${c}">${v}</b><span class="w">${w}</span></button>`;
 /** s: /api/state, or null when one DEX is picked · h: the figures of the header for the DEXs picked · per: how the rate is said · liq: they publish their liquidations */
 export function band(s, h, { spark, per, liq, name = '' }) {
   const q = s?.fund,
