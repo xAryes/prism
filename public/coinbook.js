@@ -100,13 +100,15 @@ export function createBooks({
         at: b?.at,
         rate: r.rate1h,
         shortRate: isBorrow(r) ? (r.pool?.shortBorrow ?? null) : undefined,
-        impact: poolImpact(r.venue, r.base, size),
+        impact: poolImpact(r.venue, r.base, size) ?? quoted(r, size),
         group: r.group,
         cap: r.maxLev || null,
         px: r.mid,
         far: far(r),
       };
     });
+  /** a market maker that answers each order: what its own quotes say of $10K, in basis points each way, as Compare reads it. Nothing for another size */
+  const quoted = (r, size) => (noBook(r.venue) === 'quotes' && size === 1e4 && r.ten >= 0 ? r.ten * 5e3 : null);
   // each DEX says what a trade costs market by market; the figures of Solana's are in fees.js
   const feesOf = (all) => {
     const own = new Map(all.map((x) => [x.venue, x.fee]));
@@ -398,7 +400,7 @@ export function createBooks({
       pIn = pcCol(shown.map((x) => x.in + x.out)),
       pFee = pcCol(shown.filter((x) => x.fee > 0).map((x) => (x.fee / P.usd) * 1e4));
     const row = (x, name) =>
-      `<tr class="mrow${x === b ? ' best' : ''}"${x.k ? ` data-k="${esc(x.k)}"` : ''}><td>${name}</td>${x.total == null ? `<td class="r sub" colspan="4">${x.pool ? (noBook(x.venue) === 'quotes' ? 'no book: its market maker answers each order' : x.from == null ? 'a pool: it fills at the oracle price' : `from ${money(x.from)}: a pool, its price impact and funding are not published`) : x.wait ? 'its book is on the way' : `its book shows ${usd(x.have)}, not enough`}</td>` : `<td class="r">${money(x.slip)} <span class="sub">${pIn(x.in + x.out)}</span></td><td class="r">${x.fee > 0 ? `${money(x.fee)} <span class="sub">${pFee((x.fee / P.usd) * 1e4)}</span>` : '<span class="nil w">none</span>'}</td><td class="r ${x.fund > 0.005 ? 'dn' : x.fund < -0.005 ? 'up' : ''}">${x.fund == null ? '--' : money(x.fund, true)}</td><td class="r tot">${money(x.total)}</td>`}</tr>`;
+      `<tr class="mrow${x === b ? ' best' : ''}"${x.k ? ` data-k="${esc(x.k)}"` : ''}><td>${name}</td>${x.total == null ? `<td class="r sub" colspan="4">${x.pool ? (noBook(x.venue) === 'quotes' ? 'no book: its market maker answers each order, its quotes are read for $10K' : x.from == null ? 'a pool: it fills at the oracle price' : `from ${money(x.from)}: a pool, its price impact and funding are not published`) : x.wait ? 'its book is on the way' : `its book shows ${usd(x.have)}, not enough`}</td>` : `<td class="r">${money(x.slip)} <span class="sub">${pIn(x.in + x.out)}</span></td><td class="r">${x.fee > 0 ? `${money(x.fee)} <span class="sub">${pFee((x.fee / P.usd) * 1e4)}</span>` : '<span class="nil w">none</span>'}</td><td class="r ${x.fund > 0.005 ? 'dn' : x.fund < -0.005 ? 'up' : ''}">${x.fund == null ? '--' : money(x.fund, true)}</td><td class="r tot"${noBook(x.venue) === 'quotes' ? ` data-tip="No book here: estimated between its quotes for $1K and $100K"` : ''}>${noBook(x.venue) === 'quotes' ? '<span class="sub">est.</span> ' : ''}${money(x.total)}</td>`}</tr>`;
     put($('#plFundH'), `Funding<span class="wide">, ${HOLD.find(([h]) => h === P.h)?.[1] || `${P.h}h`}</span>`);
     const better = sv > Math.max(0.5, Math.abs(b?.total || 0) * 0.03);
     const lev = risk(all, r),
@@ -722,6 +724,12 @@ export function createBooks({
     step,
     stepAsked,
     focus: wants,
+    /** the trade of another page, kept here: { long, h } */
+    trade: (x) => {
+      Object.assign(P, x);
+      save();
+      D.sync?.();
+    },
     all: allOn,
     rows: rowsFor,
     costs,

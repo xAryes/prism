@@ -652,7 +652,7 @@ export function createCompare(o) {
     });
   $('#cxP').addEventListener('click', (e) => {
     const a = e.target.closest('[data-do]')?.dataset.do;
-    if (a === 'open') o.openCoin(st.b);
+    if (a === 'open') o.openCoin(st.b, st.m === 'cost' ? { long: st.side > 0, h: st.h } : null);
   });
   {
     const at = (e) => {
@@ -697,6 +697,73 @@ export function createCompare(o) {
   return {
     paint,
     pick,
+    /** for the share image: the asset picked, a line for each DEX, in the order of the page */
+    told() {
+      const x = line();
+      if (!x || !st.C.length) return null;
+      const name = (c) => [o.VN(c.v)],
+        low = (c) => `${c.c.from ? '≥ ' : ''}${dollars(c.c.v)}`,
+        none = (v, f) => [v == null ? '--' : f(v)],
+        [cols, rows, title] = {
+          cost: [
+            [
+              ['DEX', 24],
+              ['Fees', 15],
+              ['Slippage', 15],
+              ['Funding', 15],
+              ['Total', 18],
+            ],
+            (c) => [name(c), none(c.c.fees, dollars), none(c.c.slip, dollars), none(c.c.fund, dollars), [low(c)]],
+            `What a $10K ${x.base} ${long()} held ${held()} costs`,
+          ],
+          fund: [
+            [
+              ['DEX', 24],
+              [`Funding ${o.H.per}`, 20],
+              ['A $10K long pays a day', 26],
+            ],
+            (c) => [name(c), [rate(c.n)], [dollars(c.n * 24e4)]],
+            `${x.base} funding on each DEX`,
+          ],
+          px: [
+            [
+              ['DEX', 24],
+              ['Price', 20],
+              ['Against the reference', 26],
+            ],
+            (c) => [name(c), [px(c.r.mid)], [c.say]],
+            `${x.base} price on each DEX`,
+          ],
+          oi: [
+            [
+              ['DEX', 24],
+              ['Open interest', 22],
+              ['Share', 14],
+            ],
+            (c) => [name(c), [usd(c.n)], [c.sub]],
+            `Where ${x.base} is open`,
+          ],
+          vol: [
+            [
+              ['DEX', 24],
+              ['Volume, 24h', 22],
+              ['Share', 14],
+            ],
+            (c) => [name(c), [usd(c.n)], [c.sub]],
+            `Where ${x.base} trades`,
+          ],
+        }[st.m];
+      return {
+        base: x.base,
+        title,
+        sub:
+          st.m === 'cost'
+            ? 'Fees both ways, slippage, and funding at its rate of now. The lowest first'
+            : 'Now, DEX by DEX',
+        cols,
+        rows: st.C.map(rows),
+      };
+    },
     get metric() {
       return st.m;
     },
