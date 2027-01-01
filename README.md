@@ -24,11 +24,11 @@ cd prism
 npm run demo
 ```
 
-Open http://localhost:3860 or the address in the terminal. Try the 1h chart for BTC, ETH, SOL, HYPE or NVDA. Open either of the first two whales to see its positions. The wallet addresses are made up.
+Open http://localhost:3860 or the address in the terminal. Try the 1h chart for BTC, ETH, SOL, HYPE or NVDA. Open either of the first two whales to see its positions. The prices and sizes are real, of the day of the recording. The wallet addresses are made up.
 
 For live markets run `npm start` in the same folder. There's no install or build step. Prices appear as each DEX answers. On the first start, market history fills in over about an hour, largest markets first. Prism records open interest itself, so it can tell who opens and closes positions after four hours.
 
-If the port is taken, use the address printed in the terminal or choose one with `npm start -- --port 3900`. On Windows too, quote paths with spaces, as in `npm start -- --data "My Prism data"`.
+If the port is taken, choose another with `npm start -- --port 3900`. On Windows too, quote paths with spaces, as in `npm start -- --data "My Prism data"`.
 
 With Docker, on a server or at an address of your own: [docs/hosting.md](docs/hosting.md).
 
@@ -65,7 +65,7 @@ The fifteen DEXs are Hyperliquid, Aster, Lighter, edgeX, Variational, GRVT, Exte
 | `0` | DEXs | Who holds the open interest, over a year, and what each DEX charges |
 | `S` | Signals | The assets far from their own normal, and what happened the last times |
 | `P` | Predictions | The odds of Polymarket, next to the price |
-| `Y` | Your wallets | Your own positions on Hyperliquid, from a public address: profit, distance to liquidation, funding a day here and on the other DEXs, waiting orders, alerts in one click. Your entry and your liquidation show on the charts. Addresses and names stay in your browser |
+| `Y` | Your wallets | Your own positions on Hyperliquid, from a public address: profit, distance to liquidation, funding a day here and on the other DEXs, waiting orders, alerts in one click. Your entry and your liquidation show on the charts. The names stay in your browser. The address goes to your own Prism, which asks Hyperliquid |
 
 A click on an asset anywhere opens that same page, `/coin/SOL`. `/` finds an asset, a page, a word or a wallet, and answers "sol funding" or "long sol 10k". `?` is Help. **Settings**, in the ☰ menu, saves your stars, alerts and charts to a file. It works on a phone too.
 

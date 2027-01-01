@@ -49,7 +49,7 @@ if (o.version) {
 }
 
 const host = o.host || (o.demo ? '127.0.0.1' : process.env.HOST || '127.0.0.1'),
-  first = Number(o.port ?? process.env.PORT ?? (o.demo ? 3860 : 3800)),
+  first = Number(o.port || process.env.PORT || (o.demo ? 3860 : 3800)),
   at = (port) => `http://localhost:${port}`;
 const free = (port) =>
   new Promise((ok, no) => {
@@ -58,9 +58,9 @@ const free = (port) =>
       s.close(() => ok(true)),
     );
   });
-/** a Prism already running there? */
+/** a Prism already running there? A busy one can take seconds to say so, and a second one would ask the DEXs twice from one address */
 const mine = (port) =>
-  fetch(`${at(port)}/api/health`, { signal: AbortSignal.timeout(1500), redirect: 'error' })
+  fetch(`${at(port)}/api/health`, { signal: AbortSignal.timeout(10_000), redirect: 'error' })
     .then((r) => r.json())
     .then(
       (j) => !!j.venues && !!j.demo === !!o.demo,
@@ -92,7 +92,9 @@ try {
       show(port);
       process.exit(0);
     }
-    if (o.port || process.env.PORT) fail(`Port ${first} is taken. Try --port ${first === 65535 ? 3900 : first + 1}.`);
+    // in a checkout both would write to one data folder
+    if (o.port || process.env.PORT || (o.project && !o.demo))
+      fail(`Port ${first} is taken. Try --port ${first === 65535 ? 3900 : first + 1}.`);
     do {
       if (++port > first + 50) fail('No free port nearby. Choose one with --port.');
     } while (!(await free(port)));
