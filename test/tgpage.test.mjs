@@ -312,7 +312,7 @@ test('a yes in Telegram connects: the list is sent, and a test message asked for
   await P.pass(1500);
   await (await P.next('state')).answer({ bot: 'prism_bot', shared: true, ...there(0) });
   assert.equal(P.kept().linked, true);
-  assert.equal(P.notes.at(-1).text, 'Telegram connected. A test message is on its way');
+  assert.equal(P.notes.at(-1).text, 'Telegram connected to me. A test message is on its way');
   const q = await P.next('sync');
   assert.equal(q.ops.length, 1);
   await P.next('test');

@@ -312,7 +312,10 @@ function join(c, d) {
 }
 function part(d) {
   const c = chatBy(d);
-  if (c) delete c.devices[d];
+  if (c) {
+    delete c.devices[d];
+    if (c.by) delete c.by[d];
+  }
   homes.delete(d);
 }
 function leave(id) {
@@ -326,7 +329,9 @@ function leave(id) {
 function clean(a) {
   if (
     !a ||
+    typeof a.id !== 'string' || // a number passes the test below and can then never be removed by its name
     !/^[\w-]{6,40}$/.test(a.id) ||
+    a.id in {} || // "constructor": the last values are kept under the id of each alert
     typeof a.k !== 'string' ||
     !(a.metric === 'whale' ? /^wallet:0x[0-9a-f]{40}$/ : /^[a-z]{2,20}:[\w./-]{1,40}$/i).test(a.k) ||
     !Number.isFinite(a.value)
@@ -334,7 +339,7 @@ function clean(a) {
     return null;
   if (
     a.metric === 'move'
-      ? !WINS[a.win]
+      ? !Object.hasOwn(WINS, a.win)
       : a.metric === 'liq'
         ? !['any', 'coin', 'market'].includes(a.scope)
         : a.metric !== 'whale' && (!['price', 'funding', 'oi'].includes(a.metric) || !['above', 'below'].includes(a.op))
@@ -353,8 +358,13 @@ function clean(a) {
     createdAt: n(a.createdAt),
     firedAt: n(a.firedAt),
     fires: n(a.fires),
-    said: a.said ? String(a.said).slice(0, 200) : undefined,
+    said: words(a.said),
   });
+}
+/** What an alert said when it rang, as a page or another Prism tells it: it is shown to the other browsers of the chat. Words and figures only: nothing that reads as an address or a name to write to */
+function words(s) {
+  const t = s ? String(s).slice(0, 200) : '';
+  return t && !/[a-z0-9]\.[a-z]{2,}|\/\/|@|www\./i.test(t) ? t : undefined;
 }
 
 // ---------- the markets, as the pages see them ----------
@@ -616,7 +626,7 @@ async function card(chat, base) {
   const m = leader(base),
     s = assetStats().find((x) => x.base === base),
     r = m && rowOf(m.k);
-  if (!r || !s) return send(chat, `No live price for ${esc(base)} right now.`);
+  if (!r || !s) return send(chat, `No live price${listed(base).length ? ` for ${esc(base)}` : ''} right now.`); // a name nobody trades is not repeated: it can come from a button nobody drew
   const name = nameOf(base),
     c = S.chats[chat],
     u = c?.unit || 'h',
@@ -648,14 +658,15 @@ const toMe = (m) => {
 };
 /** may this person change the alerts of this chat: their own always, a group's when they run it */
 const admins = new Map();
-async function may(chat, from, as) {
-  if (chat.type === 'private' || chat.all_members_are_administrators || as?.id === chat.id) return true; // the last: an admin who writes in the name of the group
+async function may(chat, from, as, age = 300_000) {
+  if (chat.type === 'private' || as?.id === chat.id) return true; // the last: an admin who writes in the name of the group
   const k = `${chat.id}:${from?.id}`,
     had = admins.get(k);
-  if (had && Date.now() - had.t < 300_000) return had.yes;
-  const r = await call('getChatMember', { chat_id: chat.id, user_id: from?.id }).catch(() => null),
-    yes = ['creator', 'administrator'].includes(r?.status);
-  if (r) admins.set(k, { yes, t: Date.now() });
+  if (had && Date.now() - had.t < age) return had.yes;
+  const r = await call('getChatMember', { chat_id: chat.id, user_id: from?.id }).catch(() => null);
+  if (!r) return null; // Telegram did not say: neither yes nor no
+  const yes = ['creator', 'administrator'].includes(r.status);
+  admins.set(k, { yes, t: Date.now() });
   if (admins.size > 5000) admins.delete(admins.keys().next().value);
   return yes;
 }
@@ -710,7 +721,7 @@ async function heard(m) {
   if (!base)
     return group && !/^[/@]/.test(m.text.trim())
       ? null
-      : send(chat, `No market called “${esc(t.split(/\s+/)[0].slice(0, 24))}” here.\n\n${group ? GROUP : HELP}`); // in a group, an answer to the bot may be a remark
+      : send(chat, `No market by that name here.\n\n${group ? GROUP : HELP}`); // in a group, an answer to the bot may be a remark. The word is not said again: in a group, anybody writes it
   if (!(await may(m.chat, m.from, m.sender_chat))) return no();
   const r = rowOf(leader(base)?.k);
   let lv = two[2].replace(/\s/g, '');
@@ -747,6 +758,7 @@ function agreed(q, code, yes) {
     return write(FULL);
   }
   join(c, x.d);
+  if (q.message.chat.type !== 'private') (c.by ||= {})[x.d] = q.from.id; // who said yes for this browser: it acts for them, as long as they run the group
   c.on = true;
   saveNow();
   tap(q, 'Connected');
@@ -1072,7 +1084,16 @@ export async function telegram({ act, d, ...b } = {}, { here = false, ip = '', v
   if (!ACTS.includes(act)) return { error: 'Unknown.' }; // also a body too long to be read: it must not look like a browser that is not connected
   if (d != null && !/^[a-f0-9]{32}$/.test(d)) return { error: 'Not a browser of Prism.' };
   if (away() && act !== 'token') return pass(act, d, b, here, via);
-  const c = d && chatBy(d);
+  let c = d && chatBy(d);
+  // In a group the browser acts for the admin who said yes, for as long as they run the group: asked again here, a minute apart at most. A silence of Telegram puts nobody out
+  if (c && c.id < 0 && ['state', 'sync', 'switch', 'test'].includes(act)) {
+    const who = c.by?.[d];
+    if (!who || (await may({ id: c.id, type: 'group' }, { id: who }, null, 60_000)) === false) {
+      part(d);
+      save();
+      c = null;
+    }
+  }
   if (act === 'state') return state(d, here);
   if (act === 'token') {
     if (!here) return { error: 'Only on the machine Prism runs on.' };
@@ -1143,7 +1164,10 @@ export async function telegram({ act, d, ...b } = {}, { here = false, ip = '', v
           twice = true;
           continue;
         }
-        if (c.list.length >= MAX_ALERTS) {
+        if (
+          c.list.length >= MAX_ALERTS ||
+          (a.metric === 'whale' && c.list.filter((x) => x.metric === 'whale').length >= MAX_WHALES)
+        ) {
           refused.push(a.id);
           continue;
         }
@@ -1160,7 +1184,11 @@ export async function telegram({ act, d, ...b } = {}, { here = false, ip = '', v
       ) {
         const r = rowOf(a.k),
           v = r ? valueOf(r, a) : null;
-        tell(c, { ...a, said: Number.isFinite(v) ? told(a, r, { v }, c.unit) : '' }, r, { v });
+        // a market this server does not know is not told: its name would be words of the page's choosing
+        if (r) {
+          a.said = Number.isFinite(v) ? told(a, r, { v }, c.unit) : undefined; // and the other browsers read what was told here
+          tell(c, { ...a, said: a.said || '' }, r, { v });
+        }
       }
     }
     if (moved) changed(c);

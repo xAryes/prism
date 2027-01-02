@@ -495,7 +495,7 @@ export function createAlerts({
     q('.al-h b').textContent = s ? s.title : 'Alerts';
     const n = TG.people,
       all = n ? ` · ${n} ${n > 1 ? 'chats' : 'chat'}` : '',
-      to = TG.chat ? `<a href="${TG.chat}" target="_blank" rel="noopener noreferrer">Telegram</a>` : 'Telegram',
+      to = TG.chat ? `<a href="${esc(TG.chat)}" target="_blank" rel="noopener noreferrer">Telegram</a>` : 'Telegram',
       html = s
         ? ''
         : esc(TG.trouble) ||

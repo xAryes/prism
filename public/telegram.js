@@ -196,7 +196,7 @@ export function createTelegram({ list, put, show, note, esc }) {
       Object.assign(T, { step: null, url: '' });
       keep({ v: -1, base: {}, own: [] });
       learn(s);
-      note('Telegram connected. A test message is on its way');
+      note(`Telegram connected${s.who ? ` to ${s.who}` : ''}. A test message is on its way`); // to whom: a code somebody else scanned first would connect their chat
       sync();
       ask('test').catch(() => {});
     }, 1500);

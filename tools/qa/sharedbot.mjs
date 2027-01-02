@@ -251,7 +251,11 @@ try {
     );
     const t0 = T.log.length,
       t = await mine.ask({ act: 'test', d: P.d });
-    ok('a test message arrives', t.ok === true && /Test/.test(textOf(await until(() => P.sent(t0)[0]))), t);
+    ok(
+      'a test message arrives',
+      t.ok === true && !!(await until(() => P.sent(t0).find((x) => /Test/.test(textOf(x))))),
+      t,
+    ); // among the others: a chat gets a message a second
     const price = await until(async () => {
       const x = await P.write('BTC');
       return /<b>BTC<\/b>/.test(textOf(x)) ? x : (await wait(1500), null);

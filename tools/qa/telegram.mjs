@@ -283,9 +283,14 @@ async function run() {
       const m = await P.write(t);
       ok(`“${t}” sets an alert`, /Alert set/.test(textOf(m)) && re.test(textOf(m)), textOf(m));
     }
-    ok('a word that is no market', /No market called “zzqq”/.test(textOf(await P.write('zzqq'))));
+    const none = textOf(await P.write('zzqq'));
+    ok(
+      'a word that is no market, and is not said again',
+      /No market by that name/.test(none) && !/zzqq/.test(none),
+      none,
+    );
     const x = textOf(await P.write('<b>x'));
-    ok('markup in a word stays a word', /&lt;b&gt;/.test(x), x);
+    ok('nor is markup', /No market by that name/.test(x) && !/b&gt;|<b>x/.test(x), x);
     const h = await P.write('/help'),
       to = h?.body.reply_markup?.inline_keyboard?.[0] || [];
     ok('/help', /Send an asset/.test(textOf(h)));
@@ -382,7 +387,7 @@ async function run() {
     const B = G - 7;
     at = T.log.length;
     for (let i = 0; i < 40; i++) say(B, i % 2 ? '/p SOL' : '/p BTC', other, kind);
-    await until(() => of(B, at).length >= 19, 9000);
+    await until(() => of(B, at).length >= 19, 30_000); // a message a second in one chat
     await wait(1200);
     const l = of(B, at);
     ok(
@@ -414,6 +419,26 @@ async function run() {
     at = T.log.length;
     say(N, '/alerts', other, kind);
     ok('sent away, it forgets them', /No alert set/.test(textOf(await until(() => of(N, at)[0]))));
+    // a browser connected to a group acts for the admin who said yes, for as long as they run the group
+    const K = G - 11,
+      chief = { id: 63, first_name: 'Chief' },
+      dg = hex();
+    T.admins.add(63);
+    const code = (await ask({ act: 'link', d: dg })).url?.split('start=')[1];
+    at = T.log.length;
+    say(K, `/start ${code}`, chief, kind);
+    await until(() => of(K, at)[0]);
+    at = T.log.length;
+    press(K, `j:${code}`, [], { id: `k${++T.msg}`, from: chief, type: kind });
+    await until(() =>
+      T.log.slice(at).find((x) => x.method === 'editMessageText' && String(x.body.chat_id) === String(K)),
+    );
+    ok('a browser its admin connected to a group', (await ask({ act: 'sync', d: dg, v: -1, ops: [] })).linked === true);
+    T.admins.delete(63);
+    await wait(61_000); // Telegram is asked again a minute apart at most
+    const out = await ask({ act: 'switch', d: dg, on: false });
+    ok('is put out once that admin no longer runs the group', out.linked === false, out);
+    ok('and stays out', (await ask({ act: 'sync', d: dg, v: -1, ops: [] })).linked === false);
   }
   async function share(ok) {
     const P = await person(),
@@ -535,6 +560,10 @@ async function run() {
     const heardOf = P.sent(at).filter((x) => /BTC (above|below)/.test(textOf(x)));
     ok('rung by the page: told once', heardOf.length === 1, P.sent(at).map(textOf));
     ok(
+      'and the other browser reads the words of the server too',
+      !/evil/.test((await P.sync([], { d: d2 })).list.find((x) => x.id === on.id)?.said || ''),
+    );
+    ok(
       'in the words of the server, not of the page',
       !P.sent(at).some((x) => /evil/.test(textOf(x))) && / on /.test(textOf(heardOf[0])),
       P.sent(at).map(textOf),
@@ -555,6 +584,10 @@ async function run() {
   async function trouble(ok) {
     const P = await person(),
       test = async (what, next, re) => {
+        for (let n = -1; n !== T.log.length;) {
+          n = T.log.length;
+          await wait(1300);
+        } // what this chat was still owed has left: a chat gets a message a second, and the next answer is for the test
         T.next = next;
         const at = T.log.length;
         await ask({ act: 'test', d: P.d });
