@@ -4,6 +4,8 @@
 // A browser asks for a link, good for ten minutes; the person presses Start in Telegram, then Yes; from then on that browser and that chat share one list
 // of alerts, and a change on one side shows on the other. The list is checked here every second against the markets the pages see.
 // What reaches a chat is written here, never by a page: a link can be sent to somebody else, and a page can say anything.
+// A token cannot come with open code: whoever reads it can write to every chat. So one Prism runs Prism's bot, and a Prism that has no bot of its own
+// passes on what its pages ask (PRISM_TELEGRAM_HOME says to whom). The list is then kept and watched there, also when this machine is off.
 // In the chat: "SOL" gives its price, "SOL 65" or "NVDA +3%" sets an alert. In a group: /p SOL, /alert SOL 65, by its admins.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,7 +31,7 @@ import {
   walletIn,
 } from '../public/alertwords.js';
 import { rowOne, tradeOne } from '../public/unit.js';
-import { ROOT, inData } from './config.mjs';
+import { ROOT, inData, BOT_HOME } from './config.mjs';
 
 const FILE = inData('telegram.json');
 const API = process.env.PRISM_TELEGRAM_API || 'https://api.telegram.org';
@@ -884,6 +886,52 @@ async function dress() {
   }
 }
 
+// ---------- a bot that lives elsewhere ----------
+// Nothing is sent there before somebody presses Connect: a browser has a secret of its own only from then on, and a question without one is answered here.
+// What comes back is taken field by field: a page trusts its own server, and this answer was written by another.
+const lent = { bot: null }, // the name of that bot, once it has said it
+  away = () => !S.token && !!BOT_HOME,
+  PASSED = ['state', 'link', 'sync', 'switch', 'test', 'leave'],
+  START = /^https:\/\/t\.me\/(\w{3,40})\?start=[\w-]{1,64}$/,
+  SILENT = 'Prism’s bot does not answer. Try again.';
+/** down: it could not be asked. Said as such, so that a page does not take a silence for a chat that left */
+async function pass(act, d, b, here, via) {
+  const mine = { here: here || undefined, shared: true };
+  if (via) return { down: 'No bot here.' }; // asked by a Prism that has none either: it is not sent to a third
+  if (!PASSED.includes(act)) return { error: 'Unknown.' };
+  if (!d) return act === 'state' ? { bot: lent.bot, ...mine, linked: false } : { error: 'No bot here yet.' };
+  let r = null;
+  try {
+    const x = await fetch(`${BOT_HOME}/api/telegram`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-prism-via': '1' },
+      body: JSON.stringify({ act, d, v: b.v, ops: b.ops, unit: b.unit, now: b.now, on: b.on }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (x.ok) r = await x.json();
+  } catch {
+    /* said below */
+  }
+  if (!r || typeof r !== 'object') return { down: SILENT };
+  const name = typeof r.bot === 'string' ? r.bot : START.exec(r.url || '')?.[1];
+  if (/^\w{3,40}$/.test(name || '')) lent.bot = name;
+  const out = { bot: lent.bot, ...mine },
+    text = (v, n) => (typeof v === 'string' && v ? v.slice(0, n) : undefined);
+  out.error = text(r.error, 160);
+  if (act === 'link') {
+    if (out.error) return out;
+    if (!START.test(r.url || '') || !(r.until > 0)) return { down: SILENT };
+    return { ...out, url: r.url, until: +r.until };
+  }
+  if (act === 'test') return { ...out, ok: r.ok === true || undefined };
+  if (typeof r.linked !== 'boolean') return { down: SILENT }; // neither yes nor no: the page keeps what it had
+  Object.assign(out, { linked: r.linked, trouble: text(r.trouble, 120) });
+  if (r.linked) Object.assign(out, { on: !!r.on, who: text(r.who, 40) || '', v: Number.isFinite(r.v) ? r.v : 0 });
+  if (Array.isArray(r.refused)) out.refused = r.refused.slice(0, 300).map((x) => String(x).slice(0, 40));
+  if (Array.isArray(r.list)) out.list = r.list.slice(0, MAX_ALERTS).map(clean).filter(Boolean);
+  return out;
+}
+
 // ---------- what a page asks ----------
 /** what any page may know: the bot's name, and whether this visitor is the one who can give it a token */
 /** the markets somebody waits for a price or a move of */
@@ -891,7 +939,11 @@ export const alertKeys = () =>
   Object.values(S.chats).flatMap((c) =>
     c.on ? c.list.filter((a) => a.active && ['price', 'move'].includes(a.metric)).map((a) => a.k) : [],
   );
-export const botOf = (here) => ({ bot: (!refused && S.bot?.username) || null, here: here || undefined });
+export const botOf = (here) => ({
+  bot: (!refused && S.bot?.username) || (away() ? lent.bot : null) || null,
+  here: here || undefined,
+  shared: away() || undefined, // the bot is not this machine's own
+});
 const state = (d, here) => {
   const c = d && chatBy(d);
   return {
@@ -910,9 +962,10 @@ const often = (ip, n, ms) => {
   if (asked.size > 5000) asked.delete(asked.keys().next().value);
   return l.length > n;
 };
-/** body: { act, d, … }, d: the secret a browser made for itself; here: asked on this machine by its owner */
-export async function telegram({ act, d, ...b } = {}, { here = false, ip = '' } = {}) {
+/** body: { act, d, … }, d: the secret a browser made for itself; here: asked on this machine by its owner; via: asked by another Prism for one of its pages */
+export async function telegram({ act, d, ...b } = {}, { here = false, ip = '', via = false } = {}) {
   if (d != null && !/^[a-f0-9]{32}$/.test(d)) return { error: 'Not a browser of Prism.' };
+  if (away() && act !== 'token') return pass(act, d, b, here, via);
   const c = d && chatBy(d);
   if (act === 'state') return state(d, here);
   if (act === 'token') {

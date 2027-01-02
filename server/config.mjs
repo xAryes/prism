@@ -7,6 +7,7 @@
 //                (nginx, Caddy, most hosts), cloudflare behind Cloudflare or its tunnel. With 1, nobody is taken for the owner because of their address
 //   ADMIN_TOKEN  the key to the owner's figures from elsewhere: /api/clicks?token=…
 //   PRISM_OFFLINE  1 keeps it from asking anybody anything: for the tests
+//   PRISM_TELEGRAM_HOME  the Prism whose bot this one uses while it has none of its own (telegram.mjs). Empty: each Prism needs a bot of its own
 // The others are read where they are used: SOLANA_RPC (venues/gmtrade.mjs), ANTHROPIC_API_KEY (chat.mjs), PRISM_TELEGRAM_TOKEN (telegram.mjs),
 // PRISM_FROM and PRISM_OWN (mirror.mjs).
 import fs from 'node:fs';
@@ -18,6 +19,9 @@ export const PORT = +process.env.PORT || 3800;
 export const HOST = process.env.HOST || '127.0.0.1';
 export const CHAT = process.env.PRISM_CHAT === '1';
 export const PROXY = process.env.TRUST_PROXY || '';
+/** The Prism that runs Prism's own bot, for those that have none. Its address becomes the default here the day one is online. */
+const home = (process.env.PRISM_TELEGRAM_HOME ?? '').trim().replace(/\/+$/, '');
+export const BOT_HOME = /^https?:\/\/[^\s/]+$/.test(home) ? home : '';
 const DATA = path.resolve(process.env.PRISM_DATA || path.join(ROOT, '.cache'));
 fs.mkdirSync(DATA, { recursive: true });
 if (process.env.PRISM_OFFLINE === '1') {

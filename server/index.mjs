@@ -1403,7 +1403,12 @@ const handler = async (req, res) => {
     }
     if (u.pathname === '/api/telegram' && req.method === 'POST') {
       if (!ownPage(req)) return json(res, 403, { error: 'not from here' });
-      return json(res, 200, await telegram(await readBody(req, 90_000), { here: atHome(req), ip: ipOf(req) }));
+      const r = await telegram(await readBody(req, 90_000), {
+        here: atHome(req),
+        ip: ipOf(req),
+        via: !!req.headers['x-prism-via'],
+      });
+      return r.down ? json(res, 502, { error: r.down }) : json(res, 200, r);
     }
     if (u.pathname === '/api/groups') return json(res, 200, GROUPS);
     if (u.pathname === '/api/hist') {

@@ -41,3 +41,9 @@ node tools/qa/telegram.mjs 3820
 ```
 
 Never give a second server the token of a bot that is running: Telegram lets one program listen to a bot, and the other one goes deaf.
+
+`sharedbot.mjs` checks a Prism that uses the bot of another. It starts what it needs by itself: one Prism that runs the bot, one that uses it, and one whose bot's Prism answers anything.
+
+```bash
+node tools/qa/sharedbot.mjs 3800   # a Prism already running, for the prices
+```
