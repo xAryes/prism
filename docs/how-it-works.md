@@ -74,7 +74,7 @@ one place.
 | `config.mjs` | Every setting, read from the environment |
 | `node.mjs` | Stops with a sentence when Node is older than 22 |
 | `pagesocket.mjs` | The live stream as a WebSocket. A browser keeps six connections to a plain HTTP host for all its tabs, so six tabs of Prism used to block each other |
-| `telegram.mjs`, `alertpic.mjs` | The alerts in a Telegram chat, and their picture |
+| `telegram.mjs`, `alertpic.mjs` | The alerts in a Telegram chat, and their picture. With a bot of its own, or through the Prism that runs one (`PRISM_TELEGRAM_HOME`) |
 | `referrals.mjs` | Every link to a DEX, `/go/<dex>` |
 | `linkpreview.mjs` | What X, Telegram or Discord show for a pasted link |
 | `chat.mjs` | The chat, off unless `PRISM_CHAT=1` |
@@ -142,6 +142,7 @@ Words are in Instrument Sans, figures in Geist Mono, except the large ones and t
 - Phoenix and Bulk send the whole book of a market at every change. All of them together were four fifths of everything the server took in. A book is followed while a page shows it or a Telegram alert waits for its price; the others are looked at twice a minute while a page is open. Bulk's prices, five a second for each market, are left too when nobody looks: its list says the same twice a minute.
 - The lowest and the highest funding of an asset come from markets that hold 0.1% of its open interest or more. Smaller ones have a rate that jumps every minute.
 - Saved settings are read with `stored(key, default)`, never with `JSON.parse`: one broken value would stop the page.
+- A Prism that uses another's bot takes that answer field by field, and a silence is an error, never "no chat": a page trusts its own server, and would drop its link on a wrong word.
 
 ## What it writes down
 

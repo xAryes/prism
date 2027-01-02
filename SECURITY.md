@@ -8,6 +8,8 @@ It never asks for a wallet, a key, a seed phrase or a signature, and it cannot t
 
 It sends nothing about you anywhere. It asks the public addresses listed in [docs/data.md](docs/data.md) for their figures. It writes to Telegram if you connect a bot, and to Claude if you open the chat with a key. Your settings stay in your browser.
 
+If your Prism uses the bot of another Prism (`PRISM_TELEGRAM_HOME`), the alerts you connect to Telegram are kept by that one, so that it can watch them. Nothing goes there before you press Connect.
+
 ## If you run one
 
 - It listens on your own machine only, unless you set `HOST`.

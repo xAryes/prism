@@ -15,3 +15,4 @@
 - Mark the largest order of each side on a chart and leave the rest to a list. Seven labels hid the candles they were about. 2027-01-01
 - Draw odds on the price scale, beside the price. A table of chances made the reader do that in their head. 2027-01-01
 - Name a firm behind an address only with its source beside it, and never a person. 2027-01-01
+- Ask who holds the secret before polishing the steps around it. A bot for everybody needs one server that keeps its token; the page had three copy buttons for a bot nobody should have to create. 2027-01-02

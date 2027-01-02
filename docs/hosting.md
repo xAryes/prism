@@ -4,6 +4,7 @@
 
 - [Settings](#settings)
 - [Behind a proxy](#behind-a-proxy)
+- [One bot for many](#one-bot-for-many)
 - [Docker](#docker)
 - [A Linux server](#a-linux-server)
 - [A Mac that keeps it running](#a-mac-that-keeps-it-running)
@@ -25,6 +26,7 @@ Each one is an environment variable. None is needed.
 | `PRISM_CHAT` | none | `1` opens a chat for everybody on the page |
 | `ANTHROPIC_API_KEY` | none | Claude reads each chat message before it is shown. It needs `npm install @anthropic-ai/sdk` |
 | `PRISM_TELEGRAM_TOKEN` | none | The token of the bot that sends the alerts. At home you can paste it in the page instead: the bell, then Telegram |
+| `PRISM_TELEGRAM_HOME` | none | The address of a Prism that runs a bot. This one uses that bot while it has none of its own. See [One bot for many](#one-bot-for-many) |
 | `SOLANA_RPC` | a public one | Your own Solana address, for GM Trade and Jupiter |
 
 ## Behind a proxy
@@ -67,6 +69,16 @@ server {
 Then a certificate, for example `certbot --nginx -d prism.example.com`, and `http2 on;` beside `listen 443 ssl;`: a browser keeps six connections to a site without it, and each tab of Prism holds one.
 
 Each visitor has a purse of questions and may keep 24 pages open. A page is not slowed by it; a script that asks without end gets a 429.
+
+## One bot for many
+
+A bot's token cannot come with open code: whoever reads it can write to every chat of that bot. So a bot runs on one Prism, and the others ask that one.
+
+- **The Prism that runs the bot** has a public address and the token in `PRISM_TELEGRAM_TOKEN`. It keeps each person's alerts and watches them day and night.
+- **Every other Prism** gets `PRISM_TELEGRAM_HOME=https://that-address`. Its pages then connect in one step: scan, press Start, then Yes. Nobody creates a bot.
+
+Nothing goes to that address before somebody presses Connect. From then on it holds that browser's alerts and the chat they ring in, and the page says so. The owner of a Prism can still give it a bot of
+its own, from the same panel: then only the messages to Telegram leave the machine.
 
 ## Docker
 

@@ -11,5 +11,6 @@ services:
     #   TRUST_PROXY: '1'           behind a proxy that gives the visitor's address
     #   ADMIN_TOKEN: something long   to read /api/clicks?token=…
     #   PRISM_TELEGRAM_TOKEN: …    the bot of the alerts
+    #   PRISM_TELEGRAM_HOME: https://…   or the Prism whose bot this one uses
 volumes:
   prism:
