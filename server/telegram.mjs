@@ -385,34 +385,40 @@ function round() {
     stars = new Set();
   let any = false;
   for (const c of Object.values(S.chats)) {
-    const rang = [];
-    for (const a of c.list) {
-      if (a.metric === 'liq') continue;
-      if (a.metric === 'whale') {
-        const w = walletIn(a),
-          l =
-            a.active && !(a.firedAt && t - a.firedAt < COOL) ? movesOf([w], c.last[a.id]?.[0] ?? a.createdAt ?? t) : [];
-        stars.add(w);
-        if (l.length) {
-          c.last[a.id] = [l[0].t, t];
-          rang.push([a, null, { moves: l }]);
+    try {
+      const rang = [];
+      for (const a of c.list) {
+        if (a.metric === 'liq') continue;
+        if (a.metric === 'whale') {
+          const w = walletIn(a),
+            l =
+              a.active && !(a.firedAt && t - a.firedAt < COOL)
+                ? movesOf([w], c.last[a.id]?.[0] ?? a.createdAt ?? t)
+                : [];
+          stars.add(w);
+          if (l.length) {
+            c.last[a.id] = [l[0].t, t];
+            rang.push([a, null, { moves: l }]);
+          }
+          continue;
         }
-        continue;
+        if (!rows.has(a.k)) {
+          const m = find(a.k);
+          rows.set(a.k, m && isFresh(m) ? rowOf(a.k) : null);
+        }
+        const r = rows.get(a.k),
+          v = r ? valueOf(r, a) : null;
+        if (!Number.isFinite(v)) continue;
+        const had = c.last[a.id];
+        c.last[a.id] = [lastOf(a, had?.[0], v), t];
+        any = true;
+        if (a.active && had && !met(a, had[0]) && met(a, v) && !(a.repeat && a.firedAt && t - a.firedAt < COOL))
+          rang.push([a, r, { v, away: t - had[1] > 60_000 }]);
       }
-      if (!rows.has(a.k)) {
-        const m = find(a.k);
-        rows.set(a.k, m && isFresh(m) ? rowOf(a.k) : null);
-      }
-      const r = rows.get(a.k),
-        v = r ? valueOf(r, a) : null;
-      if (!Number.isFinite(v)) continue;
-      const had = c.last[a.id];
-      c.last[a.id] = [lastOf(a, had?.[0], v), t];
-      any = true;
-      if (a.active && had && !met(a, had[0]) && met(a, v) && !(a.repeat && a.firedAt && t - a.firedAt < COOL))
-        rang.push([a, r, { v, away: t - had[1] > 60_000 }]);
+      if (rang.length) ring(c, rang);
+    } catch (e) {
+      failed(c, e);
     }
-    if (rang.length) ring(c, rang);
   }
   star(stars);
   if (any && t - (S.at || 0) > 60_000) {
@@ -424,15 +430,24 @@ function trade(t0) {
   if (!t0.liq || Date.now() - (t0.t || 0) > 60_000) return;
   let t = null;
   for (const c of Object.values(S.chats)) {
-    const rang = [];
-    for (const a of c.list) {
-      if (!a.active || a.metric !== 'liq' || t0.usd < a.value || (a.firedAt && Date.now() - a.firedAt < LIQ_COOL))
-        continue;
-      if (a.scope === 'any' || (a.scope === 'coin' ? t0.base === find(a.k)?.base : a.k === `${t0.venue}:${t0.sym}`))
-        rang.push([a, rowOf(`${t0.venue}:${t0.sym}`), { t: (t ||= tradeOne({ ...t0 })) }]);
+    try {
+      const rang = [];
+      for (const a of c.list) {
+        if (!a.active || a.metric !== 'liq' || t0.usd < a.value || (a.firedAt && Date.now() - a.firedAt < LIQ_COOL))
+          continue;
+        if (a.scope === 'any' || (a.scope === 'coin' ? t0.base === find(a.k)?.base : a.k === `${t0.venue}:${t0.sym}`))
+          rang.push([a, rowOf(`${t0.venue}:${t0.sym}`), { t: (t ||= tradeOne({ ...t0 })) }]);
+      }
+      if (rang.length) ring(c, rang);
+    } catch (e) {
+      failed(c, e);
     }
-    if (rang.length) ring(c, rang);
   }
+}
+/** The alerts of one chat could not be looked at. Both rounds run where nothing else would catch it: one alert on a market half read stopped the server, and again at each start. Said once in ten minutes */
+function failed(c, e) {
+  if (!often(`failed ${c.id}`, 1, 600_000))
+    console.warn('[telegram] the alerts of one chat could not be read:', e?.message);
 }
 function ring(c, rang) {
   const t = Date.now();

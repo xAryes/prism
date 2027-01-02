@@ -868,7 +868,7 @@ export function row(m) {
   const p5 = priceAt(m, t - 300),
     p30 = priceAt(m, t - 1800),
     p60 = priceAt(m, t - 3600);
-  const o60 = m.oiHist.find((x) => x[0] >= t - 3600);
+  const o60 = m.oiHist?.find((x) => x[0] >= t - 3600); // a market can have a price before its open interest was ever read
   return {
     k: m.k,
     venue: m.venue,
