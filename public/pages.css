@@ -5173,7 +5173,7 @@ button:is(.tp-r1, .tp-r2):hover,
 .sgl-m .lv {
   width: 100%;
 }
-.sk {
+.smk {
   position: relative;
   display: flex;
   width: 100%;
@@ -5182,29 +5182,29 @@ button:is(.tp-r1, .tp-r2):hover,
   background: var(--line2);
   overflow: hidden;
 }
-.sk i {
+.smk i {
   display: block;
   height: 100%;
   background: var(--fg2);
 }
-.sk.sides {
+.smk.sides {
   gap: 2px;
   background: none;
 }
-.sk.sides .b {
+.smk.sides .b {
   background: var(--up);
 }
-.sk.sides .s {
+.smk.sides .s {
   flex: 1;
   background: var(--dn);
 }
-.sk.off {
+.smk.off {
   overflow: visible;
 }
-.sk.off i {
+.smk.off i {
   position: absolute;
 }
-.sk.off::after {
+.smk.off::after {
   content: '';
   position: absolute;
   left: calc(50% - 0.5px);
@@ -5213,7 +5213,7 @@ button:is(.tp-r1, .tp-r2):hover,
   height: 10px;
   background: var(--muted);
 }
-.sk.left::after {
+.smk.left::after {
   content: '';
   position: absolute;
   right: 0;

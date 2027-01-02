@@ -6,16 +6,16 @@ const pc = (v) => `${(Math.max(0, Math.min(1, v)) * 100).toFixed(1)}%`,
   tip = (s) => s.replace(/"/g, '&quot;');
 /** two sides of one bar: what was bought, what was sold */
 const sides = ([b, s]) =>
-  `<span class="sk sides"><i class="b" style="width:${pc(b / (b + s))}"></i><i class="s"></i></span>`;
+  `<span class="smk sides"><i class="b" style="width:${pc(b / (b + s))}"></i><i class="s"></i></span>`;
 /** from the middle: above to the right, below to the left. full: the value that fills half of it */
 const off = (v, full) => {
   const k = Math.sqrt(Math.min(1, Math.abs(v) / full)) / 2;
-  return `<span class="sk off"><i style="left:${pc(v > 0 ? 0.5 : 0.5 - k)};width:${pc(k)}"></i></span>`;
+  return `<span class="smk off"><i style="left:${pc(v > 0 ? 0.5 : 0.5 - k)};width:${pc(k)}"></i></span>`;
 };
 /** how much of the way is left: the price now on the left, the liquidation where the line stops */
-const left = (v, full) => `<span class="sk left"><i style="width:${pc(Math.abs(v) / full)}"></i></span>`;
+const left = (v, full) => `<span class="smk left"><i style="width:${pc(Math.abs(v) / full)}"></i></span>`;
 /** a part of a whole */
-const part = (v) => `<span class="sk part"><i style="width:${pc(v)}"></i></span>`;
+const part = (v) => `<span class="smk part"><i style="width:${pc(v)}"></i></span>`;
 
 /** s: the signal · c: its line of /api/coins · day(base, way) → the SVG of its price over 24 hours, in the colour of the signal */
 export function markOf(s, c, day) {
