@@ -7649,7 +7649,7 @@ const PAGE_TITLE = {
   screener: 'Signals',
 };
 // whose figures a page shows beside those of the DEXs: some of them ask to be named close by, and it is only fair for the others
-const GECKO = ['Market caps', ['CoinGecko', 'https://www.coingecko.com']],
+const GECKO = ['Logos and market caps', ['CoinGecko', 'https://www.coingecko.com']], // the logos are on every row; a market cap shows once a row is opened
   SHARES = ['Shares', ['Nasdaq', 'https://www.nasdaq.com'], ['Yahoo Finance', 'https://finance.yahoo.com']],
   LENT = {
     markets: GECKO,
