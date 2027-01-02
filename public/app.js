@@ -8901,7 +8901,30 @@ $('#stkCat').addEventListener('click', (e) => {
   STK.cat = b.dataset.c === STK.cat ? '' : b.dataset.c;
   keepUI('stkCat', STK.cat);
   userStocks();
+  $('#stkCat .on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
 });
+// The kinds are wider than their row on most screens. It fades at the side where more of them wait, and a mouse wheel moves it sideways: a trackpad already did.
+{
+  const c = $('#stkCat'),
+    ends = () => {
+      const more = `${c.scrollLeft > 1 ? 'l' : ''}${c.scrollLeft + c.clientWidth < c.scrollWidth - 1 ? 'r' : ''}`;
+      if (c.dataset.more !== more) c.dataset.more = more;
+    };
+  c.addEventListener('scroll', ends, { passive: true });
+  new ResizeObserver(ends).observe(c);
+  new MutationObserver(ends).observe(c, { childList: true });
+  c.addEventListener(
+    'wheel',
+    (e) => {
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      const to = Math.max(0, Math.min(c.scrollWidth - c.clientWidth, c.scrollLeft + e.deltaY));
+      if (to === c.scrollLeft) return; // at its end, or nothing to move: the page scrolls on
+      e.preventDefault();
+      c.scrollLeft = to;
+    },
+    { passive: false },
+  );
+}
 sortHead('#stkTable', KSORT, 'ksort', userStocks, true);
 
 // ------------------------------------------------------------------ the DEXs, side by side (dexs.js)
