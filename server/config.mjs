@@ -6,7 +6,7 @@
 //   TRUST_PROXY  to set whenever others reach this Prism through a proxy: 1 behind one that adds the visitor's address at the end of X-Forwarded-For
 //                (nginx, Caddy, most hosts), cloudflare behind Cloudflare or its tunnel. With 1, nobody is taken for the owner because of their address
 //   ADMIN_TOKEN  the key to the owner's figures from elsewhere: /api/clicks?token=…
-//   PRISM_OFFLINE  1 keeps it from asking anybody anything: for the tests
+//   PRISM_OFFLINE  1 keeps it from asking anybody outside this machine anything: for the tests
 //   PRISM_TELEGRAM_HOME  the Prism whose bot this one uses while it has none of its own (telegram.mjs). Empty: each Prism needs a bot of its own
 // The others are read where they are used: SOLANA_RPC (venues/gmtrade.mjs), ANTHROPIC_API_KEY (chat.mjs), PRISM_TELEGRAM_TOKEN (telegram.mjs),
 // PRISM_FROM and PRISM_OWN (mirror.mjs).
@@ -25,7 +25,9 @@ export const BOT_HOME = /^https?:\/\/[^\s/]+$/.test(home) ? home : '';
 const DATA = path.resolve(process.env.PRISM_DATA || path.join(ROOT, '.cache'));
 fs.mkdirSync(DATA, { recursive: true });
 if (process.env.PRISM_OFFLINE === '1') {
-  globalThis.fetch = () => Promise.reject(new Error('offline'));
+  const ask = globalThis.fetch,
+    HERE = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])[:/]/;
+  globalThis.fetch = (u, o) => (HERE.test(String(u?.url || u)) ? ask(u, o) : Promise.reject(new Error('offline'))); // this machine is not anybody
   globalThis.WebSocket = class {
     constructor() {
       throw new Error('offline');

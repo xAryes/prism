@@ -1102,12 +1102,16 @@ const MIME = {
   '.jpg': 'image/jpeg',
   '.webmanifest': 'application/manifest+json',
 };
+/** What was sent, or {} when it cannot be read. One that is too long is heard out without being kept, a megabyte at most: closing the line on it would lose the answer too. */
 async function readBody(req, max = 4000) {
-  let raw = '';
+  let raw = '',
+    n = 0;
   for await (const c of req) {
-    raw += c;
-    if (raw.length > max) break;
+    n += c.length;
+    if (n > 1e6) break;
+    if (n <= max) raw += c;
   }
+  if (n > max) return {};
   try {
     return JSON.parse(raw);
   } catch {
@@ -1403,11 +1407,8 @@ const handler = async (req, res) => {
     }
     if (u.pathname === '/api/telegram' && req.method === 'POST') {
       if (!ownPage(req)) return json(res, 403, { error: 'not from here' });
-      const r = await telegram(await readBody(req, 90_000), {
-        here: atHome(req),
-        ip: ipOf(req),
-        via: !!req.headers['x-prism-via'],
-      });
+      const who = { here: atHome(req), ip: ipOf(req), via: !!req.headers['x-prism-via'] }; // read first: a body cut short closes the line it came on
+      const r = await telegram(await readBody(req, 90_000), who);
       return r.down ? json(res, 502, { error: r.down }) : json(res, 200, r);
     }
     if (u.pathname === '/api/groups') return json(res, 200, GROUPS);

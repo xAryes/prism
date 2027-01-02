@@ -38,6 +38,8 @@ const API = process.env.PRISM_TELEGRAM_API || 'https://api.telegram.org';
 const MAX_CHATS = 10_000,
   MAX_ALERTS = 100,
   CODE_MS = 600_000,
+  MAX_CODES = 200_000,
+  MAX_SETS = 300,
   LATE = 15 * 60_000;
 const S = { token: null, bot: null, offset: 0, chats: {} }; // chats: id → { id, who, list, v, on, unit, devices: { id: when }, last: { alert: [value, when] } }
 const codes = new Map(),
@@ -892,6 +894,7 @@ async function dress() {
 const lent = { bot: null }, // the name of that bot, once it has said it
   away = () => !S.token && !!BOT_HOME,
   PASSED = ['state', 'link', 'sync', 'switch', 'test', 'leave'],
+  ACTS = [...PASSED, 'token'],
   START = /^https:\/\/t\.me\/(\w{3,40})\?start=[\w-]{1,64}$/,
   SILENT = 'Prism’s bot does not answer. Try again.';
 /** down: it could not be asked. Said as such, so that a page does not take a silence for a chat that left */
@@ -926,9 +929,21 @@ async function pass(act, d, b, here, via) {
   if (act === 'test') return { ...out, ok: r.ok === true || undefined };
   if (typeof r.linked !== 'boolean') return { down: SILENT }; // neither yes nor no: the page keeps what it had
   Object.assign(out, { linked: r.linked, trouble: text(r.trouble, 120) });
-  if (r.linked) Object.assign(out, { on: !!r.on, who: text(r.who, 40) || '', v: Number.isFinite(r.v) ? r.v : 0 });
-  if (Array.isArray(r.refused)) out.refused = r.refused.slice(0, 300).map((x) => String(x).slice(0, 40));
-  if (Array.isArray(r.list)) out.list = r.list.slice(0, MAX_ALERTS).map(clean).filter(Boolean);
+  if (!r.linked) return out;
+  if (!Number.isFinite(r.v)) return { down: SILENT };
+  Object.assign(out, { on: !!r.on, who: text(r.who, 40) || '', v: r.v });
+  // A list is taken whole or not at all. The page drops what the list no longer holds: an alert left out here, or cut off, would be taken for one removed there.
+  if (r.refused != null) {
+    if (!Array.isArray(r.refused) || r.refused.length > (Array.isArray(b.ops) ? b.ops.length : 0))
+      return { down: SILENT };
+    out.refused = r.refused.map((x) => String(x).slice(0, 40));
+  }
+  if (r.list != null) {
+    const l = Array.isArray(r.list) && r.list.length <= MAX_ALERTS ? r.list.map(clean) : [null];
+    if (l.some((a) => !a)) return { down: SILENT };
+    out.list = l;
+  }
+  if (act === 'sync' && !out.list && r.v !== b.v) return { down: SILENT }; // it says the list changed and does not give it
   return out;
 }
 
@@ -964,6 +979,7 @@ const often = (ip, n, ms) => {
 };
 /** body: { act, d, … }, d: the secret a browser made for itself; here: asked on this machine by its owner; via: asked by another Prism for one of its pages */
 export async function telegram({ act, d, ...b } = {}, { here = false, ip = '', via = false } = {}) {
+  if (!ACTS.includes(act)) return { error: 'Unknown.' }; // also a body too long to be read: it must not look like a browser that is not connected
   if (d != null && !/^[a-f0-9]{32}$/.test(d)) return { error: 'Not a browser of Prism.' };
   if (away() && act !== 'token') return pass(act, d, b, here, via);
   const c = d && chatBy(d);
@@ -998,9 +1014,11 @@ export async function telegram({ act, d, ...b } = {}, { here = false, ip = '', v
   }
   if (act === 'link') {
     if (!S.bot || !d) return { error: 'No bot here yet.' };
-    if (often(ip, 30, 3600_000)) return { error: 'Too many tries. Wait a little.' };
     const t = Date.now();
     for (const [k, x] of codes) if (t > x.until || x.d === d) codes.delete(k);
+    // a Prism asks for all its pages from one address: it may ask more often. Whoever says so falsely gains little: a link is sixteen bytes kept ten minutes
+    if (often(ip, via ? 240 : 30, 3600_000) || codes.size >= MAX_CODES)
+      return { error: 'Too many tries. Wait a little.' };
     const code = crypto.randomBytes(8).toString('hex');
     codes.set(code, { d, until: t + CODE_MS });
     return { url: `https://t.me/${S.bot.username}?start=${code}`, until: t + CODE_MS };
@@ -1008,21 +1026,19 @@ export async function telegram({ act, d, ...b } = {}, { here = false, ip = '', v
   if (!c) return { linked: false };
   if (act === 'sync') {
     if (['h', '8h', 'yr'].includes(b.unit)) c.unit = b.unit;
-    const ops = Array.isArray(b.ops) ? b.ops.slice(0, 300) : [],
-      v0 = c.v,
-      refused = [];
-    let moved = false,
+    const v0 = c.v,
+      refused = [],
+      gone = new Set(),
+      sets = [];
+    for (const o of Array.isArray(b.ops) ? b.ops : []) typeof o?.rm === 'string' ? gone.add(o.rm) : sets.push(o?.set);
+    const n = c.list.length;
+    if (gone.size) c.list = c.list.filter((a) => !gone.has(a.id)); // removals first: they make room
+    let moved = c.list.length !== n,
       twice = false;
-    for (const o of ops) {
-      if (typeof o?.rm === 'string') {
-        const n = c.list.length;
-        c.list = c.list.filter((a) => a.id !== o.rm);
-        moved ||= c.list.length !== n;
-        continue;
-      }
-      const a = clean(o?.set);
+    for (const [nth, s] of sets.entries()) {
+      const a = nth < MAX_SETS ? clean(s) : null; // past what one question may bring: refused aloud, so that the page keeps it instead of taking it for gone
       if (!a) {
-        refused.push(String(o?.set?.id).slice(0, 40));
+        refused.push(String(s?.id).slice(0, 40));
         continue;
       }
       const i = c.list.findIndex((x) => x.id === a.id),
@@ -1068,10 +1084,10 @@ export async function telegram({ act, d, ...b } = {}, { here = false, ip = '', v
   if (act === 'test') {
     if (often(`${d}t`, 10, 600_000)) return { error: 'Wait a little.' };
     const m = find(c.list.find((a) => a.active && a.metric !== 'liq')?.k) || leader('SOL');
-    await send(c.id, '<b>Test</b>\nThis is how an alert arrives.', {
+    const sent = await send(c.id, '<b>Test</b>\nThis is how an alert arrives.', {
       pic: m ? await picture(m, { up: !(m.ch24 < 0) }) : null,
     });
-    return { ok: true };
+    return sent ? { ok: true } : { error: 'Telegram did not take the message. Try again.' };
   }
   if (act === 'leave') {
     part(d);

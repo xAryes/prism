@@ -461,6 +461,29 @@ async function run() {
     ]);
     s = await P.sync(many.map((x) => ({ rm: x.set.id })));
     ok('and back', s.list?.length === 1, s.list?.length);
+    const lots = Array.from({ length: 330 }, (_, i) => ({
+      set: { id: `lots-${t}-${i}`, k, metric: 'move', win: 'ch24', value: 500 + i, repeat: false, active: true },
+    }));
+    s = await P.sync(lots, { v: s.v });
+    ok(
+      'past what one question may bring, each alert refused is named',
+      s.list?.length === 100 && s.refused?.length === 231 && s.refused.includes(lots[329].set.id),
+      [s.list?.length, s.refused?.length],
+    );
+    s = await P.sync([lots[329], ...s.list.slice(0, 3).map((x) => ({ rm: x.id }))], { v: s.v });
+    ok(
+      'a removal makes room, wherever it stands in the question',
+      s.list?.length === 98 && s.list.some((x) => x.id === lots[329].set.id) && !s.refused,
+      [s.list?.length, s.refused],
+    );
+    s = await P.sync(s.list.filter((x) => x.id.startsWith('lots-')).map((x) => ({ rm: x.id })));
+    ok('and back again', s.list?.length === 1, s.list?.length);
+    const long = await ask({ act: 'sync', d: P.d, v: -1, ops: [], pad: 'x'.repeat(300_000) });
+    ok(
+      'a question too long to read is an error, not a browser that left',
+      long.error === 'Unknown.' && long.linked === undefined,
+      long,
+    );
     ok('switched off', (await ask({ act: 'switch', d: P.d, on: false })).on === false);
     await P.write('SOL 9000');
     ok('an alert set in the chat switches it on again', (await ask({ act: 'state', d: P.d })).on === true);
@@ -516,6 +539,8 @@ async function run() {
       !P.sent(at).some((x) => /evil/.test(textOf(x))) && / on /.test(textOf(heardOf[0])),
       P.sent(at).map(textOf),
     );
+    // the levels still waiting near the price would ring by themselves during the count
+    await P.sync((await P.sync()).list.filter((x) => x.id.startsWith(`ring-${t}`)).map((x) => ({ rm: x.id })));
     const at2 = T.log.length;
     await P.sync(
       Array.from({ length: 40 }, (_, i) => ({

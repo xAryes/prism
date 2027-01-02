@@ -308,7 +308,7 @@ try {
         who: '<b>x</b>'.repeat(30),
         v: 3,
         trouble: 't'.repeat(500),
-        list: [good, { id: 'x' }, null, 'junk'],
+        list: [good],
         secret: 'zzz',
       },
       { act: 'sync', d, ops: [], v: -1 },
@@ -320,7 +320,31 @@ try {
       s.here === undefined && s.people === undefined && s.secret === undefined,
       s,
     );
-    ok('an alert that is not one is left out', s.list?.length === 1 && s.list[0].id === good.id, s.list);
+    ok('its list comes through', s.list?.length === 1 && s.list[0].id === good.id, s.list);
+    // the page drops what a list no longer holds: a list is taken whole, or the answer is no answer
+    const sync = (more, ops = []) =>
+      far({ linked: true, on: true, who: 'x', v: 3, ...more }, { act: 'sync', d, ops, v: 2 });
+    ok(
+      'a list with an alert that is not one is refused whole',
+      (await sync({ list: [good, { id: 'x' }] })).status === 502,
+    );
+    ok('so is a list that is not a list', (await sync({ list: 'junk' })).status === 502);
+    ok(
+      'and one longer than a chat can hold',
+      (await sync({ list: Array.from({ length: 101 }, (_, i) => ({ ...good, id: `qa-good-${i}` })) })).status === 502,
+    );
+    ok('a list that changed and is not given', (await sync({})).status === 502);
+    ok(
+      'more refused than was sent',
+      (await sync({ list: [good], refused: ['a', 'b'] }, [{ set: good }])).status === 502,
+    );
+    ok('connected, without saying which list', (await sync({ v: 'three', list: [good] })).status === 502);
+    const kept = await far({ linked: true, on: false, who: 'x', v: 3, error: 'Not now.' }, { act: 'leave', d });
+    ok(
+      'a disconnect it refuses is passed on as refused',
+      kept.status === 200 && kept.linked === true && kept.error === 'Not now.',
+      kept,
+    );
     const at = H.asked.length;
     await far({ linked: false }, { act: 'sync', d, ops: [], v: 1, unit: 'h', now: 5, token: 'zzz', extra: 1 });
     const q = H.asked[at];
