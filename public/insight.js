@@ -42,9 +42,9 @@ export function paying(q) {
     ? 'zero'
     : q.now < 0 || w !== 'usual'
       ? w
-      : k > 1.6
+      : k > 1.25
         ? 'high'
-        : k < 0.6
+        : k < 0.8
           ? 'low'
           : w;
 }
