@@ -34,7 +34,8 @@ export const times = (x) =>
       : x < 0.005
         ? '0×'
         : `${x >= 9.95 ? Math.round(x) : x < 0.095 ? x.toFixed(2) : x.toFixed(1)}×`;
-/** What the whole market pays to hold, against its last three weeks, in a word. Under 1% a year is close to nothing whatever its rank, and "usual" is only said near the middle value. q: { now, mid, p } */
+/** What the whole market pays to hold, against its last three weeks, in a word. Under 1% a year is close to nothing whatever its rank, and "usual" is only said near the middle value:
+ * the page prints both figures side by side, and "about as usual" beside 5.5% against 8.7% was read as a mistake. q: { now, mid, p } */
 export function paying(q) {
   const w = word(q.p),
     k = q.mid ? q.now / q.mid : 1;

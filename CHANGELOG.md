@@ -10,6 +10,9 @@
 - **Telegram** connects in three steps, with a copy button for each thing to send. Paste the whole answer of BotFather: Prism finds the token, then sends a test message.
 - **One bot for many.** A Prism can use the bot of another Prism (`PRISM_TELEGRAM_HOME`). Its pages then connect Telegram in one step: scan, press Start, then Yes. [Hosting](docs/hosting.md#one-bot-for-many) says how.
 - A page keeps its alerts when the bot answers late, in part or not at all, and the panel says when the bot does not answer. **Disconnect** is confirmed once the bot has let go.
+- **Stocks** draws its bars and its weekend marks again: a style added on 1 January had covered them in grey. Its kinds scroll with a mouse wheel.
+- A page's header shows the sentences that fit on its line, instead of cutting the last one.
+- **Markets** lines up open interest and its change in two columns. **Funding** says "as usual" only when the rate is close to its usual one.
 - A chart shows the largest buy order and the largest sell order of the whales, not every one. The rest are in Whales, **Open orders**.
 - A wallet has a button that copies its address.
 - **News** sits on the price: a dot for each headline, green or red where the next hour moved far. Point at a headline to see that moment on the chart.

@@ -18,3 +18,4 @@
 - Ask who holds the secret before polishing the steps around it. A bot for everybody needs one server that keeps its token; the page had three copy buttons for a bot nobody should have to create. 2027-01-02
 - Drop an answer that was asked before the connection changed. A slow sync came back after a disconnect and connected the page again. 2027-01-02
 - Cut a long list into several questions on the side that sends it. The server looked at 300 changes and said nothing of the 301st, so the page took it for removed. 2027-01-02
+- Give a new class a name no page has, and look at every page after a change of shared styles. `.sk` was the Stocks page, then also the mark of a signal: for a day its chart was a grey block, found by a sweep of screenshots. 2027-01-02
