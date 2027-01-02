@@ -9133,7 +9133,7 @@ function renderChat(jump) {
     ? CHAT.msgs
         .map(
           (m) =>
-            `<div class="cm" data-id="${m.id}"><span class="ct">${hm(m.t)}</span><b style="color:hsl(${hue(m.name)} 55% ${document.documentElement.dataset.theme === 'light' ? 38 : 66}%)">${esc(m.name)}</b><span class="cx">${esc(m.text)}</span><button class="crep" data-tip="Report: three reports hide a message for everyone">report</button></div>`,
+            `<div class="cm" data-id="${m.id}"><span class="ct">${hm(m.t)}</span><b style="color:hsl(${hue(m.name)} 55% ${document.documentElement.dataset.theme === 'light' ? 38 : 66}%)">${esc(m.name)}</b><span class="cmx">${esc(m.text)}</span><button class="crep" data-tip="Report: three reports hide a message for everyone">report</button></div>`,
         )
         .join('')
     : '<div class="sub chat-empty">No messages yet. Say what you see in the markets.</div>';
