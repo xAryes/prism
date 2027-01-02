@@ -5942,7 +5942,13 @@ tr:hover > td .star,
   text-align: right;
 }
 .oim {
+  display: inline-block;
+  min-width: 6ch;
+  text-align: right;
   font-size: 11px;
+}
+.oim.calm {
+  color: var(--muted);
 }
 /* the venue menu: a kind of exchange, or one of them */
 .vdd .dd-menu {

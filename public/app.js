@@ -1507,10 +1507,11 @@ const flowCell = (f) =>
     ? `<span class="flow"><span class="fbar"><i class="b" style="width:${Math.sqrt(f.b / flowMax) * 50}%"></i><i class="s" style="width:${Math.sqrt(f.s / flowMax) * 50}%"></i></span><span class="n ${cls(f.net)}">${usd(f.net, { sign: true })}</span></span>`
     : '<span class="nil">--</span>';
 /** the change beside an open interest: positions opened or closed over some hours. What the price did to their value is left out: it is not somebody coming in or leaving */
+/* every row keeps the place of that figure, so the amounts stand in one column; a change under half a percent is said, dimmed: a bare place was taken for a figure that is missing */
 const oiMove = (v, h) =>
-  v != null && Math.abs(v) >= 0.005
-    ? ` <span class="oim ${cls(v, 1)}" data-tip="${h === 1 ? 'Positions, against an hour ago' : `Positions, against ${h} hours ago`}.&#10;The price&#39;s own move is left out">${pct(v, 1)}</span>`
-    : '';
+  v == null
+    ? ' <span class="oim"></span>'
+    : ` <span class="oim ${Math.abs(v) >= 0.005 ? cls(v, 1) : 'calm'}" data-tip="${h === 1 ? 'Positions, against an hour ago' : `Positions, against ${h} hours ago`}.&#10;The price&#39;s own move is left out">${pct(v, 1)}</span>`;
 /** who holds how much, as one stacked bar and the largest name; the rest is in its tooltip */
 function whereCell(rs, f = 'oi') {
   const parts = split(rs, f, { fold: S.venue !== 'solana' });
