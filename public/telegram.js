@@ -9,6 +9,8 @@ import { copyBtn } from '/copy.js';
 
 const KEY = 'sl:tg'; // d: this browser's own secret; linked, on, who; v: the version of the list last seen; base: { alert: what it said then }; own: alerts only this browser holds
 const BUSY = 'Prism does not answer. Try again.';
+const SETS = 300, // what one question may bring: the server looks at as many alerts, and reads 90,000 characters
+  ROOM = 70_000;
 
 export function createTelegram({ list, put, show, note, esc }) {
   const kept = () => read(KEY, null) || {},
@@ -30,7 +32,16 @@ export function createTelegram({ list, put, show, note, esc }) {
     soonT: 0,
     waitT: 0,
     held: kept().linked ? Date.now() + 4000 : 0,
+    gen: 0,
+    fails: 0,
   };
+  // An answer tells the connection as it was when it was asked. Whatever changes the connection from here (a switch, a disconnect, another way to connect)
+  // moves T.gen on, and an answer asked before is dropped: it would bring back a chat that left, or a switch as it was.
+  let line = Promise.resolve();
+  /** one change of the connection at a time, in the order they were asked */
+  const inLine = (f) => (line = line.then(f, f));
+  /** why a question failed, for the line under the title */
+  const why = (e) => String(e?.said || BUSY).replace(/ Try again\.$/, '');
   async function ask(act, body = {}) {
     const r = await fetch('/api/telegram', {
       method: 'POST',
@@ -38,7 +49,8 @@ export function createTelegram({ list, put, show, note, esc }) {
       body: JSON.stringify({ act, d: kept().d, ...body }),
       signal: AbortSignal.timeout(12_000),
     });
-    if (!r.ok) throw new Error(`status ${r.status}`);
+    if (!r.ok)
+      throw Object.assign(new Error(`status ${r.status}`), { said: (await r.json().catch(() => null))?.error });
     return r.json();
   }
   /** what the server says of itself and of this browser */
@@ -51,9 +63,9 @@ export function createTelegram({ list, put, show, note, esc }) {
     }
     T.trouble = s.trouble || '';
     const K = kept();
-    if (s.linked) {
+    if (s.linked === true) {
       if (!K.linked || K.on !== s.on || K.who !== s.who) keep({ linked: true, on: s.on, who: s.who });
-    } else if (K.linked) keep({ linked: false, on: false, base: {}, own: [], v: -1 });
+    } else if (s.linked === false && K.linked) keep({ linked: false, on: false, base: {}, own: [], v: -1 }); // a plain no: an error is not one
     show();
   }
 
@@ -66,17 +78,25 @@ export function createTelegram({ list, put, show, note, esc }) {
       return T.busy;
     }
     return (T.busy = (async () => {
-      const K = kept(),
+      const g = T.gen,
+        K = kept(),
         base = K.base || {},
         sent = list().map(bare),
-        was = new Map(sent.map((a) => [a.id, sigOf(a)]));
-      const ops = [
-        ...sent.filter((a) => base[a.id] !== was.get(a.id)).map((a) => ({ set: a })),
-        ...Object.keys(base)
-          .filter((id) => !was.has(id))
-          .map((id) => ({ rm: id })),
-      ];
+        was = new Map(sent.map((a) => [a.id, sigOf(a)])),
+        sets = sent.filter((a) => base[a.id] !== was.get(a.id)),
+        gone = Object.keys(base).filter((id) => !was.has(id)),
+        ops = [],
+        later = new Set(); // more than one question holds: they go with the next
+      let room = ROOM,
+        n = 0;
+      for (const id of gone) (room -= id.length + 10) > 0 ? ops.push({ rm: id }) : later.add(id);
+      for (const a of sets)
+        n < SETS && (room -= JSON.stringify(a).length + 10) > 0 ? (n++, ops.push({ set: a })) : later.add(a.id);
       const r = await ask('sync', { v: K.v, ops, unit: FUNIT.u, now: Date.now() });
+      if (g !== T.gen) return void (T.again = true); // the connection changed meanwhile: this answer tells the one before
+      if (r.error || typeof r.linked !== 'boolean' || (r.linked && !r.list && r.v !== K.v))
+        throw Object.assign(new Error('not a whole answer'), { said: r.error }); // nothing is taken from it
+      T.fails = 0;
       if (!r.linked) return learn(r);
       const now = list(),
         cur = new Map(now.map((a) => [a.id, sigOf(bare(a))])),
@@ -86,19 +106,29 @@ export function createTelegram({ list, put, show, note, esc }) {
       if (r.list) {
         const there = new Set(r.list.map((a) => a.id)),
           mine = new Map(now.map((a) => [a.id, a])),
-          moved = (a) => cur.has(a.id) && cur.get(a.id) !== was.get(a.id);
+          moved = (a) => later.has(a.id) || (cur.has(a.id) && cur.get(a.id) !== was.get(a.id)); // changed here and not said there yet
         put([
           ...now.filter((a) => !there.has(a.id) && (moved(a) || own.includes(a.id))),
-          ...r.list.filter((a) => !was.has(a.id) || cur.has(a.id)).map((a) => (moved(a) ? mine.get(a.id) : a)),
+          ...r.list
+            .filter((a) => (!was.has(a.id) && !later.has(a.id)) || cur.has(a.id))
+            .map((a) => (moved(a) ? mine.get(a.id) : a)),
         ]);
         for (const a of r.list) next[a.id] = sigOf(a);
-      } else for (const [id, s] of was) next[id] = s;
+      } else {
+        for (const [id, s] of was) if (!later.has(id)) next[id] = s;
+        for (const id of later) if (base[id] != null) next[id] = base[id]; // still to say: what was last agreed on stands
+      }
       for (const id of own) if (was.has(id)) next[id] = was.get(id);
       keep({ v: r.v, base: next, own });
       learn(r);
+      if (later.size) T.again = true;
     })()
-      .catch(() => {
-        /* asked again in a moment */
+      .catch((e) => {
+        // asked again in a moment. After a minute of it the panel says so: the alerts may not ring in Telegram meanwhile
+        if (++T.fails === 3) {
+          T.trouble = why(e);
+          show();
+        }
       })
       .finally(() => {
         T.busy = null;
@@ -118,7 +148,9 @@ export function createTelegram({ list, put, show, note, esc }) {
     if (!document.hidden) sync();
   }, 20_000);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) sync();
+    if (document.hidden) return;
+    sync();
+    if (T.step === 'start' && !T.url && !T.said) start(); // its link ended behind another tab
   });
   window.addEventListener('storage', (e) => {
     if (e.key === KEY) show();
@@ -130,9 +162,11 @@ export function createTelegram({ list, put, show, note, esc }) {
     [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('');
   async function start() {
     if (!kept().d) keep({ d: secret() });
+    const g = ++T.gen;
     Object.assign(T, { step: 'start', url: '', said: '' });
     show();
-    const l = await ask('link').catch(() => ({ error: BUSY }));
+    const l = await ask('link').catch((e) => ({ error: e.said || BUSY }));
+    if (g !== T.gen) return; // another way was chosen meanwhile
     if (l.error) {
       T.said = l.error;
       return show();
@@ -149,11 +183,16 @@ export function createTelegram({ list, put, show, note, esc }) {
       if (!T.url) return;
       if (Date.now() > T.until - 5000) {
         T.url = '';
-        if (T.step === 'start') start();
+        if (T.step === 'start' && !document.hidden)
+          start(); // a new link while somebody looks at the panel; behind another tab it waits for them
+        else show();
         return;
       }
-      const s = await ask('state').catch(() => null);
-      if (!s?.linked) return wait();
+      const g = T.gen,
+        s = await ask('state').catch(() => null);
+      if (g !== T.gen) return; // another way was chosen meanwhile: this yes is not for it
+      if (s?.linked !== true) return wait();
+      T.gen++;
       Object.assign(T, { step: null, url: '' });
       keep({ v: -1, base: {}, own: [] });
       learn(s);
@@ -173,7 +212,7 @@ export function createTelegram({ list, put, show, note, esc }) {
     T.saving = true;
     T.said = '';
     show();
-    const s = await ask('token', { token }).catch(() => ({ error: BUSY }));
+    const s = await ask('token', { token }).catch((e) => ({ error: e.said || BUSY }));
     T.saving = false;
     if (s.error) {
       T.said = s.error;
@@ -214,13 +253,15 @@ export function createTelegram({ list, put, show, note, esc }) {
   async function toggle() {
     const K = kept();
     if (!K.linked) return T.bot || T.shared ? start() : T.here ? own() : null;
-    const on = !K.on;
+    const on = !K.on,
+      g = ++T.gen;
     keep({ on });
     show();
-    const s = await ask('switch', { on }).catch(() => null);
-    if (!s || s.error) {
+    const s = await inLine(() => ask('switch', { on })).catch((e) => ({ error: e.said || BUSY }));
+    if (g !== T.gen) return; // pressed again meanwhile: the last press decides
+    if (s.error || typeof s.linked !== 'boolean') {
       keep({ on: !on });
-      note(BUSY);
+      note(s.error || BUSY);
       return show();
     }
     learn(s);
@@ -229,12 +270,15 @@ export function createTelegram({ list, put, show, note, esc }) {
   /** the owner's other way: a bot of their own, whose token stays on this machine */
   function own() {
     clearTimeout(T.waitT);
+    T.gen++; // the link that was waiting is given up: a yes that comes for it now is not followed
     Object.assign(T, { step: 'bot', url: '', said: '' });
     show();
   }
   async function leave() {
-    const s = await ask('leave').catch(() => null);
-    if (!s) return note(BUSY);
+    const g = ++T.gen,
+      s = await inLine(() => ask('leave')).catch((e) => ({ error: e.said || BUSY }));
+    if (g !== T.gen) return;
+    if (s.error || s.linked !== false) return note(s.error || BUSY); // said only once the other side has let go
     learn(s);
     note('Telegram disconnected');
   }
@@ -257,14 +301,18 @@ export function createTelegram({ list, put, show, note, esc }) {
       T.step = null;
       show();
     },
-    look: () =>
-      ask('state')
-        .then(learn)
+    look: () => {
+      const g = T.gen;
+      return ask('state')
+        .then((s) => {
+          if (g === T.gen) learn(s);
+        })
         .catch(() => {
           /* no Telegram on this server */
-        }),
+        });
+    },
     test: async () => {
-      const r = await ask('test').catch(() => ({ error: BUSY }));
+      const r = await ask('test').catch((e) => ({ error: e.said || BUSY }));
       if (r.error) note(r.error);
     },
     get shown() {
