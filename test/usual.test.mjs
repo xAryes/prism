@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { usualOf, daysOf, wholeMonth, dayVols, readOf, whenOf, sameSide } from '../server/usual.mjs';
 import { callTime, nextRound } from '../server/stockstudies.mjs';
-import { headline, band, wordX, readCell } from '../public/insight.js';
+import { headline, band, wordX, readCell, paying, sents } from '../public/insight.js';
 import { middle } from '../public/format.js';
 import { payHead, seatPay } from '../public/payers.js';
 import { nought } from '../public/stocks.js';
@@ -196,4 +196,31 @@ test('a figure written as zero is on neither side', () => {
     false,
     false,
   ]);
+});
+
+test('funding is "usual" only near its middle value: the page prints both figures', () => {
+  const q = (now, mid, p = 0.5) => paying({ now: now / 8760, mid: mid / 8760, p });
+  assert.equal(q(0.085, 0.087), 'usual');
+  assert.equal(q(0.055, 0.087), 'low'); // 5.5% against 8.7% was said "about as usual"
+  assert.equal(q(0.102, 0.08), 'high'); // and so was 10.2% against 8.0%
+  assert.equal(q(0.09, 0.087, 0.9), 'high'); // its rank still speaks first
+  assert.equal(q(0.004, 0.087), 'zero');
+});
+
+test('a header’s second line is cut between its sentences, never inside a mark', () => {
+  const l = (h) => sents(h).split('</span> <span>').length;
+  assert.equal(
+    sents('82 of 83 stocks trade below their last close. Crypto stocks fall most: down 4.6%. Over 5 weekends, 66%.'),
+    '<span>82 of 83 stocks trade below their last close.</span> <span>Crypto stocks fall most: down 4.6%.</span> <span>Over 5 weekends, 66%.</span>',
+  );
+  assert.equal(
+    l('Bitcoin is down 5.2% in 24 hours, 2.4× its usual move. Across all assets, longs pay 5.4% a year.'),
+    2,
+  );
+  assert.equal(
+    sents('They pay <b title="One. Two">5.5% a year. Really</b>, yes. $5M moved.'),
+    '<span>They pay <b title="One. Two">5.5% a year. Really</b>, yes.</span> <span>$5M moved.</span>',
+  );
+  assert.equal(sents('Estimates from Polymarket, 08:18 UTC.'), '<span>Estimates from Polymarket, 08:18 UTC.</span>');
+  assert.equal(sents(''), '');
 });

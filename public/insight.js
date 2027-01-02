@@ -148,6 +148,32 @@ export function bigCell(w, n) {
   return `<span class="tri g">${sides(w.long, w.short, `${w.n} positions of $100K or more on Hyperliquid\n${usd(w.long)} long, ${usd(w.short)} short${w.eL ? `\nLongs entered at ${px(w.eL)}` : ''}${w.eS ? `\nShorts entered at ${px(w.eS)}` : ''}`)}<em>${lean(w.long, w.short)}</em></span>`;
 }
 
+/** The sentences of a header's second line, each in a span: where that line may not wrap, it shows the sentences that fit whole instead of cutting the last one (pages.css, .sm-h p). */
+export function sents(html) {
+  const out = [];
+  let cur = '',
+    deep = 0;
+  for (const t of String(html ?? '').match(/<[^>]*>|[^<]+/g) || []) {
+    if (t[0] === '<') {
+      if (!/^<(br|img|wbr|hr|input)\b|\/>$/i.test(t)) deep += t[1] === '/' ? -1 : 1;
+      cur += t;
+    } else if (deep) cur += t;
+    else {
+      // a sentence ends at its full stop, before a capital, a figure or the end of these words; what stands inside a mark is never cut
+      const l = t.split(/(?<=[.!?]["”’)]?)\s+(?=[A-Z0-9“"‘($]|$)/);
+      for (const [i, x] of l.entries()) {
+        cur += x;
+        if (i < l.length - 1) {
+          out.push(cur);
+          cur = '';
+        }
+      }
+    }
+  }
+  if (cur.trim()) out.push(cur);
+  return out.map((x) => `<span>${x}</span>`).join(' ');
+}
+
 // ---------- the top of the first page: the market in a sentence, then five figures ----------
 const coinsSay = (up) =>
   !up?.n

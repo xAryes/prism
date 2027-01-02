@@ -1,7 +1,7 @@
 // Predictions. The share image still draws vertical bars. The page compares assets on one scale.
 import { usd, px, pct, esc, hm } from './format.js';
 import { shape, dayOf, about, answers, bandOf, favorite, extent, tabOf } from './odds.js';
-import { figure, waiting } from './insight.js';
+import { figure, sents, waiting } from './insight.js';
 import { BAYER, cells, clamp, flute, rgb, shades, still } from './light.js';
 import { glow, inSight, lay } from './oddspic.js';
 
@@ -427,7 +427,7 @@ export function createPredictions(el, o) {
     } else figs.push(figure('Largest recent price bet', '--'));
     put(
       o.band,
-      `<div class="sm-h"><h1>${esc(title)}.</h1><p>${failed ? message : `${first ? 'Estimates from ' : ''}Polymarket, ${hm(d.now || d.at)} UTC.`}</p></div>${figs.join('')}`,
+      `<div class="sm-h"><h1>${esc(title)}.</h1><p>${sents(failed ? message : `${first ? 'Estimates from ' : ''}Polymarket, ${hm(d.now || d.at)} UTC.`)}</p></div>${figs.join('')}`,
     );
   }
   function drawRows() {

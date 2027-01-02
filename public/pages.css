@@ -264,8 +264,18 @@ td .rd,
     margin: 0;
     font-size: 18px;
   }
+  /* one line: the sentences that fit whole. One that does not goes to a second line, which is not shown; a first sentence too long alone is cut with a mark */
   .sm-h p {
     min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.25em;
+    height: 1.42em;
+    overflow: hidden;
+  }
+  .sm-h p > span {
+    flex: none;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -290,6 +300,10 @@ td .rd,
     margin-bottom: 4px;
   }
   .sm-h p {
+    display: block;
+    height: auto;
+  }
+  .sm-h p > span {
     white-space: normal;
   }
   .sm-c {

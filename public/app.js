@@ -956,7 +956,10 @@ for (const t of ['click', 'pointercancel', 'dragend'])
 const putIn = (el, html) => {
   if (el && el._h !== html) {
     el._h = html;
-    el.innerHTML = html;
+    // the second line of a page's header, sentence by sentence: on one line it shows those that fit whole
+    el.innerHTML = html.startsWith('<div class="sm-h">')
+      ? html.replace(/<p>(.*?)<\/p>/s, (m, p) => `<p>${INS.sents(p)}</p>`)
+      : html;
   }
 }; // the page changes only when its words do
 function schedule() {
