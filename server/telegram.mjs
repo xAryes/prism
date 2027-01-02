@@ -115,9 +115,26 @@ let flying = 0,
   fails = 0,
   failedT = 0,
   goT = 0;
+// Telegram takes about a message a second in a chat and twenty a minute in a group. Each chat is held under both here, so that none is refused for its own
+// speed: a refusal then says something of the bot as a whole. Without it, two chats made to talk a lot paused everybody's alerts.
+const GROUP_MIN = 19,
+  WAITING = 60,
+  pace = new Map(); // chat → { at: not before, sent: when its messages of the last minute left }
+function paced(chat, t) {
+  let p = pace.get(chat);
+  if (!p) pace.set(chat, (p = { at: 0, sent: [] }));
+  while (p.sent.length && t - p.sent[0] > 60_000) p.sent.shift();
+  if (pace.size > 4000)
+    for (const [k, x] of pace) {
+      if (x !== p && x.at < t && !(x.sent.length && t - x.sent.at(-1) < 60_000)) pace.delete(k);
+      if (pace.size <= 3000) break;
+    }
+  return p;
+}
 const post = (chat, method, body, or) =>
   new Promise((done) => {
-    const l = lines.get(chat) || { chat, q: [], busy: false, at: 0 };
+    const l = lines.get(chat) || { chat, q: [], busy: false, at: pace.get(chat)?.at || 0 };
+    if (l.q.length >= WAITING) return done(null); // a chat that is written to faster than it can be: the newest is let go
     lines.set(chat, l);
     l.q.push({ method, body, or, until: Date.now() + LATE, done });
     go();
@@ -151,6 +168,13 @@ async function give(l) {
       l.q.shift();
       x.done(r);
     };
+  const p = paced(l.chat, began);
+  p.sent.push(began);
+  l.at = p.at = Math.max(
+    l.at,
+    began + 1000,
+    +l.chat < 0 && p.sent.length >= GROUP_MIN ? p.sent.at(-GROUP_MIN) + 60_500 : 0,
+  );
   l.busy = true;
   flying++;
   lines.delete(l.chat);
@@ -164,12 +188,14 @@ async function give(l) {
     const t = Date.now(),
       ms = (e.wait || 2) * 1000 + 250;
     if (e.code === 429) {
-      l.at = t + ms;
-      if (full.some((y) => y.chat !== l.chat && t - y.t < 1500)) fullT = t + ms;
-      full.push({ chat: l.chat, t });
-      if (full.length > 20) full.shift();
-    } // two chats at once: it is the bot that goes too fast
-    else if (e.code === 403) {
+      l.at = p.at = t + ms;
+      // two chats at once: it is the bot that goes too fast. A chat that was sent a lot in the last minute met its own limit, and says nothing of the others
+      if (p.sent.length < 12) {
+        if (full.some((y) => y.chat !== l.chat && t - y.t < 1500)) fullT = t + ms;
+        full.push({ chat: l.chat, t });
+        if (full.length > 20) full.shift();
+      }
+    } else if (e.code === 403) {
       leave(l.chat);
       for (const y of l.q.splice(0)) y.done(null);
     } // the person blocked the bot
@@ -459,11 +485,19 @@ function ring(c, rang) {
   }
   changed(c);
   if (!c.on) return;
-  if (rang.length > 3)
-    return void send(
-      c.id,
-      `<b>${rang.length} alerts</b>\n${rang.map(([a]) => `${esc(say(a, c))} · ${esc(a.said)}`).join('\n')}`,
-    ); // a fast market: one message, not ten
+  if (rang.length > 3) {
+    // a fast market: one message, not ten. Telegram takes 4,096 characters: a hundred alerts at once go in several
+    const l = rang.map(([a]) => `${esc(say(a, c))} · ${esc(a.said)}`);
+    for (let i = 0, n = 0; i < l.length; i = n) {
+      let size = 0;
+      while (n < l.length && (n === i || size + l[n].length < 3600)) size += l[n++].length + 1;
+      send(
+        c.id,
+        `<b>${i || n < l.length ? `${i + 1} to ${n} of ${l.length}` : l.length} alerts</b>\n${l.slice(i, n).join('\n')}`,
+      );
+    }
+    return;
+  }
   for (const [a, r, x] of rang) tell(c, a, r, x);
 }
 const again = (a) =>
