@@ -10,6 +10,8 @@
 - **Telegram** connects in three steps, with a copy button for each thing to send. Paste the whole answer of BotFather: Prism finds the token, then sends a test message.
 - **One bot for many.** A Prism can use the bot of another Prism (`PRISM_TELEGRAM_HOME`). Its pages then connect Telegram in one step: scan, press Start, then Yes. [Hosting](docs/hosting.md#one-bot-for-many) says how.
 - A page keeps its alerts when the bot answers late, in part or not at all, and the panel says when the bot does not answer. **Disconnect** is confirmed once the bot has let go.
+- A bot that serves many stays up and on time. An alert on a market whose open interest was not read yet no longer stops the server. Each chat gets a message a second and each group nineteen a minute, so two busy chats cannot delay the others.
+- In a group, a connected browser acts for the admin who connected it, for as long as they run the group. The bot no longer repeats a word it did not understand.
 - **Stocks** draws its bars and its weekend marks again: a style added on 1 January had covered them in grey. Its kinds scroll with a mouse wheel.
 - A page's header shows the sentences that fit on its line, instead of cutting the last one.
 - **Markets** lines up open interest and its change in two columns. **Funding** says "as usual" only when the rate is close to its usual one.

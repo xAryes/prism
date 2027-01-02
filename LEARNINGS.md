@@ -19,3 +19,6 @@
 - Drop an answer that was asked before the connection changed. A slow sync came back after a disconnect and connected the page again. 2027-01-02
 - Cut a long list into several questions on the side that sends it. The server looked at 300 changes and said nothing of the 301st, so the page took it for removed. 2027-01-02
 - Give a new class a name no page has, and look at every page after a change of shared styles. `.sk` was the Stocks page, then also the mark of a signal: for a day its chart was a grey block, found by a sweep of screenshots. 2027-01-02
+- Catch what a timer runs. The alerts are looked at every second, and nothing caught an error there: one alert on a market whose open interest was not read yet stopped the server, and again at each start. 2027-01-02
+- Read what a reviewer says it did not check, and ask another for that. The first answered on correctness only; the second, asked for security alone, found the crash and the shared pause. Our reading. 2027-01-02
+- A check that takes "the first message after" breaks when messages are paced. Look for the message by what it says. 2027-01-02

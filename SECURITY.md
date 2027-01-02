@@ -14,4 +14,4 @@ If your Prism uses the bot of another Prism (`PRISM_TELEGRAM_HOME`), the alerts 
 
 - It listens on your own machine only, unless you set `HOST`.
 - A page open on that machine belongs to its owner: it can change the referral codes and the Telegram bot. Behind a proxy or a tunnel, set `TRUST_PROXY`, or every visitor looks like the owner. [Hosting](docs/hosting.md#behind-a-proxy) says how.
-- `telegram.json` and `links.json`, in the data folder, hold your bot's token and your codes. The token is never sent to a page, nor written in a log.
+- `telegram.json` and `links.json`, in the data folder, hold your bot's token and your codes. The token is never sent to a page, nor written in a log. A token given in `PRISM_TELEGRAM_TOKEN` stays in the environment: it is not copied to that file.
