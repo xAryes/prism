@@ -1,6 +1,7 @@
 // Telegram, from the page. Once a person has pressed Start in the bot, this browser and that chat share one list of alerts: what changes here is
 // sent there, what changes there comes back here, and an alert reaches the phone when Prism is closed. A browser that never connected sends nothing.
-// The bot itself is server/telegram.mjs.
+// The bot itself is server/telegram.mjs. It is this machine's own, or Prism's, which another Prism runs (shared): then there is no bot to create, and the
+// alerts connected are kept there.
 import { stored as read, FUNIT } from '/format.js';
 import { bare, sigOf } from '/alertwords.js';
 import { qrSvg } from '/qr.js';
@@ -15,6 +16,7 @@ export function createTelegram({ list, put, show, note, esc }) {
   const T = {
     bot: null,
     here: false,
+    shared: false,
     people: 0,
     trouble: '',
     step: null,
@@ -44,6 +46,7 @@ export function createTelegram({ list, put, show, note, esc }) {
     if ('bot' in s) {
       T.bot = s.bot;
       T.here = !!s.here;
+      T.shared = !!s.shared;
       T.people = s.people || 0;
     }
     T.trouble = s.trouble || '';
@@ -196,8 +199,12 @@ export function createTelegram({ list, put, show, note, esc }) {
     if (T.step === 'start')
       return {
         title: 'Connect Telegram',
-        key: `start ${T.url}`,
-        html: `<div class="tg-s">${phone ? '' : `<div class="tg-qr">${T.url ? qrSvg(T.url) : ''}</div>`}<div class="tg-w"><p>${phone ? 'Open the bot, press Start, then Yes.' : 'Scan with your phone, press Start, then Yes.'}</p><a class="pillbtn accent${T.url ? '' : ' off'}" ${T.url ? `href="${esc(T.url)}" target="_blank" rel="noopener noreferrer"` : ''}>Open Telegram</a>${T.url ? copyBtn(T.url, 'Copy the link', 'tg-l') : ''}</div></div>`,
+        key: `start ${T.url} ${T.shared} ${T.here}`,
+        html: `<div class="tg-s">${phone ? '' : `<div class="tg-qr">${T.url ? qrSvg(T.url) : ''}</div>`}<div class="tg-w"><p>${phone ? 'Open the bot, press Start, then Yes.' : 'Scan with your phone, press Start, then Yes.'}</p><a class="pillbtn accent${T.url ? '' : ' off'}" ${T.url ? `href="${esc(T.url)}" target="_blank" rel="noopener noreferrer"` : ''}>Open Telegram</a>${T.url ? copyBtn(T.url, 'Copy the link', 'tg-l') : ''}</div></div>${
+          T.shared
+            ? `<p class="tg-n">Prism’s bot keeps your alerts, so they ring when this machine is off.${T.here ? '<button type="button" data-own>Use a bot of your own</button>' : ''}</p>`
+            : ''
+        }`,
         said: T.said || (T.url ? 'Waiting for your yes in Telegram' : ''),
         bad: !!T.said,
         wait: !!T.url && !T.said,
@@ -206,7 +213,7 @@ export function createTelegram({ list, put, show, note, esc }) {
   }
   async function toggle() {
     const K = kept();
-    if (!K.linked) return T.bot ? start() : T.here ? (Object.assign(T, { step: 'bot', said: '' }), show()) : null;
+    if (!K.linked) return T.bot || T.shared ? start() : T.here ? own() : null;
     const on = !K.on;
     keep({ on });
     show();
@@ -219,6 +226,12 @@ export function createTelegram({ list, put, show, note, esc }) {
     learn(s);
     if (!s.on && s.linked) note('Telegram is off', 'Disconnect', leave);
   }
+  /** the owner's other way: a bot of their own, whose token stays on this machine */
+  function own() {
+    clearTimeout(T.waitT);
+    Object.assign(T, { step: 'bot', url: '', said: '' });
+    show();
+  }
   async function leave() {
     const s = await ask('leave').catch(() => null);
     if (!s) return note(BUSY);
@@ -228,9 +241,10 @@ export function createTelegram({ list, put, show, note, esc }) {
 
   return {
     bot: (x) => {
-      if (x && (x.bot !== T.bot || !!x.here !== T.here)) {
+      if (x && (x.bot !== T.bot || !!x.here !== T.here || !!x.shared !== T.shared)) {
         T.bot = x.bot;
         T.here = !!x.here;
+        T.shared = !!x.shared;
         show();
       }
     },
@@ -238,6 +252,7 @@ export function createTelegram({ list, put, show, note, esc }) {
     step,
     toggle,
     save,
+    own,
     back: () => {
       T.step = null;
       show();
@@ -253,7 +268,7 @@ export function createTelegram({ list, put, show, note, esc }) {
       if (r.error) note(r.error);
     },
     get shown() {
-      return !!(T.bot || T.here || kept().linked);
+      return !!(T.bot || T.shared || T.here || kept().linked);
     },
     get linked() {
       return !!kept().linked;

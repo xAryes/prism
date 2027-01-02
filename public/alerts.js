@@ -833,6 +833,7 @@ export function createAlerts({
       a = st.list.find((x) => x.id === id);
     if (at('[data-close]')) close();
     else if (at('[data-back]')) TG.back();
+    else if (at('[data-own]')) TG.own();
     else if (at('#alTele') || at('#alTgGo')) TG.toggle();
     else if (at('#tgPaste')) {
       const text = await navigator.clipboard?.readText?.().catch(() => null);

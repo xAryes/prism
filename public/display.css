@@ -1186,6 +1186,27 @@
   border-radius: 6px;
   background: var(--bg3);
 }
+.tg-n {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font: 400 12.5px/1.45 var(--sans);
+  text-wrap: balance;
+}
+.tg-n button {
+  display: block;
+  margin-top: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.tg-n button:hover {
+  color: var(--fg);
+}
 .tg-l {
   display: inline-flex;
   align-items: center;
