@@ -69,6 +69,7 @@ export async function serve(env = {}) {
   return {
     port,
     home,
+    data,
     said,
     ask,
     stop: async () => {

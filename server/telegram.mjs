@@ -40,11 +40,19 @@ const MAX_CHATS = 10_000,
   CODE_MS = 600_000,
   MAX_CODES = 200_000,
   MAX_SETS = 300,
+  MAX_WHALES = 20, // wallets one chat may follow: this server reads two hundred for everybody
   LATE = 15 * 60_000;
 const S = { token: null, bot: null, offset: 0, chats: {} }; // chats: id → { id, who, list, v, on, unit, devices: { id: when }, last: { alert: [value, when] } }
 const codes = new Map(),
+  asking = new Map(),
   asked = new Map(),
-  homes = new Map(); // links waiting for Start, then for a yes; who asked for one, and when; the chat of each browser
+  homes = new Map(); // links waiting for Start, then for a yes; the link of each browser that waits; who asked for one, and when; the chat of each browser
+const drop = (code) => {
+  const x = codes.get(code);
+  if (!x) return;
+  codes.delete(code);
+  if (asking.get(x.d) === code) asking.delete(x.d);
+};
 let getCandles = null,
   link = () => null,
   trouble = null,
@@ -53,16 +61,34 @@ let getCandles = null,
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- what is kept ----------
-let saveT = 0;
+let saveT = 0,
+  writing = false,
+  fromEnv = false; // the token came with PRISM_TELEGRAM_TOKEN: it is not written down, so taking the variable away takes the bot away
+const kept = () => JSON.stringify(fromEnv ? { ...S, token: null } : S);
+/** soon, and without holding the server while the disk writes: with many chats the file is long. The more chats, the less often */
 function save() {
-  saveT ||= setTimeout(saveNow, 800);
+  saveT ||= setTimeout(write, Math.min(10_000, 800 + 20 * Object.keys(S.chats).length));
 }
+async function write() {
+  saveT = 0;
+  if (writing) return save();
+  writing = true;
+  try {
+    const tmp = `${FILE}.tmp`;
+    await fs.promises.writeFile(tmp, kept(), { mode: 0o600 });
+    await fs.promises.rename(tmp, FILE);
+  } catch (e) {
+    console.warn('[telegram] not saved:', e.code || e.message);
+  }
+  writing = false;
+}
+/** at once: a token, a chat that joins */
 function saveNow() {
   clearTimeout(saveT);
   saveT = 0;
   try {
     const tmp = `${FILE}.new`;
-    fs.writeFileSync(tmp, JSON.stringify(S), { mode: 0o600 });
+    fs.writeFileSync(tmp, kept(), { mode: 0o600 });
     fs.renameSync(tmp, FILE);
   } catch (e) {
     console.warn('[telegram] not saved:', e.code || e.message);
@@ -77,7 +103,11 @@ function load() {
   } catch {
     /* first run */
   }
-  if (process.env.PRISM_TELEGRAM_TOKEN) S.token = process.env.PRISM_TELEGRAM_TOKEN.trim();
+  if (process.env.PRISM_TELEGRAM_TOKEN) {
+    S.token = process.env.PRISM_TELEGRAM_TOKEN.trim();
+    fromEnv = true;
+  }
+  if (!S.token) S.bot = null; // a bot nobody listens to is no bot
 }
 
 // ---------- talking to Telegram ----------
@@ -706,7 +736,7 @@ function agreed(q, code, yes) {
     tap(q, 'This link has expired');
     return write(OLD);
   }
-  codes.delete(code);
+  drop(code);
   if (!yes) {
     tap(q, 'Not connected');
     return write('Not connected.');
@@ -959,8 +989,19 @@ async function pass(act, d, b, here, via) {
       headers: { 'content-type': 'application/json', 'x-prism-via': '1' },
       body: JSON.stringify({ act, d, v: b.v, ops: b.ops, unit: b.unit, now: b.now, on: b.on }),
       signal: AbortSignal.timeout(10_000),
+      redirect: 'error', // followed, a redirect would carry this browser's secret and its alerts to an address of that Prism's choosing
     });
-    if (x.ok) r = await x.json();
+    if (x.ok) {
+      // an answer holds a hundred alerts at most: what is longer is not read to its end, whatever it unfolds to
+      const l = [];
+      let n = 0;
+      for await (const part of x.body) {
+        n += part.length;
+        if (n > 200_000) throw new Error('too long');
+        l.push(part);
+      }
+      r = JSON.parse(Buffer.concat(l).toString());
+    }
   } catch {
     /* said below */
   }
@@ -1064,12 +1105,17 @@ export async function telegram({ act, d, ...b } = {}, { here = false, ip = '', v
   if (act === 'link') {
     if (!S.bot || !d) return { error: 'No bot here yet.' };
     const t = Date.now();
-    for (const [k, x] of codes) if (t > x.until || x.d === d) codes.delete(k);
+    drop(asking.get(d)); // one link a browser: the one before is given up
+    for (const [k, x] of codes) {
+      if (t <= x.until) break; // they end in the order they were made
+      drop(k);
+    }
     // a Prism asks for all its pages from one address: it may ask more often. Whoever says so falsely gains little: a link is sixteen bytes kept ten minutes
     if (often(ip, via ? 240 : 30, 3600_000) || codes.size >= MAX_CODES)
       return { error: 'Too many tries. Wait a little.' };
     const code = crypto.randomBytes(8).toString('hex');
     codes.set(code, { d, until: t + CODE_MS });
+    asking.set(d, code);
     return { url: `https://t.me/${S.bot.username}?start=${code}`, until: t + CODE_MS };
   }
   if (!c) return { linked: false };

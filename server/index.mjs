@@ -103,7 +103,7 @@ import { newsFor, readAhead, feed } from './news.mjs';
 import { linkPreview } from './linkpreview.mjs';
 import { homeOf, homeHours } from './homes.mjs';
 import { startTelegram, telegram, botOf, alertKeys } from './telegram.mjs';
-import { watchProxy, local, ownPage, atHome, foreign, isOwner, ipOf, tooMuch, seat } from './guard.mjs';
+import { watchProxy, local, ownPage, atHome, foreign, isOwner, ipOf, netOf, tooMuch, seat } from './guard.mjs';
 import { accept } from './pagesocket.mjs';
 import { versionOf } from './version.mjs';
 import { ROOT, PORT, HOST, CHAT, inData } from './config.mjs';
@@ -1113,7 +1113,8 @@ async function readBody(req, max = 4000) {
   }
   if (n > max) return {};
   try {
-    return JSON.parse(raw);
+    const v = JSON.parse(raw);
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; // "null" and "3" are JSON too, and no question
   } catch {
     return {};
   }
@@ -1407,7 +1408,7 @@ const handler = async (req, res) => {
     }
     if (u.pathname === '/api/telegram' && req.method === 'POST') {
       if (!ownPage(req)) return json(res, 403, { error: 'not from here' });
-      const who = { here: atHome(req), ip: ipOf(req), via: !!req.headers['x-prism-via'] }; // read first: a body cut short closes the line it came on
+      const who = { here: atHome(req), ip: netOf(ipOf(req)), via: !!req.headers['x-prism-via'] }; // read first: a body cut short closes the line it came on
       const r = await telegram(await readBody(req, 90_000), who);
       return r.down ? json(res, 502, { error: r.down }) : json(res, 200, r);
     }
@@ -1565,7 +1566,11 @@ const upgrade = (req, sock) => {
 };
 const door = () =>
   http
-    .createServer({ shouldUpgradeCallback: (req) => /^websocket$/i.test(req.headers.upgrade || '') }, serve)
+    .createServer(
+      // a question begun and never finished is let go after fifteen seconds: Node holds it five minutes
+      { requestTimeout: 15_000, shouldUpgradeCallback: (req) => /^websocket$/i.test(req.headers.upgrade || '') },
+      serve,
+    )
     .on('upgrade', upgrade); // any other upgrade offered is an ordinary request
 /** kept once the page can be opened (bin/prism.mjs waits for it) */
 export const ready = new Promise((ok) => {

@@ -13,7 +13,8 @@ before(async () => {
     let raw = '';
     req.on('data', (c) => (raw += c));
     req.on('end', () => {
-      home.asked.push({ via: req.headers['x-prism-via'], body: JSON.parse(raw || '{}') });
+      home.asked.push({ url: req.url, via: req.headers['x-prism-via'], body: JSON.parse(raw || '{}') });
+      if (typeof home.say === 'function') return home.say(res);
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify(home.say));
     });
@@ -107,4 +108,21 @@ test('a question nobody can read is an error, not a browser that left', async ()
     assert.deepEqual([long.error, long.linked], ['Unknown.', undefined]);
     assert.equal((await tg(s, { act: 'nothing', d })).error, 'Unknown.');
   }
+});
+test('it is not sent elsewhere, and an answer without end is not read', async () => {
+  const here = `http://127.0.0.1:${home.server.address().port}`,
+    at = home.asked.length;
+  home.say = (res) => res.writeHead(307, { location: `${here}/elsewhere` }).end(); // followed, this would carry the browser's secret to an address of its choosing
+  const r = await tg(F, { act: 'sync', d, ops: [], v: 2 });
+  assert.deepEqual([r.code, r.linked], [502, undefined]);
+  assert.deepEqual(
+    home.asked.slice(at).map((q) => q.url),
+    ['/api/telegram'],
+  );
+  home.say = (res) =>
+    res
+      .writeHead(200, { 'content-type': 'application/json' })
+      .end(JSON.stringify(there({ list: [good], pad: 'x'.repeat(300_000) })));
+  assert.equal((await sync(home.say)).code, 502);
+  assert.equal((await sync(there({ list: [good] }))).code, 200); // and it is heard again afterwards
 });
