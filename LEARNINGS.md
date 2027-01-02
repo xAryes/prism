@@ -16,3 +16,5 @@
 - Draw odds on the price scale, beside the price. A table of chances made the reader do that in their head. 2027-01-01
 - Name a firm behind an address only with its source beside it, and never a person. 2027-01-01
 - Ask who holds the secret before polishing the steps around it. A bot for everybody needs one server that keeps its token; the page had three copy buttons for a bot nobody should have to create. 2027-01-02
+- Drop an answer that was asked before the connection changed. A slow sync came back after a disconnect and connected the page again. 2027-01-02
+- Cut a long list into several questions on the side that sends it. The server looked at 300 changes and said nothing of the 301st, so the page took it for removed. 2027-01-02

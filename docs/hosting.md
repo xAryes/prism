@@ -80,6 +80,11 @@ A bot's token cannot come with open code: whoever reads it can write to every ch
 Nothing goes to that address before somebody presses Connect. From then on it holds that browser's alerts and the chat they ring in, and the page says so. The owner of a Prism can still give it a bot of
 its own, from the same panel: then only the messages to Telegram leave the machine.
 
+The Prism that runs the bot counts another Prism as one visitor, however many pages are open behind it. That is enough for a household or a small team, a few dozen pages at once. A Prism that many
+people visit should run a bot of its own.
+
+While the other Prism cannot be reached, each page keeps its alerts as they are and the panel says that the bot does not answer. A page is disconnected only when that Prism says so.
+
 ## Docker
 
 ```bash

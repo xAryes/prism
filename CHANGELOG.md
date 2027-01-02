@@ -9,6 +9,7 @@
 - **Predictions** draws the odds as light: a week of the price, then how likely each price is by the date. Press a price for its past week.
 - **Telegram** connects in three steps, with a copy button for each thing to send. Paste the whole answer of BotFather: Prism finds the token, then sends a test message.
 - **One bot for many.** A Prism can use the bot of another Prism (`PRISM_TELEGRAM_HOME`). Its pages then connect Telegram in one step: scan, press Start, then Yes. [Hosting](docs/hosting.md#one-bot-for-many) says how.
+- A page keeps its alerts when the bot answers late, in part or not at all, and the panel says when the bot does not answer. **Disconnect** is confirmed once the bot has let go.
 - A chart shows the largest buy order and the largest sell order of the whales, not every one. The rest are in Whales, **Open orders**.
 - A wallet has a button that copies its address.
 - **News** sits on the price: a dot for each headline, green or red where the next hour moved far. Point at a headline to see that moment on the chart.
